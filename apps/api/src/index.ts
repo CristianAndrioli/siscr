@@ -80,6 +80,10 @@ export type Env = {
   NFE_DEV_MODE?: string
   /** Limite mensal legado (fallback). A cota efetiva vem do plano (`max_docs_fiscais_mes`). */
   NFE_QUOTA_MENSAL?: string
+  /** Ponte mTLS global (apps/sefaz-bridge) para NF-e, DFe e NFS-e. A Conexão `sefaz-dfe` do tenant sobrescreve. */
+  SEFAZ_BRIDGE_URL?: string
+  /** Secret: mesmo valor do `BRIDGE_TOKEN` da ponte (enviado como Bearer). */
+  SEFAZ_BRIDGE_TOKEN?: string
   /**
    * Host “pai” do app (sem esquema), ex.: app.suaempresa.com.br
    * Habilita tenant por subdomínio: {slug}.app.suaempresa.com.br (API + CORS).

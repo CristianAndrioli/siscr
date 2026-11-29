@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import Button from '../../components/common/Button'
 import Modal from '../../components/common/Modal'
 import Alert from '../../components/common/Alert'
@@ -90,8 +90,6 @@ export function ConexoesPage() {
     }
   }
 
-  const temSefaz = conexoes.some((c) => c.nome === 'sefaz-dfe' && c.ativo === 1)
-
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -115,18 +113,10 @@ export function ConexoesPage() {
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-sm text-slate-600 dark:text-slate-400">
         Uma conexão guarda <strong className="text-slate-700 dark:text-slate-300">para onde chamar</strong> (URL
         base) e <strong className="text-slate-700 dark:text-slate-300">como autenticar</strong>. O segredo é
-        criptografado. Para emitir NF-e, cadastre a ponte com nome{' '}
-        <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">sefaz-dfe</code>
-        {!temSefaz && (
-          <>
-            {' '}
-            —{' '}
-            <Link to="/configuracoes/conexoes/nova" className="text-brand-600 dark:text-brand-400 font-medium hover:underline">
-              criar agora
-            </Link>
-          </>
-        )}
-        .
+        criptografado. A ponte SEFAZ (NF-e, NFS-e e DFe) já vem configurada pela plataforma; cadastre uma
+        conexão{' '}
+        <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">sefaz-dfe</code> só se
+        quiser usar uma ponte própria.
       </div>
 
       {loading ? (

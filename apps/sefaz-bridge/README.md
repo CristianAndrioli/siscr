@@ -38,6 +38,34 @@ cd apps/sefaz-bridge
 pnpm deploy
 ```
 
+## Deploy em VPS (necessário para NFS-e)
+
+A Sefin Nacional descarta conexões vindas do IP de saída dos Cloudflare Containers, então a
+NFS-e precisa da ponte fora da Cloudflare. A mesma VPS atende NF-e, DFe e NFS-e de todos os
+tenants. Opção sem custo: **Oracle Cloud Always Free** (região São Paulo ou Vinhedo).
+
+1. Crie a VM: Compute → Instances → Create. Imagem **Ubuntu 24.04**, shape
+   **VM.Standard.E2.1.Micro** (ou Ampere A1, se houver capacidade). Salve a chave SSH.
+   Não precisa abrir portas: a entrada é pelo túnel.
+2. Crie o túnel: Cloudflare → Zero Trust → Networks → Tunnels → Create tunnel (Cloudflared),
+   ambiente **Docker**; copie o token. Em *Public hostname*: `ponte.siscr.com.br` →
+   `HTTP` → `bridge:8788`.
+3. Copie a ponte para a VM (do Windows, na raiz do repo):
+
+   ```powershell
+   ssh -i chave.key ubuntu@IP_DA_VM "mkdir -p sefaz-bridge/src sefaz-bridge/certs sefaz-bridge/vps"
+   scp -i chave.key apps/sefaz-bridge/Dockerfile apps/sefaz-bridge/docker-package.json ubuntu@IP_DA_VM:sefaz-bridge/
+   scp -i chave.key apps/sefaz-bridge/src/server.ts ubuntu@IP_DA_VM:sefaz-bridge/src/
+   scp -i chave.key apps/sefaz-bridge/certs/icp-brasil-https-cas.pem ubuntu@IP_DA_VM:sefaz-bridge/certs/
+   scp -i chave.key apps/sefaz-bridge/vps/docker-compose.yml apps/sefaz-bridge/vps/setup.sh apps/sefaz-bridge/vps/.env.example ubuntu@IP_DA_VM:sefaz-bridge/vps/
+   ```
+
+4. Na VM: `cd sefaz-bridge/vps && chmod +x setup.sh && ./setup.sh` (gera o `BRIDGE_TOKEN`),
+   preencha `TUNNEL_TOKEN` em `vps/.env` e rode `./setup.sh` de novo. O `/diag` no fim deve
+   mostrar `ok: true` para `sefin.producaorestrita.nfse.gov.br`.
+5. Na API: `SEFAZ_BRIDGE_URL` no `apps/api/wrangler.toml` = `https://ponte.siscr.com.br` e
+   `wrangler secret put SEFAZ_BRIDGE_TOKEN --env staging` com o `BRIDGE_TOKEN` da VM.
+
 ## Contrato HTTP
 
 ```
@@ -59,6 +87,9 @@ Resposta = status/corpo do destino.
 A mesma ponte atende NF-e (SEFAZ) e NFS-e (Sefin Nacional) via mTLS com o A1 do tenant.
 
 ## Cadastrar no SISCR
+
+Padrão: a API usa a ponte global (`SEFAZ_BRIDGE_URL` + secret `SEFAZ_BRIDGE_TOKEN`), sem
+configuração por tenant. Uma Conexão `sefaz-dfe` no tenant sobrescreve a global:
 
 1. Configurações → Conexões → Nova conexão  
 2. Tipo: **Ponte SEFAZ DFe / NF-e (mTLS)**  

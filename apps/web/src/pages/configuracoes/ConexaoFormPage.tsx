@@ -213,12 +213,15 @@ export default function ConexaoFormPage() {
           <p className="font-semibold">Ponte SEFAZ (mTLS)</p>
           <ul className="text-xs list-disc pl-4 space-y-1 text-sky-800 dark:text-sky-300">
             <li>
+              Opcional: sem esta conexão o SISCR usa a ponte da plataforma. Cadastre só para usar uma ponte
+              própria.
+            </li>
+            <li>
               Nome obrigatório: <code className="font-mono bg-sky-100 dark:bg-sky-900/50 px-1 rounded">sefaz-dfe</code>
             </li>
             <li>
-              URL base = endpoint da ponte em Cloudflare Containers (ex.:{' '}
-              <code className="font-mono">https://siscr-sefaz-bridge.…workers.dev</code>),{' '}
-              <strong>não</strong> staging.siscr.com.br nem a SEFAZ.
+              URL base = endpoint público da ponte (apps/sefaz-bridge), <strong>não</strong>{' '}
+              staging.siscr.com.br nem a SEFAZ.
             </li>
             <li>
               Auth recomendada: Bearer com o mesmo <code className="font-mono">BRIDGE_TOKEN</code> do

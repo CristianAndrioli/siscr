@@ -4,23 +4,15 @@
  */
 
 import type { Env } from '../../index'
-import { getConexaoFetch } from '../conexoes'
-import { DFE_CONEXAO_NOME } from '../dfe/distribuicaoDfe'
+import { arrayBufferToBase64, getSefazBridgeFetch, SEFAZ_BRIDGE_AUSENTE } from '../nfe/sefazBridgeTransport'
 
 export type BridgeCert = {
   pfxBytes: ArrayBuffer
   password: string
 }
 
-function arrayBufferToBase64(buf: ArrayBuffer): string {
-  const bytes = new Uint8Array(buf)
-  let bin = ''
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!)
-  return btoa(bin)
-}
-
 /**
- * POST via conexão sefaz-dfe com A1 (mTLS na ponte).
+ * POST via ponte mTLS com A1 (mesma ponte da NF-e).
  */
 export async function postViaSefazBridge(
   env: Env,
@@ -34,13 +26,8 @@ export async function postViaSefazBridge(
     soapAction?: string
   },
 ): Promise<{ ok: boolean; status: number; text: string }> {
-  const ponte = await getConexaoFetch(env, tenantId, DFE_CONEXAO_NOME)
-  if (!ponte) {
-    throw new Error(
-      `Configure a Conexão "${DFE_CONEXAO_NOME}" (Configurações → Conexões) apontando para a ponte mTLS ` +
-        `(apps/sefaz-bridge). Necessária também para NFS-e no Emissor Nacional.`,
-    )
-  }
+  const ponte = await getSefazBridgeFetch(env, tenantId)
+  if (!ponte) throw new Error(SEFAZ_BRIDGE_AUSENTE)
 
   const headers: Record<string, string> = {
     'Content-Type': params.contentType || 'application/xml; charset=utf-8',
@@ -52,7 +39,7 @@ export async function postViaSefazBridge(
   if (params.accept) headers.Accept = params.accept
   if (params.soapAction) headers.SOAPAction = params.soapAction
 
-  const res = await ponte.fetch('', {
+  const res = await ponte({
     method: 'POST',
     headers,
     body: params.body,

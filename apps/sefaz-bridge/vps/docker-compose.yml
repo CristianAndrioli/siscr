@@ -1,0 +1,17 @@
+# Ponte SEFAZ/NFS-e numa VPS (ex.: Oracle Cloud Always Free, São Paulo).
+# A saída para SEFAZ/Sefin usa o IP da VPS; a entrada vem pelo Cloudflare Tunnel (sem porta aberta).
+services:
+  bridge:
+    build: ..
+    restart: unless-stopped
+    environment:
+      BRIDGE_TOKEN: ${BRIDGE_TOKEN:?defina BRIDGE_TOKEN no vps/.env}
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?defina TUNNEL_TOKEN no vps/.env}
+    depends_on:
+      - bridge

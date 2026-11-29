@@ -1,0 +1,2 @@
+*.sh text eol=lf
+apps/sefaz-bridge/vps/* text eol=lf
