@@ -207,11 +207,13 @@ export async function lcNFeEntrada(
 export async function lcCRPagamento(
   db: DB,
   {
-    tenantId, empresaId, crId, dataPagamento, valorPago,
+    tenantId, empresaId, crId, pagamentoId, dataPagamento, valorPago,
   }: {
     tenantId: string
     empresaId: string | null
     crId: string
+    /** Id da baixa: cada recebimento/pagamento parcial gera o seu lançamento. */
+    pagamentoId?: string
     dataPagamento: string
     valorPago: number
   }
@@ -222,7 +224,8 @@ export async function lcCRPagamento(
     data: dataPagamento,
     historico: 'Recebimento de cliente',
     origemTipo: 'cr_pagamento',
-    origemId: crId,
+    // Origem = a baixa (não o título): a idempotência por origem descartava as baixas parciais seguintes.
+    origemId: pagamentoId ?? crId,
     partidas: [
       { contaCodigo: '1.1.01.002', debito: valorPago, credito: 0 },
       { contaCodigo: '1.1.02.001', debito: 0, credito: valorPago },
@@ -239,11 +242,13 @@ export async function lcCRPagamento(
 export async function lcCPPagamento(
   db: DB,
   {
-    tenantId, empresaId, cpId, dataPagamento, valorPago,
+    tenantId, empresaId, cpId, pagamentoId, dataPagamento, valorPago,
   }: {
     tenantId: string
     empresaId: string | null
     cpId: string
+    /** Id da baixa: cada recebimento/pagamento parcial gera o seu lançamento. */
+    pagamentoId?: string
     dataPagamento: string
     valorPago: number
   }
@@ -254,7 +259,8 @@ export async function lcCPPagamento(
     data: dataPagamento,
     historico: 'Pagamento a fornecedor',
     origemTipo: 'cp_pagamento',
-    origemId: cpId,
+    // Origem = a baixa (não o título): a idempotência por origem descartava as baixas parciais seguintes.
+    origemId: pagamentoId ?? cpId,
     partidas: [
       { contaCodigo: '2.1.01.001', debito: valorPago, credito: 0 },
       { contaCodigo: '1.1.01.002', debito: 0, credito: valorPago },

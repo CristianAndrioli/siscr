@@ -108,11 +108,12 @@ export async function seedTenant(opts: SeedOpts = {}) {
     const headers: Record<string, string> = { 'X-Tenant-Slug': slug, ...(extra?.headers ?? {}) }
     const tok = extra?.token === undefined ? token : extra.token
     if (tok) headers.Authorization = `Bearer ${tok}`
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const multipart = body instanceof FormData
+    if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
     const req = new Request(`http://api.test${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : multipart ? (body as FormData) : JSON.stringify(body),
     })
     const ctx = createExecutionContext()
     const res = await worker.fetch(req, testEnv, ctx)

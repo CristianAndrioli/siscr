@@ -655,8 +655,9 @@ app.put('/notas/:id', zValidator('json', nfSchema.partial()), async (c) => {
   const uid = auditUserId(c)
 
   const nota = await c.env.DB_SHARED
-    .prepare('SELECT status FROM notas_fiscais WHERE id = ? AND tenant_id = ?')
-    .bind(id, tenant.tenantId).first<{ status: string }>()
+    .prepare('SELECT status, valor_desconto, aliquota_iss FROM notas_fiscais WHERE id = ? AND tenant_id = ?')
+    .bind(id, tenant.tenantId)
+    .first<{ status: string; valor_desconto: number | null; aliquota_iss: number | null }>()
 
   if (!nota) return c.json({ error: 'Nota não encontrada.' }, 404)
   if (nota.status === 'emitida') return c.json({ error: 'Não é possível editar uma nota já emitida.' }, 400)
@@ -753,6 +754,28 @@ app.put('/notas/:id', zValidator('json', nfSchema.partial()), async (c) => {
   if (data.modelo !== undefined) { fields.push('modelo = ?'); vals.push(data.modelo) }
   if (data.serie !== undefined) { fields.push('serie = ?'); vals.push(data.serie) }
   if (data.valorTroco !== undefined) { fields.push('valor_troco = ?'); vals.push(data.valorTroco) }
+
+  // Totais: itens, desconto ou alíquota mudaram → recalcula (antes a nota seguia com o valor antigo
+  // e a DPS/NF-e e o faturamento usavam esse valor).
+  if (data.itens !== undefined || data.desconto !== undefined || data.aliquotaIss !== undefined) {
+    let valorProdutos: number
+    if (data.itens !== undefined) {
+      valorProdutos = data.itens.reduce((acc, i) => acc + calcItemTotal({
+        quantidade: i.quantidade!, valorUnitario: i.valorUnitario!, desconto: i.desconto ?? 0,
+      }), 0)
+    } else {
+      const soma = await c.env.DB_SHARED
+        .prepare('SELECT COALESCE(SUM(valor_total), 0) AS s FROM nota_fiscal_itens WHERE nota_fiscal_id = ? AND tenant_id = ?')
+        .bind(id, tenant.tenantId)
+        .first<{ s: number }>()
+      valorProdutos = Number(soma?.s ?? 0)
+    }
+    const desconto = data.desconto ?? Number(nota.valor_desconto ?? 0)
+    const aliquota = data.aliquotaIss ?? nota.aliquota_iss
+    const valorTotal = valorProdutos - desconto
+    fields.push('valor_produtos = ?', 'valor_total = ?', 'valor_iss = ?')
+    vals.push(valorProdutos, valorTotal, aliquota ? valorTotal * (aliquota / 100) : null)
+  }
 
   stmts.push(
     c.env.DB_SHARED.prepare(`UPDATE notas_fiscais SET ${fields.join(', ')} WHERE id = ? AND tenant_id = ?`)

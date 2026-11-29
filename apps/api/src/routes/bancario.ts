@@ -213,7 +213,7 @@ app.post('/conciliacoes/sugestoes', zValidator('json', z.object({
         FROM contas_receber cr
         LEFT JOIN pessoas p ON p.id = cr.pessoa_id
         WHERE cr.tenant_id = ?
-          AND cr.status IN ('pendente', 'parcial', 'pago')
+          AND cr.status IN ('pendente', 'parcialmente_pago', 'pago')
           AND ABS(cr.valor - ?) < 0.02
           AND cr.vencimento >= DATE(?, '-10 days')
           AND cr.vencimento <= DATE(?, '+10 days')
@@ -235,7 +235,7 @@ app.post('/conciliacoes/sugestoes', zValidator('json', z.object({
         FROM contas_pagar cp
         LEFT JOIN pessoas p ON p.id = cp.pessoa_id
         WHERE cp.tenant_id = ?
-          AND cp.status IN ('pendente', 'parcial', 'pago')
+          AND cp.status IN ('pendente', 'parcialmente_pago', 'pago')
           AND ABS(cp.valor - ?) < 0.02
           AND cp.vencimento >= DATE(?, '-10 days')
           AND cp.vencimento <= DATE(?, '+10 days')
@@ -329,6 +329,26 @@ app.post('/conciliacoes', zValidator('json', z.object({
     .prepare('SELECT id FROM contas_bancarias WHERE id = ? AND tenant_id = ? AND ativo = 1')
     .bind(data.conta_bancaria_id, tenant.tenantId).first()
   if (!conta) return c.json({ error: 'Conta bancária não encontrada.' }, 404)
+
+  // Mesmo extrato importado duas vezes duplicaria os movimentos manuais (saldo inflado).
+  const fitids = [...new Set(data.itens.map((i) => i.ofx_fitid))]
+  const jaConciliados: string[] = []
+  for (let i = 0; i < fitids.length; i += 90) {
+    const lote = fitids.slice(i, i + 90)
+    const { results } = await c.env.DB_SHARED.prepare(`
+      SELECT DISTINCT ci.ofx_fitid FROM conciliacao_itens ci
+      JOIN conciliacao_bancaria cb ON cb.id = ci.conciliacao_id
+      WHERE cb.conta_bancaria_id = ? AND cb.tenant_id = ? AND ci.ofx_fitid IN (${lote.map(() => '?').join(',')})
+    `).bind(data.conta_bancaria_id, tenant.tenantId, ...lote).all<{ ofx_fitid: string }>()
+    jaConciliados.push(...(results ?? []).map((r) => r.ofx_fitid))
+  }
+  if (jaConciliados.length) {
+    return c.json({
+      error: `${jaConciliados.length} transação(ões) do extrato já foram conciliadas nesta conta. Remova-as e tente de novo.`,
+      code: 'OFX_FITID_DUPLICADO',
+      fitids: jaConciliados.sort(),
+    }, 409)
+  }
 
   const conciliacaoId = crypto.randomUUID()
   const totalCreditos = data.itens.filter(i => i.tipo === 'credito').reduce((s, i) => s + i.valor, 0)

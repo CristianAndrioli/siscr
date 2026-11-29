@@ -29,12 +29,20 @@ export default defineConfig({
       exclude: ['src/**/*.d.ts'],
       reporter: ['text-summary', 'json-summary', 'html'],
       reportsDirectory: 'coverage',
-      // Pisos medidos (Fase 1). Só podem subir: ao aumentar a cobertura, suba estes números.
+      // Pisos medidos (Fase 2). Só podem subir: ao aumentar a cobertura, suba estes números.
       thresholds: {
-        lines: 35,
-        statements: 33,
-        branches: 28,
-        functions: 29,
+        lines: 49,
+        statements: 47,
+        branches: 40,
+        functions: 46,
+        // Fluxos de dinheiro (Fase 2): meta de 60% de linhas nas rotas, via integração.
+        'src/routes/financeiro.ts': { lines: 85, branches: 75 },
+        'src/routes/bancario.ts': { lines: 95, branches: 80 },
+        'src/routes/contabilidade.ts': { lines: 80, branches: 55 },
+        'src/routes/entrada.ts': { lines: 75, branches: 52 },
+        'src/routes/faturamento.ts': { lines: 75, branches: 54 },
+        'src/lib/contabilidade/**': { lines: 90, branches: 60 },
+        'src/lib/notaFiscal/**': { lines: 75, branches: 55 },
         // Módulos fiscais (agregado por diretório): meta da Fase 1 = 90% de linhas.
         'src/lib/nfe/**': { lines: 93, branches: 80 },
         'src/lib/nfse/**': { lines: 95, branches: 82 },

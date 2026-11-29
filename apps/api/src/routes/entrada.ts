@@ -25,6 +25,7 @@ import {
 } from '../lib/compras/pedidoCompraMatch'
 import { verificarAssinaturaNfeXml } from '../lib/nfe/verifyNfeSignature'
 import { nextCodigo } from '../lib/nextCodigo'
+import { lcNFeEntrada } from '../lib/contabilidade/lancamentosAutomaticos'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -200,6 +201,30 @@ async function garantirFornecedorDoEmitente(
 }
 
 type DupParcela = { numero?: string; vencimento: string; valor: number }
+
+/**
+ * Lançamento contábil da compra (D CMV/estoque, C Fornecedores). Sem ele, o pagamento ao
+ * fornecedor debitava "Fornecedores" sem o crédito correspondente. Idempotente pela origem.
+ */
+async function lancarCompraContabil(
+  db: D1Database,
+  tenantId: string,
+  ne: { id: string; empresa_id: string; data_emissao: string | null; valor_total: number },
+): Promise<void> {
+  if ((Number(ne.valor_total) || 0) <= 0) return
+  try {
+    await lcNFeEntrada(db, {
+      tenantId,
+      empresaId: ne.empresa_id,
+      nfeId: ne.id,
+      dataEmissao: (ne.data_emissao || new Date().toISOString()).slice(0, 10),
+      valorTotal: Number(ne.valor_total),
+      tipo: 'nfe',
+    })
+  } catch (e) {
+    console.warn('[contabilidade] Falha ao gerar lançamento automático (NF-e entrada):', e)
+  }
+}
 
 function duplicatasParaCp(ne: {
   cobranca_json: string | null
@@ -787,6 +812,7 @@ app.post('/nf-entradas', zValidator('json', manualCreateSchema), async (c) => {
 
   try {
     await db.batch(stmts)
+    await lancarCompraContabil(c.env.DB_SHARED, tenant.tenantId, neRow)
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
     if (msg.includes('Item ')) return c.json({ error: msg }, 400)
@@ -1258,6 +1284,7 @@ app.post('/nf-entradas/confirmar', zValidator('json', confirmImportSchema), asyn
   )
 
   await c.env.DB_SHARED.batch(stmts)
+  await lancarCompraContabil(c.env.DB_SHARED, tenant.tenantId, neRow)
 
   return c.json(
     {
@@ -1502,6 +1529,7 @@ app.post('/nf-entradas/importar-xml', async (c) => {
   )
 
   await c.env.DB_SHARED.batch(stmtsImp)
+  await lancarCompraContabil(c.env.DB_SHARED, tenant.tenantId, neRow)
 
   return c.json(
     {

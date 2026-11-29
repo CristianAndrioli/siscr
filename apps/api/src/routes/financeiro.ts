@@ -8,6 +8,8 @@ import { parseListPagination } from '../lib/listPagination'
 
 const app = new Hono<{ Bindings: Env }>()
 
+const DATA_RE = /^\d{4}-\d{2}-\d{2}$/
+
 const contaSchema = z.object({
   pessoaId: z.string().uuid(),
   descricao: z.string().min(2),
@@ -263,6 +265,9 @@ app.patch('/receber/:id/pagar', async (c) => {
   if (!valorPago || valorPago <= 0) {
     return c.json({ error: 'Informe um valor de recebimento maior que zero.' }, 400)
   }
+  if (!DATA_RE.test(String(dataPagamento ?? ''))) {
+    return c.json({ error: 'Informe a data do recebimento (AAAA-MM-DD).' }, 400)
+  }
 
   const now = new Date().toISOString()
   const uid = auditUserId(c)
@@ -276,6 +281,7 @@ app.patch('/receber/:id/pagar', async (c) => {
 
   if (!titulo) return c.json({ error: 'Título não encontrado.' }, 404)
   if (titulo.status === 'pago') return c.json({ error: 'Este título já está totalmente pago.' }, 400)
+  if (titulo.status === 'cancelado') return c.json({ error: 'Título cancelado não pode receber baixa.' }, 400)
 
   const valorJaPago = Number(titulo.valor_pago ?? 0)
   const novoTotalPago = valorJaPago + valorPago
@@ -294,15 +300,16 @@ app.patch('/receber/:id/pagar', async (c) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(pagamentoId, tenant.tenantId, id, dataPagamento, valorPago, contaBancariaId ?? null, now, uid),
 
-    // Atualiza o título com status e saldo acumulado
+    // Atualiza o título com status e saldo acumulado.
+    // data_pagamento: 1º recebimento parcial e quitação; parciais seguintes preservam a data.
     c.env.DB_SHARED.prepare(`
       UPDATE contas_receber
-      SET status = ?, data_pagamento = ?, valor_pago = ?,
+      SET status = ?, data_pagamento = COALESCE(?, data_pagamento), valor_pago = ?,
           conta_bancaria_id = ?, updated_at = ?, updated_by = ?
       WHERE id = ? AND tenant_id = ?
     `).bind(
       novoStatus,
-      novoStatus === 'pago' ? dataPagamento : titulo.status === 'pendente' ? dataPagamento : null,
+      novoStatus === 'pago' || titulo.status === 'pendente' ? dataPagamento : null,
       valorPagoFinal,
       contaBancariaId ?? null,
       now, uid, id, tenant.tenantId
@@ -335,6 +342,7 @@ app.patch('/receber/:id/pagar', async (c) => {
       tenantId: tenant.tenantId,
       empresaId: empresa?.empresa_id ?? null,
       crId: id,
+      pagamentoId,
       dataPagamento,
       valorPago,
     })
@@ -561,6 +569,9 @@ app.patch('/pagar/:id/pagar', async (c) => {
   if (!valorPago || valorPago <= 0) {
     return c.json({ error: 'Informe um valor de pagamento maior que zero.' }, 400)
   }
+  if (!DATA_RE.test(String(dataPagamento ?? ''))) {
+    return c.json({ error: 'Informe a data do pagamento (AAAA-MM-DD).' }, 400)
+  }
 
   const now = new Date().toISOString()
   const uid = auditUserId(c)
@@ -573,6 +584,7 @@ app.patch('/pagar/:id/pagar', async (c) => {
 
   if (!titulo) return c.json({ error: 'Título não encontrado.' }, 404)
   if (titulo.status === 'pago') return c.json({ error: 'Este título já está totalmente pago.' }, 400)
+  if (titulo.status === 'cancelado') return c.json({ error: 'Título cancelado não pode receber baixa.' }, 400)
 
   const valorJaPago = Number(titulo.valor_pago ?? 0)
   const novoTotalPago = valorJaPago + valorPago
@@ -590,12 +602,12 @@ app.patch('/pagar/:id/pagar', async (c) => {
 
     c.env.DB_SHARED.prepare(`
       UPDATE contas_pagar
-      SET status = ?, data_pagamento = ?, valor_pago = ?,
+      SET status = ?, data_pagamento = COALESCE(?, data_pagamento), valor_pago = ?,
           conta_bancaria_id = ?, updated_at = ?, updated_by = ?
       WHERE id = ? AND tenant_id = ?
     `).bind(
       novoStatus,
-      novoStatus === 'pago' ? dataPagamento : titulo.status === 'pendente' ? dataPagamento : null,
+      novoStatus === 'pago' || titulo.status === 'pendente' ? dataPagamento : null,
       valorPagoFinal,
       contaBancariaId ?? null,
       now, uid, id, tenant.tenantId
@@ -627,6 +639,7 @@ app.patch('/pagar/:id/pagar', async (c) => {
       tenantId: tenant.tenantId,
       empresaId: empresa?.empresa_id ?? null,
       cpId: id,
+      pagamentoId,
       dataPagamento,
       valorPago,
     })
@@ -835,13 +848,14 @@ app.get('/dashboard', async (c) => {
       FROM contas_receber WHERE tenant_id = ?
     `).bind(tenant.tenantId).first(),
 
+    // Mesmo critério do a receber: título parcialmente pago segue com o saldo em aberto.
     c.env.DB_SHARED.prepare(`
       SELECT
         COUNT(*) as total,
-        SUM(CASE WHEN status = 'pendente' THEN valor ELSE 0 END) as pendente,
-        SUM(CASE WHEN status = 'pago' THEN valor ELSE 0 END) as pago,
-        SUM(CASE WHEN status = 'pendente' AND vencimento < date('now') THEN valor ELSE 0 END) as vencido,
-        COUNT(CASE WHEN status = 'pendente' AND vencimento < date('now') THEN 1 END) as qtd_vencido
+        SUM(CASE WHEN status IN ('pendente','parcialmente_pago') THEN (valor - COALESCE(valor_pago,0)) ELSE 0 END) as pendente,
+        SUM(CASE WHEN status = 'pago' THEN valor ELSE 0 END) + SUM(CASE WHEN status = 'parcialmente_pago' THEN COALESCE(valor_pago,0) ELSE 0 END) as pago,
+        SUM(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < date('now') THEN (valor - COALESCE(valor_pago,0)) ELSE 0 END) as vencido,
+        COUNT(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < date('now') THEN 1 END) as qtd_vencido
       FROM contas_pagar WHERE tenant_id = ?
     `).bind(tenant.tenantId).first(),
 
@@ -859,7 +873,7 @@ app.get('/dashboard', async (c) => {
       SELECT cp.id, cp.descricao, cp.valor, cp.vencimento, p.nome as fornecedor
       FROM contas_pagar cp
       LEFT JOIN pessoas p ON p.id = cp.pessoa_id
-      WHERE cp.tenant_id = ? AND cp.status = 'pendente'
+      WHERE cp.tenant_id = ? AND cp.status IN ('pendente','parcialmente_pago')
         AND cp.vencimento BETWEEN date('now') AND date('now', '+7 days')
       ORDER BY cp.vencimento LIMIT 5
     `).bind(tenant.tenantId).all(),
@@ -962,9 +976,9 @@ app.get('/fluxo-caixa', async (c) => {
     `).bind(tenant.tenantId, dias).all<{ vencimento: string; total: number }>(),
 
     c.env.DB_SHARED.prepare(`
-      SELECT vencimento, SUM(valor) as total
+      SELECT vencimento, SUM(valor - COALESCE(valor_pago, 0)) as total
       FROM contas_pagar
-      WHERE tenant_id = ? AND status = 'pendente'
+      WHERE tenant_id = ? AND status IN ('pendente', 'parcialmente_pago')
         AND vencimento <= date('now', '+' || ? || ' days')
       GROUP BY vencimento
     `).bind(tenant.tenantId, dias).all<{ vencimento: string; total: number }>(),

@@ -958,7 +958,14 @@ export function ConciliacaoWizard() {
     if (!selectedConta || !ofxResult) return;
     setSubmitting(true);
     try {
-      const itens: ConciliacaoItemInput[] = ofxResult.transactions.map(t => {
+      // Transações já conciliadas em importações anteriores (extratos sobrepostos) não são reenviadas:
+      // a API recusa FITID repetido para não duplicar movimentos.
+      const novas = ofxResult.transactions.filter(t => !fitidsDuplicados.includes(t.fitid));
+      if (novas.length === 0) {
+        alert('Todas as transações deste extrato já foram conciliadas nesta conta.');
+        return;
+      }
+      const itens: ConciliacaoItemInput[] = novas.map(t => {
         const dec = decisions[t.fitid];
         return {
           ofx_fitid: t.fitid,

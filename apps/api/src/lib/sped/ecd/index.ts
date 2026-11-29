@@ -108,7 +108,7 @@ export async function gerarEcd(
         AND (lc.empresa_id = ? OR lc.empresa_id IS NULL)
         AND lc.data_lancamento >= ?
         AND lc.data_lancamento <= ?
-        AND lc.status = 'ativo'
+        -- estornados entram com o estorno: efeito líquido zero (partida dobrada)
       ORDER BY lc.data_lancamento, lc.numero
     `)
     .bind(tenantId, empresaId, dtInicio, dtFim)

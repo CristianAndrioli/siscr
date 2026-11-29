@@ -26,7 +26,49 @@ import { estornarLancamentoContabil } from '../lib/contabilidade/lancamentosAuto
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function auditUserId(c: any): string | null {
-  try { return c.get('user')?.id ?? null } catch { return null }
+  // A sessão guarda `userId` (ver SessionUser); `id` deixava created_by sempre nulo.
+  try { return c.get('user')?.userId ?? null } catch { return null }
+}
+
+/**
+ * Débitos/créditos por conta no período.
+ * - O período é aplicado na subconsulta: no LEFT JOIN antigo (filtro no ON) as partidas
+ *   eram somadas mesmo fora do período.
+ * - Lançamentos estornados entram junto com o estorno (partidas invertidas): o efeito
+ *   líquido é zero, como manda a partida dobrada. Filtrar só "ativo" contava apenas o estorno.
+ */
+async function saldosPorConta(
+  db: D1Database,
+  tenantId: string,
+  opts: { de?: string; ate?: string; empresaId?: string; tipos?: string[] },
+): Promise<any[]> {
+  const filtros: string[] = []
+  const paramsFiltro: unknown[] = []
+  if (opts.de) { filtros.push('AND lc.data_lancamento >= ?'); paramsFiltro.push(opts.de) }
+  if (opts.ate) { filtros.push('AND lc.data_lancamento <= ?'); paramsFiltro.push(opts.ate) }
+  const tipos = opts.tipos ?? []
+  const { results } = await db
+    .prepare(`
+      SELECT pc.*,
+             COALESCE(m.total_debito, 0)  AS total_debito,
+             COALESCE(m.total_credito, 0) AS total_credito
+      FROM plano_contas pc
+      LEFT JOIN (
+        SELECT lci.conta_id, SUM(lci.debito) AS total_debito, SUM(lci.credito) AS total_credito
+        FROM lancamentos_contabeis_itens lci
+        JOIN lancamentos_contabeis lc ON lc.id = lci.lancamento_id
+        WHERE lc.tenant_id = ? ${filtros.join(' ')}
+        GROUP BY lci.conta_id
+      ) m ON m.conta_id = pc.id
+      WHERE pc.tenant_id = ?
+        AND pc.ativo = 1
+        ${tipos.length ? `AND pc.tipo IN (${tipos.map(() => '?').join(',')})` : ''}
+        ${opts.empresaId ? 'AND (pc.empresa_id = ? OR pc.empresa_id IS NULL)' : ''}
+      ORDER BY pc.codigo
+    `)
+    .bind(tenantId, ...paramsFiltro, tenantId, ...tipos, ...(opts.empresaId ? [opts.empresaId] : []))
+    .all()
+  return results as any[]
 }
 
 type HonoCtx = { Bindings: Env; Variables: { tenant: { tenantId: string }; user?: { id: string } } }
@@ -346,6 +388,24 @@ app.post('/lancamentos', zValidator('json', lancamentoSchema), async (c) => {
   if (Math.abs(totalDebito - totalCredito) > 0.005) {
     return c.json({ error: `Débitos (${totalDebito.toFixed(2)}) ≠ Créditos (${totalCredito.toFixed(2)})` }, 422)
   }
+  if (totalDebito <= 0.005) {
+    return c.json({ error: 'O lançamento precisa ter valor maior que zero.' }, 422)
+  }
+
+  // Contas: do próprio tenant, ativas e analíticas (que aceitam lançamento).
+  const contaIds = [...new Set(d.partidas.map((p) => p.contaId))]
+  const { results: contasOk } = await c.env.DB_SHARED
+    .prepare(`
+      SELECT id FROM plano_contas
+      WHERE tenant_id = ? AND ativo = 1 AND aceita_lancamento = 1 AND id IN (${contaIds.map(() => '?').join(',')})
+    `)
+    .bind(tenant.tenantId, ...contaIds)
+    .all<{ id: string }>()
+  const validas = new Set((contasOk ?? []).map((r) => r.id))
+  const invalidas = contaIds.filter((id) => !validas.has(id))
+  if (invalidas.length) {
+    return c.json({ error: 'Conta inexistente, inativa ou sintética (não aceita lançamento).', contas: invalidas }, 400)
+  }
 
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
@@ -411,7 +471,6 @@ app.get('/relatorios/razao', async (c) => {
       JOIN lancamentos_contabeis_itens lci ON lci.lancamento_id = lc.id
       WHERE lc.tenant_id = ?
         AND lci.conta_id = ?
-        AND lc.status = 'ativo'
         ${de  ? 'AND lc.data_lancamento >= ?' : ''}
         ${ate ? 'AND lc.data_lancamento <= ?' : ''}
       ORDER BY lc.data_lancamento, lc.numero
@@ -439,25 +498,7 @@ app.get('/relatorios/balancete', async (c) => {
   const tenant = c.get('tenant')
   const { de, ate, empresaId } = c.req.query()
 
-  const { results: contas } = await c.env.DB_SHARED
-    .prepare(`
-      SELECT pc.*,
-             COALESCE(SUM(lci.debito), 0)  as total_debito,
-             COALESCE(SUM(lci.credito), 0) as total_credito
-      FROM plano_contas pc
-      LEFT JOIN lancamentos_contabeis_itens lci ON lci.conta_id = pc.id
-      LEFT JOIN lancamentos_contabeis lc ON lc.id = lci.lancamento_id
-        AND lc.status = 'ativo'
-        ${de  ? 'AND lc.data_lancamento >= ?' : ''}
-        ${ate ? 'AND lc.data_lancamento <= ?' : ''}
-      WHERE pc.tenant_id = ?
-        AND pc.ativo = 1
-        ${empresaId ? 'AND (pc.empresa_id = ? OR pc.empresa_id IS NULL)' : ''}
-      GROUP BY pc.id
-      ORDER BY pc.codigo
-    `)
-    .bind(...([...(de ? [de] : []), ...(ate ? [ate] : []), tenant.tenantId, ...(empresaId ? [empresaId] : [])]))
-    .all()
+  const contas = await saldosPorConta(c.env.DB_SHARED, tenant.tenantId, { de, ate, empresaId })
 
   const total = {
     debito:  (contas as any[]).reduce((s, c) => s + c.total_debito, 0),
@@ -472,29 +513,13 @@ app.get('/relatorios/dre', async (c) => {
   const tenant = c.get('tenant')
   const { de, ate, empresaId } = c.req.query()
 
-  const { results } = await c.env.DB_SHARED
-    .prepare(`
-      SELECT pc.codigo, pc.descricao, pc.tipo, pc.natureza, pc.nivel,
-             COALESCE(SUM(lci.debito), 0)  as total_debito,
-             COALESCE(SUM(lci.credito), 0) as total_credito
-      FROM plano_contas pc
-      LEFT JOIN lancamentos_contabeis_itens lci ON lci.conta_id = pc.id
-      LEFT JOIN lancamentos_contabeis lc ON lc.id = lci.lancamento_id
-        AND lc.status = 'ativo'
-        ${de  ? 'AND lc.data_lancamento >= ?' : ''}
-        ${ate ? 'AND lc.data_lancamento <= ?' : ''}
-      WHERE pc.tenant_id = ?
-        AND pc.ativo = 1
-        AND pc.tipo IN ('receita', 'custo', 'despesa')
-        ${empresaId ? 'AND (pc.empresa_id = ? OR pc.empresa_id IS NULL)' : ''}
-      GROUP BY pc.id
-      ORDER BY pc.codigo
-    `)
-    .bind(...([...(de ? [de] : []), ...(ate ? [ate] : []), tenant.tenantId, ...(empresaId ? [empresaId] : [])]))
-    .all()
+  const results = await saldosPorConta(c.env.DB_SHARED, tenant.tenantId, {
+    de, ate, empresaId, tipos: ['receita', 'custo', 'despesa'],
+  })
 
-  const linhas = (results as any[]).map(r => ({
-    ...r,
+  const linhas = results.map(r => ({
+    codigo: r.codigo, descricao: r.descricao, tipo: r.tipo, natureza: r.natureza, nivel: r.nivel,
+    total_debito: r.total_debito, total_credito: r.total_credito,
     saldo_liquido: r.tipo === 'receita'
       ? r.total_credito - r.total_debito
       : r.total_debito - r.total_credito,
@@ -538,7 +563,6 @@ app.get('/relatorios/livro-caixa', async (c) => {
       JOIN plano_contas pc ON pc.id = lci.conta_id
       WHERE lc.tenant_id = ?
         AND lci.conta_id IN (${placeholders})
-        AND lc.status = 'ativo'
         ${de  ? 'AND lc.data_lancamento >= ?' : ''}
         ${ate ? 'AND lc.data_lancamento <= ?' : ''}
       ORDER BY lc.data_lancamento, lc.numero
@@ -574,7 +598,6 @@ app.get('/exportar/csv', async (c) => {
         JOIN lancamentos_contabeis_itens lci ON lci.lancamento_id = lc.id
         JOIN plano_contas pc ON pc.id = lci.conta_id
         WHERE lc.tenant_id = ?
-          AND lc.status = 'ativo'
           ${de  ? 'AND lc.data_lancamento >= ?' : ''}
           ${ate ? 'AND lc.data_lancamento <= ?' : ''}
         ORDER BY lc.data_lancamento, lc.numero
@@ -589,23 +612,7 @@ app.get('/exportar/csv', async (c) => {
     filename = `lancamentos_${de ?? 'inicio'}_${ate ?? 'fim'}.csv`
 
   } else if (tipo === 'balancete') {
-    const { results } = await c.env.DB_SHARED
-      .prepare(`
-        SELECT pc.codigo, pc.descricao, pc.tipo, pc.natureza,
-               COALESCE(SUM(lci.debito), 0) as total_debito,
-               COALESCE(SUM(lci.credito), 0) as total_credito
-        FROM plano_contas pc
-        LEFT JOIN lancamentos_contabeis_itens lci ON lci.conta_id = pc.id
-        LEFT JOIN lancamentos_contabeis lc ON lc.id = lci.lancamento_id
-          AND lc.status = 'ativo'
-          ${de  ? 'AND lc.data_lancamento >= ?' : ''}
-          ${ate ? 'AND lc.data_lancamento <= ?' : ''}
-        WHERE pc.tenant_id = ? AND pc.ativo = 1
-        GROUP BY pc.id
-        ORDER BY pc.codigo
-      `)
-      .bind(...([...(de ? [de] : []), ...(ate ? [ate] : []), tenant.tenantId]))
-      .all()
+    const results = await saldosPorConta(c.env.DB_SHARED, tenant.tenantId, { de, ate })
 
     csvContent = 'Codigo;Descricao;Tipo;Natureza;Total Debito;Total Credito;Saldo\n'
     for (const r of results as any[]) {
@@ -615,24 +622,9 @@ app.get('/exportar/csv', async (c) => {
     filename = `balancete_${de ?? 'inicio'}_${ate ?? 'fim'}.csv`
 
   } else if (tipo === 'dre') {
-    const { results } = await c.env.DB_SHARED
-      .prepare(`
-        SELECT pc.codigo, pc.descricao, pc.tipo,
-               COALESCE(SUM(lci.debito), 0) as total_debito,
-               COALESCE(SUM(lci.credito), 0) as total_credito
-        FROM plano_contas pc
-        LEFT JOIN lancamentos_contabeis_itens lci ON lci.conta_id = pc.id
-        LEFT JOIN lancamentos_contabeis lc ON lc.id = lci.lancamento_id
-          AND lc.status = 'ativo'
-          ${de  ? 'AND lc.data_lancamento >= ?' : ''}
-          ${ate ? 'AND lc.data_lancamento <= ?' : ''}
-        WHERE pc.tenant_id = ? AND pc.ativo = 1
-          AND pc.tipo IN ('receita', 'custo', 'despesa')
-        GROUP BY pc.id
-        ORDER BY pc.codigo
-      `)
-      .bind(...([...(de ? [de] : []), ...(ate ? [ate] : []), tenant.tenantId]))
-      .all()
+    const results = await saldosPorConta(c.env.DB_SHARED, tenant.tenantId, {
+      de, ate, tipos: ['receita', 'custo', 'despesa'],
+    })
 
     csvContent = 'Codigo;Descricao;Tipo;Credito;Debito;Saldo Liquido\n'
     for (const r of results as any[]) {
@@ -786,7 +778,7 @@ app.get('/exportar/contador', async (c) => {
       FROM lancamentos_contabeis lc
       JOIN lancamentos_contabeis_itens lci ON lci.lancamento_id = lc.id
       JOIN plano_contas pc ON pc.id = lci.conta_id
-      WHERE lc.tenant_id = ? AND lc.status = 'ativo'
+      WHERE lc.tenant_id = ?
         AND lc.data_lancamento >= ? AND lc.data_lancamento <= ?
       ORDER BY lc.data_lancamento, lc.numero
     `)
@@ -800,21 +792,7 @@ app.get('/exportar/contador', async (c) => {
   entries.push({ name: 'contabil/lancamentos.csv', data: enc.encode(lancCsv) })
 
   // ── CSV contábil: balancete ────────────────────────────────────────────────
-  const { results: bal } = await c.env.DB_SHARED
-    .prepare(`
-      SELECT pc.codigo, pc.descricao, pc.tipo, pc.natureza,
-             COALESCE(SUM(lci.debito), 0) as total_debito,
-             COALESCE(SUM(lci.credito), 0) as total_credito
-      FROM plano_contas pc
-      LEFT JOIN lancamentos_contabeis_itens lci ON lci.conta_id = pc.id
-      LEFT JOIN lancamentos_contabeis lc ON lc.id = lci.lancamento_id
-        AND lc.status = 'ativo' AND lc.data_lancamento >= ? AND lc.data_lancamento <= ?
-      WHERE pc.tenant_id = ? AND pc.ativo = 1
-      GROUP BY pc.id
-      ORDER BY pc.codigo
-    `)
-    .bind(de, ate, tenant.tenantId)
-    .all()
+  const bal = await saldosPorConta(c.env.DB_SHARED, tenant.tenantId, { de, ate })
 
   let balCsv = 'Codigo;Descricao;Tipo;Natureza;Total Debito;Total Credito;Saldo\n'
   for (const r of bal as any[]) {
