@@ -24,6 +24,22 @@ export const SEFAZ_BRIDGE_AUSENTE =
   `ou uma Conexão "${DFE_CONEXAO_NOME}" no tenant.`
 
 /**
+ * Acorda a ponte (Render Free) com GET /health antes do POST de transmissão.
+ * Sem cron: só sobe sob demanda; cold start pode levar ~30–60 s.
+ */
+async function wakeSefazBridge(base: string): Promise<void> {
+  try {
+    const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(55_000) })
+    if (!res.ok) {
+      console.warn(`[sefaz-bridge] wake /health status ${res.status}`)
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    console.warn(`[sefaz-bridge] wake falhou (seguindo com o POST): ${msg}`)
+  }
+}
+
+/**
  * Ponte do tenant (Conexão `sefaz-dfe`) quando existir; senão a ponte global da plataforma
  * (`SEFAZ_BRIDGE_URL` + secret `SEFAZ_BRIDGE_TOKEN`).
  */
@@ -36,7 +52,8 @@ export async function getSefazBridgeFetch(
 
   const base = (env.SEFAZ_BRIDGE_URL || '').trim().replace(/\/+$/, '')
   if (!base) return null
-  return (init) => {
+  return async (init) => {
+    await wakeSefazBridge(base)
     const headers = new Headers(init.headers)
     if (env.SEFAZ_BRIDGE_TOKEN) headers.set('Authorization', `Bearer ${env.SEFAZ_BRIDGE_TOKEN}`)
     return fetch(`${base}/`, { ...init, headers })

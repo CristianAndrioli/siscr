@@ -85,7 +85,6 @@ max_batch_timeout = 30
 crons = [
   "0 6 * * *",   # 06:00 UTC diário — régua de cobrança (e-mails do dia)
   "0 3 * * *",   # 03:00 UTC diário — reconciliação Stripe (não cobra)
-  "0,10,20,30,40,50 * * * *", # A cada 10 min — keep-alive da ponte mTLS (Render Free)
 ]
 
 # ──────────────────────────────────────────────

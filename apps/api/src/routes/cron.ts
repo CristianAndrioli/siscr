@@ -56,23 +56,6 @@ app.post('/0 3 * * *', async (c) => {
   return c.json({ verificadas: reconciled })
 })
 
-// Keep-alive da ponte mTLS (Render Free dorme após ~15 min sem tráfego).
-// Expressão sem `*/N` no início: o `*` quebraria o matching de rotas do Hono.
-app.post('/0,10,20,30,40,50 * * * *', async (c) => {
-  const base = (c.env.SEFAZ_BRIDGE_URL || '').trim().replace(/\/+$/, '')
-  if (!base) return c.json({ skipped: true, reason: 'SEFAZ_BRIDGE_URL vazia' })
-  try {
-    const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(20_000) })
-    const body = await res.text()
-    console.log(`[Cron] Ponte keep-alive ${res.status}: ${body.slice(0, 120)}`)
-    return c.json({ ok: res.ok, status: res.status })
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    console.warn(`[Cron] Ponte keep-alive falhou: ${msg}`)
-    return c.json({ ok: false, error: msg }, 502)
-  }
-})
-
 export async function reconcileTenantSubscription(
   env: Env,
   tenant: { stripeSubscriptionId?: string | null; stripeCustomerId?: string | null },

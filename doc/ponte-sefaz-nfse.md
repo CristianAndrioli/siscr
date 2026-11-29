@@ -56,7 +56,7 @@ flowchart LR
 4. **Create Web Service** e esperar o build (3–5 min).
 5. Confirmar: `https://siscr-ponte.onrender.com/health` → `{"ok":true,"service":"siscr-sefaz-bridge"}`.
 
-O plano Free **dorme** após ~15 min sem tráfego. A API tem cron a cada 10 min (`0,10,20,30,40,50 * * * *`) que chama `GET {SEFAZ_BRIDGE_URL}/health`.
+O plano Free **dorme** após ~15 min sem tráfego. Não há cron de keep-alive: na transmissão (NF-e/NFS-e) a API chama `GET {SEFAZ_BRIDGE_URL}/health` para acordar a ponte e só então envia o POST. Após idle, a primeira emissão pode levar ~30–60 s (cold start).
 
 ### 2.2 Cloudflare DNS
 
@@ -124,7 +124,6 @@ Staging e produção **podem compartilhar** a mesma ponte Render e o mesmo `pont
    ```
    (mesmo token do Render, ou o do serviço prod se for separado.)
 3. Deploy do Worker de produção (`wrangler deploy --env production` / pipeline de `main`).
-4. Confirmar que o cron de keep-alive está nos `[triggers].crons` do `wrangler.toml` (vale para todos os envs do Worker).
 
 ### 3.2 Render
 
@@ -225,7 +224,7 @@ NF-e (SP): `NFeRecepcaoEvento4` (cancelamento 110111) e `NFeConsultaProtocolo4` 
 
 | Rota | Uso |
 |------|-----|
-| `GET /` ou `/health` | Health (cron + Testar conexão) |
+| `GET /` ou `/health` | Health (wake on-demand + Testar conexão) |
 | `GET /diag` | IP de saída + handshake TLS com Sefin/SEFAZ (sem auth) |
 
 Código e imagem: `apps/sefaz-bridge/` (resumo em `apps/sefaz-bridge/README.md`).
@@ -239,7 +238,7 @@ Código e imagem: `apps/sefaz-bridge/` (resumo em `apps/sefaz-bridge/README.md`)
 | `530` / `error code: 1016` | API chamando `*.onrender.com` ou DNS sem CNAME Proxied | Usar `https://ponte.siscr.com.br`; conferir CNAME laranja + Custom Domain no Render |
 | TLS reset / socket disconnected (Sefin) | Ponte ainda no Cloudflare Containers | Apontar `SEFAZ_BRIDGE_URL` para o Render via hostname próprio |
 | `401` na ponte | `SEFAZ_BRIDGE_TOKEN` ≠ `BRIDGE_TOKEN` | Alinhar secret da API e env do Render |
-| Ponte “fria” / timeout longo | Sleep do Render Free | Cron de keep-alive; primeira request após idle pode demorar ~30–60 s |
+| Ponte “fria” / timeout longo | Sleep do Render Free | Wake on-demand no transmit; primeira emissão após idle pode demorar ~30–60 s |
 | E0120 | IM enviada sem CNC complementar | Deixar IM vazia ou confiar no reenvio automático sem IM |
 | E0116 | Falta IM com CNC complementar | Preencher IM da empresa/filial no município emissor |
 | E1235 / schema | Layout antigo sem NT 009 | Garantir deploy com `buildDpsXml` 1.01 (`finNFSe`, `indDest`) |
