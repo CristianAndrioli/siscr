@@ -17,7 +17,7 @@ const STATUS_STYLE: Record<NFStatus, string> = {
 const STATUS_LABEL: Record<NFStatus, string> = {
   rascunho: 'Rascunho',
   pendente_emissao: 'XML/DPS gerado',
-  autorizada: 'Autorizada (prefeitura)',
+  autorizada: 'Autorizada (Emissor Nacional)',
   emitida: 'Faturada (ERP)',
   cancelada: 'Cancelada',
   inutilizada: 'Inutilizada',
@@ -118,10 +118,10 @@ export function NFSePage() {
         </svg>
         <div>
           <p className="text-sm font-semibold text-brand-800 dark:text-brand-200">
-            Emissão municipal — SP capital e Chapecó
+            Emissão via Emissor Nacional
           </p>
           <p className="text-xs text-brand-600 dark:text-brand-400 mt-0.5">
-            Fluxo: Gerar XML/DPS → Transmitir à prefeitura → Faturar no ERP.{' '}
+            Fluxo: Gerar XML/DPS → Transmitir no Emissor Nacional → Faturar no ERP.{' '}
             <Link to="/configuracoes/nfse" className="underline font-medium">
               Configurar IM, ambiente e série
             </Link>{' '}

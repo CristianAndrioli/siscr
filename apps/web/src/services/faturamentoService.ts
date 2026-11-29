@@ -437,7 +437,7 @@ export const notasService = {
     );
     return res.data;
   },
-  /** Transmite NFS-e à prefeitura / Sefin Nacional. */
+  /** Transmite NFS-e ao Emissor Nacional. */
   transmitirNfse: async (
     id: string,
   ): Promise<{

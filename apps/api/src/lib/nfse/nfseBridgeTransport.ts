@@ -38,7 +38,7 @@ export async function postViaSefazBridge(
   if (!ponte) {
     throw new Error(
       `Configure a Conexão "${DFE_CONEXAO_NOME}" (Configurações → Conexões) apontando para a ponte mTLS ` +
-        `(apps/sefaz-bridge). Necessária também para NFS-e (Paulistana / Sistema Nacional).`,
+        `(apps/sefaz-bridge). Necessária também para NFS-e no Emissor Nacional.`,
     )
   }
 

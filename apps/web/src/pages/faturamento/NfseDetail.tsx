@@ -24,7 +24,7 @@ const STATUS_STYLE: Record<NFStatus, string> = {
 const STATUS_LABEL: Record<NFStatus, string> = {
   rascunho: 'Rascunho',
   pendente_emissao: 'XML/DPS gerado',
-  autorizada: 'Autorizada (prefeitura)',
+  autorizada: 'Autorizada (Emissor Nacional)',
   emitida: 'Faturada (ERP)',
   cancelada: 'Cancelada',
   inutilizada: 'Inutilizada',
@@ -185,7 +185,7 @@ export default function NfseDetail() {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
       if (msg) notify(msg, 'warning');
       else {
-        reportError('Erro ao transmitir NFS-e à prefeitura.', err, 'Faturamento NFS-e');
+        reportError('Erro ao transmitir NFS-e ao Emissor Nacional.', err, 'Faturamento NFS-e');
         void loadNotaLogs();
       }
       await load();
@@ -359,7 +359,7 @@ export default function NfseDetail() {
               : 'text-sky-900 dark:text-sky-200'
           }`}
         >
-          {retornoRejeitado ? 'Retorno da prefeitura (rejeição/alerta)' : 'Retorno da prefeitura'}
+          {retornoRejeitado ? 'Retorno do Emissor Nacional (rejeição/alerta)' : 'Retorno do Emissor Nacional'}
         </p>
         {nota.protocolo_autorizacao && (
           <p
@@ -424,7 +424,7 @@ export default function NfseDetail() {
           /^(306|307)$/.test(String(nota.cstat_ultimo || '').trim()) && (
             <p className="text-xs text-amber-800 dark:text-amber-200 pt-0.5">
               Homologação retornou alerta de cadastro — o código municipal precisa estar liberado no
-              CCM do prestador na Prefeitura (não use LC 116).
+              Cadastro fiscal do prestador no Emissor Nacional.
             </p>
           )}
         {!retornoRejeitado && nota.protocolo_autorizacao && nota.status !== 'emitida' && (
@@ -526,7 +526,7 @@ export default function NfseDetail() {
             )}
             {nota.protocolo_autorizacao && (
               <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                Protocolo/nº prefeitura:{' '}
+                Protocolo/nº Emissor Nacional:{' '}
                 <span className="font-mono font-medium">{nota.protocolo_autorizacao}</span>
               </p>
             )}
@@ -587,7 +587,7 @@ export default function NfseDetail() {
               disabled={busyTx || busyPrep}
               className="px-4 py-2.5 text-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl disabled:opacity-50"
             >
-              {busyTx ? 'Transmitindo…' : 'Transmitir prefeitura'}
+              {busyTx ? 'Transmitindo…' : 'Transmitir Emissor Nacional'}
             </button>
           )}
           {podeFaturarErp && (
@@ -662,7 +662,7 @@ export default function NfseDetail() {
                   : 'text-sky-800 dark:text-sky-200'
               }`}
             >
-              Último retorno da prefeitura (campo da nota)
+              Último retorno do Emissor Nacional (campo da nota)
             </p>
             {nota.protocolo_autorizacao && (
               <p
@@ -837,7 +837,7 @@ export default function NfseDetail() {
                   Condição de pagamento (ERP)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Após autorização da prefeitura: gera parcelas no Contas a Receber.
+                  Após autorização no Emissor Nacional: gera parcelas no Contas a Receber.
                 </p>
                 <div className="grid grid-cols-3 gap-3">
                   <div>

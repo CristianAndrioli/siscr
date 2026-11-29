@@ -47,16 +47,16 @@ X-Sefaz-Url: https://…   (ou X-Target-Url — alias para NFS-e / Sefin Naciona
 X-Pfx-Base64: <PKCS#12 em base64>
 X-Pfx-Password: <senha do pfx>
 Accept: (opcional)
-SOAPAction: (opcional — Paulistana)
+SOAPAction: (opcional)
 Authorization: Bearer <BRIDGE_TOKEN>
 ```
 
-Body = envelope SOAP (SEFAZ / Paulistana) ou XML REST (Sistema Nacional NFS-e).
+Body = envelope SOAP (SEFAZ) ou XML REST (Sistema Nacional NFS-e).
 Resposta = status/corpo do destino.
 
 `GET /health` → `{ "ok": true }`.
 
-A mesma ponte atende NF-e (SEFAZ) e NFS-e (Paulistana + Sefin Nacional) via mTLS com o A1 do tenant.
+A mesma ponte atende NF-e (SEFAZ) e NFS-e (Sefin Nacional) via mTLS com o A1 do tenant.
 
 ## Cadastrar no SISCR
 

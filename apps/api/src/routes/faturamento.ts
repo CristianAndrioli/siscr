@@ -17,11 +17,6 @@ import {
 } from '../lib/fiscalDocQuota'
 import { prepareNfseEnvio } from '../lib/nfse/prepareNfseEnvio'
 import { getNfseAdapter } from '../lib/nfse'
-import {
-  formatNfseXmlValidationErrors,
-  validatePaulistanaPedidoXml,
-} from '../lib/nfse/validatePaulistanaPedidoXml'
-import { verificarAssinaturaPaulistanaXml } from '../lib/nfse/verifyPaulistanaSignature'
 import { decryptA1Bundle } from '../lib/certBlob'
 import { onlyDigits } from '../lib/nfe/xmlEscape'
 import { appendNotaEventoLog } from '../lib/notaEventoLog'
@@ -716,13 +711,13 @@ app.post('/notas/:id/faturar', async (c) => {
     )
   }
 
-  // NFS-e: financeiro só depois da autorização municipal / Sefin Nacional
+  // NFS-e: financeiro só depois da autorização no Emissor Nacional
   if (nota.tipo === 'nfse' && !nota.protocolo_autorizacao) {
     return c.json(
       {
         error:
-          'Para NFS-e, autorize na prefeitura antes de faturar no ERP. Ordem: Gerar → Transmitir → Faturar no ERP.',
-        code: 'NFSE_REQUIRES_PREFEITURA',
+          'Para NFS-e, autorize no Emissor Nacional antes de faturar no ERP. Ordem: Gerar → Transmitir → Faturar no ERP.',
+        code: 'NFSE_REQUIRES_EMISSOR_NACIONAL',
       },
       400,
     )
@@ -884,7 +879,7 @@ async function jsonPrepareNfeXml(c: Context<{ Bindings: Env }>) {
 app.post('/notas/:id/preparar-xml', jsonPrepareNfeXml)
 
 /**
- * Gera DPS (Sistema Nacional) ou PedidoEnvioLoteRPS (Paulistana), assina com A1 e grava no R2.
+ * Gera DPS (Sistema Nacional), assina com A1 e grava no R2.
  * Query: force=1 para regerar. `NFE_DEV_MODE=1` permite XML sem A1.
  */
 app.post('/notas/:id/preparar-nfse', async (c) => {
@@ -910,7 +905,7 @@ app.post('/notas/:id/preparar-nfse', async (c) => {
 })
 
 /**
- * Transmite NFS-e à prefeitura / Sefin Nacional via ponte mTLS.
+ * Transmite NFS-e ao Emissor Nacional via ponte mTLS.
  * Não fatura no ERP — isso continua em POST /faturar.
  */
 app.post('/notas/:id/transmitir-nfse', async (c) => {
@@ -988,50 +983,6 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
       { error: 'XML/DPS sem assinatura digital. Envie o certificado A1 e regenere.' },
       400,
     )
-  }
-
-  if (adapter.kind === 'paulistana') {
-    const schemaCheck = validatePaulistanaPedidoXml(xmlAssinado)
-    if (!schemaCheck.ok) {
-      const detail = formatNfseXmlValidationErrors(schemaCheck.errors)
-      await appendNotaEventoLog(c.env.DB_SHARED, {
-        tenantId: tenant.tenantId,
-        notaId: id,
-        routePrefix: '/faturamento/nfse',
-        friendlyMessage: `XML rejeitado na confrontação local: ${schemaCheck.errors[0]?.message || 'inválido'}`,
-        technical: detail,
-        context: 'Confrontação NFS-e (antes da prefeitura)',
-      })
-      return c.json(
-        {
-          error: `XML incompatível com o layout Paulistana (confrontação local). Regenere o XML. ${detail}`,
-          code: 'NFSE_XML_INVALID',
-          errors: schemaCheck.errors,
-        },
-        400,
-      )
-    }
-
-    const sigCheck = await verificarAssinaturaPaulistanaXml(xmlAssinado)
-    if (!sigCheck.valida) {
-      await appendNotaEventoLog(c.env.DB_SHARED, {
-        tenantId: tenant.tenantId,
-        notaId: id,
-        routePrefix: '/faturamento/nfse',
-        friendlyMessage: `Assinatura XML inválida (local): ${sigCheck.mensagem}`,
-        technical: sigCheck.mensagem,
-        context: 'Confrontação NFS-e assinatura (antes da prefeitura)',
-      })
-      return c.json(
-        {
-          error:
-            'Assinatura XML-DSig inválida na confrontação local (Prefeitura rejeitaria com 1057). Clique em Regerar XML/DPS e tente de novo.',
-          code: 'NFSE_SIGNATURE_INVALID',
-          detail: sigCheck.mensagem,
-        },
-        400,
-      )
-    }
   }
 
   let a1ObjectKey: string | null = null
@@ -1122,13 +1073,13 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
         ? `NFS-e autorizada (${r.cStat}): ${r.xMotivo || 'OK'}`
         : `NFS-e ${r.cStat}: ${r.xMotivo}`,
       technical: (r.xmlRetorno || '').replace(/\s+/g, ' ').slice(0, 3500),
-      context: r.autorizada ? 'Prefeitura NFS-e (autorizada)' : 'Prefeitura NFS-e (rejeição)',
+      context: r.autorizada ? 'Emissor Nacional NFS-e (autorizada)' : 'Emissor Nacional NFS-e (rejeição)',
     })
 
     if (!r.autorizada) {
       return c.json(
         {
-          error: `Prefeitura/Sefin rejeitou: ${r.cStat} — ${r.xMotivo}`,
+          error: `Emissor Nacional rejeitou: ${r.cStat} — ${r.xMotivo}`,
           cStat: r.cStat,
           xMotivo: r.xMotivo,
           autorizada: false,
@@ -1141,7 +1092,7 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
     await incrementFiscalDocUsoMes(c.env.DB_SHARED, tenant.tenantId)
 
     return c.json({
-      message: 'NFS-e autorizada pela prefeitura.',
+      message: 'NFS-e autorizada no Emissor Nacional.',
       autorizada: true,
       cStat: r.cStat,
       xMotivo: r.xMotivo,
@@ -1170,15 +1121,15 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
       routePrefix: '/faturamento/nfse',
       friendlyMessage: msg.slice(0, 500),
       technical: msg,
-      context: 'Prefeitura NFS-e (exceção)',
+      context: 'Emissor Nacional NFS-e (exceção)',
     })
     return c.json({ error: msg }, 400)
   }
 })
 
 /**
- * Confronta o XML armazenado com regras de leiaute (NF-e 4.00 ou NFS-e Paulistana),
- * sem transmitir à SEFAZ/prefeitura.
+ * Confronta o XML armazenado com regras locais de leiaute (NF-e 4.00 ou NFS-e Nacional),
+ * sem transmitir à SEFAZ/Emissor Nacional.
  */
 app.post('/notas/:id/validar-xml', async (c) => {
   const tenant = c.get('tenant')
@@ -1214,23 +1165,31 @@ app.post('/notas/:id/validar-xml', async (c) => {
   const hasSig = /<(?:[\w.-]+:)?Signature\b/i.test(xml)
 
   if (nota.tipo === 'nfse') {
-    const result = validatePaulistanaPedidoXml(xml)
-    if (!hasSig) {
-      result.errors.push({
-        path: 'PedidoEnvioLoteRPS/Signature',
-        message: 'Assinatura digital XML-DSig ausente — necessária para transmitir à prefeitura.',
+    const errors: Array<{ path: string; message: string }> = []
+    const hasInfDps = /<(?:[\w.-]+:)?infDPS\b/i.test(xml)
+    const hasInfNfse = /<(?:[\w.-]+:)?infNFSe\b/i.test(xml)
+    if (!hasInfDps && !hasInfNfse) {
+      errors.push({
+        path: '/DPS',
+        message: 'Estrutura esperada de DPS/NFS-e nacional não encontrada.',
       })
-      result.ok = false
     }
+    if (!hasSig) {
+      errors.push({
+        path: '/DPS/Signature',
+        message: 'Assinatura digital XML-DSig ausente — necessária para transmitir ao Emissor Nacional.',
+      })
+    }
+    const ok = errors.length === 0
     return c.json({
-      ok: result.ok,
-      layoutVersion: 'paulistana-v1',
+      ok,
+      layoutVersion: 'nfse-nacional',
       chaveAcesso: nota.chave_acesso,
       signed: hasSig,
-      errors: result.errors,
-      message: result.ok
-        ? 'XML conforme Paulistana v1 (confrontação local).'
-        : `Encontrado(s) ${result.errors.length} problema(s) no layout Paulistana v1.`,
+      errors,
+      message: ok
+        ? 'XML com estrutura válida para NFS-e nacional (confrontação local).'
+        : `Encontrado(s) ${errors.length} problema(s) na estrutura NFS-e nacional.`,
     })
   }
 

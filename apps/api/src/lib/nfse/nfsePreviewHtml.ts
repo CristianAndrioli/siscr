@@ -1,4 +1,4 @@
-/** Prévia visual DANFSe — não substitui o documento oficial da prefeitura. */
+/** Prévia visual DANFSe — não substitui o documento oficial do Emissor Nacional. */
 
 function esc(s: string): string {
   return s
@@ -184,7 +184,7 @@ export function buildNfsePreviewHtml(data: NfsePreviewInput): string {
 
     <div class="foot">
       Documento sem valor fiscal — prévia para conferência interna no SISCR.
-      A NFS-e oficial é emitida/consultada no portal da prefeitura após autorização.
+      A NFS-e oficial é emitida/consultada no portal do Emissor Nacional após autorização.
     </div>
   </div>
 </body>

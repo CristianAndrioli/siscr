@@ -1,5 +1,5 @@
 /**
- * Gera DPS (nacional) ou PedidoEnvioLoteRPS (Paulistana), assina com A1 e grava no R2.
+ * Gera DPS (Emissor Nacional), assina com A1 e grava no R2.
  */
 
 import type { Env } from '../../index'
@@ -7,18 +7,8 @@ import { decryptA1Bundle } from '../certBlob'
 import { formatDhEmiSp } from '../nfe/formatDhEmi'
 import { onlyDigits } from '../nfe/xmlEscape'
 import { buildDpsXml } from './buildDpsXml'
-import {
-  buildAssinaturaRpsStringV1,
-  buildPaulistanaPedidoLoteRps,
-} from './buildPaulistanaRps'
 import { getNfseAdapter, resolveNfseAdapterKind } from './index'
-import { signPaulistanaRpsAssinaturaWithA1, signXmlEnvelopedWithA1 } from './signNfseXml'
-import {
-  formatNfseXmlValidationErrors,
-  validatePaulistanaPedidoXml,
-} from './validatePaulistanaPedidoXml'
-import { normalizePaulistanaCodigoServico } from './paulistanaCodigoServico'
-import { verificarAssinaturaPaulistanaXml } from './verifyPaulistanaSignature'
+import { signXmlEnvelopedWithA1 } from './signNfseXml'
 
 export type PrepareNfseResult = {
   xmlPath: string
@@ -58,10 +48,10 @@ export async function prepareNfseEnvio(
     throw new Error('Nota já faturada no ERP. Não é possível gerar ou regerar o XML/DPS.')
   }
   if (str(nota.protocolo_autorizacao)) {
-    throw new Error('Nota já autorizada pela prefeitura. Não é possível regerar.')
+    throw new Error('Nota já autorizada no Emissor Nacional. Não é possível regerar.')
   }
   if (str(nota.status) === 'autorizada') {
-    throw new Error('Nota já autorizada pela prefeitura. Não é possível regerar.')
+    throw new Error('Nota já autorizada no Emissor Nacional. Não é possível regerar.')
   }
   if (str(nota.xml_path) && !options.force) {
     throw new Error('Nota já possui XML/DPS. Use force para regerar.')
@@ -100,7 +90,7 @@ export async function prepareNfseEnvio(
   const kind = resolveNfseAdapterKind(cMun)
   if (kind === 'unsupported') {
     throw new Error(
-      `Município IBGE "${cMun || '—'}" não suportado para NFS-e. Suportados: São Paulo (3550308) e Chapecó (4204202).`,
+      `Município IBGE "${cMun || '—'}" inválido para NFS-e (esperado código IBGE com 7 dígitos).`,
     )
   }
   // Valida existência do adapter
@@ -143,14 +133,7 @@ export async function prepareNfseEnvio(
   const codigoServicoRaw =
     str(nota.codigo_servico).trim() ||
     str(empresa.nfse_codigo_servico_padrao).trim()
-  let codigoServico = codigoServicoRaw
-  if (kind === 'paulistana') {
-    const cod = normalizePaulistanaCodigoServico(codigoServicoRaw)
-    if (!cod.ok) throw new Error(cod.message)
-    codigoServico = cod.codigo
-  } else if (!codigoServico) {
-    codigoServico = '01.01'
-  }
+  const codigoServico = codigoServicoRaw || '01.01'
   const valorServico = num(nota.valor_total, 0)
   if (valorServico <= 0) throw new Error('Valor do serviço deve ser maior que zero.')
   const aliquotaIss = num(nota.aliquota_iss, 0)
@@ -161,7 +144,7 @@ export async function prepareNfseEnvio(
 
   const idSeed = `${cMun}${cnpj}${serieCfg.padStart(5, '0')}${String(numero).padStart(15, '0')}`
   let unsigned: string
-  let signIdAttr: string | null = null
+  let signIdAttr = ''
   const tomadorDoc = onlyDigits(str(pessoa?.cpf_cnpj))
   const tomadorNome = str(pessoa?.nome) || 'TOMADOR'
 
@@ -190,67 +173,23 @@ export async function prepareNfseEnvio(
     )
   }
 
-  if (kind === 'nacional') {
-    signIdAttr = `DPS${idSeed}`
-    unsigned = buildDpsXml({
-      idInfDps: idSeed,
-      serie: serieCfg,
-      nDps: numero,
-      dhEmi: dh,
-      cMun,
-      cnpjPrestador: cnpj,
-      imPrestador: im,
-      cpfCnpjTomador: tomadorDoc,
-      nomeTomador: tomadorNome,
-      codigoServico,
-      descricaoServico: descricao,
-      valorServico,
-      aliquotaIss,
-      valorIss,
-    })
-  } else {
-    let assinaturaRps = ''
-    if (pfxBytes) {
-      const cadeia = buildAssinaturaRpsStringV1({
-        imPrestador: im,
-        serieRps: serieCfg,
-        numeroRps: numero,
-        dataEmissao: dh,
-        valorServicos: valorServico,
-        codigoServico,
-        cpfCnpjTomador: tomadorDoc,
-      })
-      assinaturaRps = await signPaulistanaRpsAssinaturaWithA1(cadeia, pfxBytes, pfxPassword)
-    }
-    unsigned = buildPaulistanaPedidoLoteRps({
-      cnpjPrestador: cnpj,
-      imPrestador: im,
-      serieRps: serieCfg,
-      numeroRps: numero,
-      dataEmissao: dh,
-      codigoServico,
-      aliquotaIss,
-      valorServicos: valorServico,
-      valorIss,
-      discriminacao: descricao,
-      cpfCnpjTomador: tomadorDoc,
-      nomeTomador: tomadorNome,
-      assinaturaRps,
-      ambiente,
-    })
-    // Paulistana: URI vazia (sem atributo Id no Pedido)
-    signIdAttr = null
-
-    // Em modo prod (com A1) a Assinatura RPS já está preenchida — confronta antes de gravar.
-    if (pfxBytes) {
-      const preCheck = validatePaulistanaPedidoXml(unsigned)
-      if (!preCheck.ok) {
-        throw new Error(
-          `XML Paulistana inválido (confrontação local): ${formatNfseXmlValidationErrors(preCheck.errors)}`,
-        )
-      }
-    }
-  }
+  signIdAttr = `DPS${idSeed}`
+  unsigned = buildDpsXml({
+    idInfDps: idSeed,
+    serie: serieCfg,
+    nDps: numero,
+    dhEmi: dh,
+    cMun,
+    cnpjPrestador: cnpj,
+    imPrestador: im,
+    cpfCnpjTomador: tomadorDoc,
+    nomeTomador: tomadorNome,
+    codigoServico,
+    descricaoServico: descricao,
+    valorServico,
+    aliquotaIss,
+    valorIss,
+  })
 
   let signedXml = unsigned
   let signed = false
@@ -258,14 +197,6 @@ export async function prepareNfseEnvio(
   if (pfxBytes) {
     signedXml = await signXmlEnvelopedWithA1(unsigned, signIdAttr, pfxBytes, pfxPassword)
     signed = true
-    if (kind === 'paulistana') {
-      const sigCheck = await verificarAssinaturaPaulistanaXml(signedXml)
-      if (!sigCheck.valida) {
-        throw new Error(
-          `Assinatura XML-DSig inválida após gerar (${sigCheck.mensagem}). Não envie à Prefeitura — corrija a assinatura (evita rejeição 1057).`,
-        )
-      }
-    }
   }
 
   if (!env.R2_STORAGE) throw new Error('R2_STORAGE não configurado.')

@@ -1,28 +1,21 @@
 /**
- * Adaptadores municipais NFS-e (SP Paulistana × Chapecó / Sistema Nacional).
- * Separado do pipeline SEFAZ da NF-e.
+ * Adapter de NFS-e (Emissor Nacional) separado do pipeline SEFAZ da NF-e.
  */
 
-export const CMUN_SP_CAPITAL = '3550308'
-export const CMUN_CHAPECO = '4204202'
-
-export type NfseAdapterKind = 'paulistana' | 'nacional' | 'unsupported'
+export type NfseAdapterKind = 'nacional' | 'unsupported'
 
 export function resolveNfseAdapterKind(codigoMunicipio: string | null | undefined): NfseAdapterKind {
   const c = String(codigoMunicipio ?? '').replace(/\D/g, '')
-  if (c === CMUN_SP_CAPITAL) return 'paulistana'
-  if (c === CMUN_CHAPECO) return 'nacional'
+  if (c.length === 7) return 'nacional'
   return 'unsupported'
 }
 
 export function nfseAdapterLabel(kind: NfseAdapterKind): string {
   switch (kind) {
-    case 'paulistana':
-      return 'Nota Fiscal Paulistana (São Paulo capital)'
     case 'nacional':
-      return 'Sistema Nacional NFS-e (Chapecó)'
+      return 'Sistema Nacional NFS-e'
     default:
-      return 'Município não suportado nesta versão'
+      return 'Código de município inválido para emissão'
   }
 }
 
@@ -42,7 +35,7 @@ export type NfseTransmitResult = {
   /** Código de retorno bruto (cStat, Código, HTTP…). */
   cStat: string
   xMotivo: string
-  /** XML NFS-e autorizada (nacional) ou resposta SOAP (Paulistana). */
+  /** XML NFS-e autorizada (nacional). */
   xmlRetorno: string | null
   dhRecbto: string | null
 }

@@ -36,7 +36,7 @@ function tryParseJsonErro(text: string): { codigo?: string; mensagem?: string } 
 }
 
 /**
- * Adapter Chapecó — Sistema Nacional NFS-e (REST POST /nfse, DPS assinada).
+ * Adapter Emissor Nacional NFS-e (REST POST /nfse, DPS assinada).
  */
 export const nacionalAdapter: NfseMunicipalAdapter = {
   kind: 'nacional',

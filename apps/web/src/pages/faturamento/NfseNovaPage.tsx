@@ -109,7 +109,7 @@ export default function NfseNovaPage() {
           Nova NFS-e
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Preencha o rascunho e salve. Em seguida: Gerar XML/DPS → Transmitir prefeitura → Faturar no
+          Preencha o rascunho e salve. Em seguida: Gerar XML/DPS → Transmitir no Emissor Nacional → Faturar no
           ERP.
         </p>
       </div>

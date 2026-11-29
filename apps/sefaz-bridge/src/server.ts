@@ -1,5 +1,5 @@
 /**
- * Ponte HTTPS → mTLS (SEFAZ / NFS-e municipal / Sefin Nacional)
+ * Ponte HTTPS → mTLS (SEFAZ / NFS-e nacional)
  *
  * Contrato (igual ao esperado pela API SISCR / conexão `sefaz-dfe`):
  *   POST /
@@ -9,7 +9,7 @@
  *     X-Pfx-Base64: certificado A1 em base64 (PKCS#12)
  *     X-Pfx-Password: senha do .pfx
  *     Accept: (opcional, encaminhado)
- *     SOAPAction: (opcional, encaminhado — Paulistana)
+ *     SOAPAction: (opcional, encaminhado)
  *     Authorization: Bearer <BRIDGE_TOKEN>  (se BRIDGE_TOKEN estiver definido)
  *   Body: envelope SOAP ou XML REST
  *

@@ -51,14 +51,8 @@ function normalizeEmpresa(row: unknown): EmpresaRow {
   };
 }
 
-function adapterFromCmun(cMun: string | null | undefined): {
-  kind: 'paulistana' | 'nacional' | 'unsupported';
-  label: string;
-} {
-  const c = String(cMun ?? '').replace(/\D/g, '');
-  if (c === '3550308') return { kind: 'paulistana', label: 'Nota Fiscal Paulistana (São Paulo capital)' };
-  if (c === '4204202') return { kind: 'nacional', label: 'Sistema Nacional NFS-e (Chapecó)' };
-  return { kind: 'unsupported', label: 'Município não suportado nesta versão' };
+function isCodigoMunicipioValido(cMun: string | null | undefined): boolean {
+  return /^\d{7}$/.test(String(cMun ?? '').replace(/\D/g, ''));
 }
 
 const FIELD =
@@ -103,7 +97,7 @@ export function NfseConfigPage() {
   }, [load]);
 
   const selected = useMemo(() => empresas.find((e) => e.id === empresaId), [empresas, empresaId]);
-  const adapter = adapterFromCmun(selected?.codigo_municipio);
+  const municipioOk = isCodigoMunicipioValido(selected?.codigo_municipio);
 
   useEffect(() => {
     if (!selected) return;
@@ -118,15 +112,15 @@ export function NfseConfigPage() {
   const checklist = useMemo(() => {
     const a1Ok = Boolean(selected?.a1_cert_uploaded_at);
     const imOk = im.trim().length > 0;
-    const munOk = adapter.kind !== 'unsupported';
+    const munOk = municipioOk;
     const serieOk = nfseSerie.trim().length > 0;
     return [
-      { ok: munOk, label: munOk ? `Município: ${adapter.label}` : 'Município IBGE não suportado (SP 3550308 ou Chapecó 4204202)' },
+      { ok: munOk, label: munOk ? 'Código do município IBGE válido (7 dígitos)' : 'Informe código do município IBGE com 7 dígitos' },
       { ok: imOk, label: imOk ? 'Inscrição municipal informada' : 'Informe a inscrição municipal (IM)' },
       { ok: a1Ok, label: a1Ok ? 'Certificado A1 enviado' : 'Envie o certificado A1 em Empresas e Filiais' },
       { ok: serieOk, label: serieOk ? 'Série / numeração definidas' : 'Defina a série da NFS-e' },
     ];
-  }, [selected, im, adapter, nfseSerie]);
+  }, [selected, im, municipioOk, nfseSerie]);
 
   const save = async () => {
     if (!empresaId || !selected) {
@@ -209,8 +203,8 @@ export function NfseConfigPage() {
             <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-sm">
               <p className="font-semibold text-slate-800 dark:text-slate-100">Adaptador municipal</p>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                IBGE {selected?.codigo_municipio || '—'} — {adapter.label}. O código do município vem do cadastro da
-                empresa (ou filial). Fluxo: Gerar → Transmitir prefeitura → Faturar ERP.
+                IBGE {selected?.codigo_municipio || '—'} — Emissor Nacional NFS-e. O código do município vem do cadastro da
+                empresa (ou filial). Fluxo: Gerar → Transmitir no Emissor Nacional → Faturar ERP.
               </p>
             </div>
 
@@ -225,11 +219,9 @@ export function NfseConfigPage() {
                 {nfseAmbiente === 2 ? 'Ambiente de homologação (testes)' : 'Ambiente de produção'}
               </p>
               <p className="mt-1 text-xs opacity-90 leading-relaxed">
-                {adapter.kind === 'paulistana' && nfseAmbiente === 2
-                  ? 'Paulistana usa o mesmo endpoint de produção com TesteEnvioLoteRPS (sem NFS-e fiscal real).'
-                  : nfseAmbiente === 2
-                    ? 'Notas em homologação do Sistema Nacional não têm validade fiscal.'
-                    : 'Notas em produção são documentos fiscais válidos.'}
+                {nfseAmbiente === 2
+                  ? 'Notas em homologação do Emissor Nacional não têm validade fiscal.'
+                  : 'Notas em produção são documentos fiscais válidos.'}
               </p>
             </div>
 
@@ -255,7 +247,7 @@ export function NfseConfigPage() {
                 value={im}
                 onChange={(e) => setIm(e.target.value)}
                 className={`${FIELD} font-mono`}
-                placeholder="Número da IM na prefeitura"
+                placeholder="Número da inscrição municipal (IM)"
               />
             </div>
 
@@ -287,7 +279,7 @@ export function NfseConfigPage() {
 
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Código de serviço municipal padrão (Paulistana)
+                Código de serviço padrão
               </label>
               <input
                 value={codigoServico}
@@ -296,9 +288,7 @@ export function NfseConfigPage() {
                 placeholder="Ex: 02800"
               />
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Em São Paulo use o código da lista da Prefeitura (4–5 dígitos) cadastrado no CCM da
-                IM, não o item da LC 116 (01.01). Erro 306 = código inexistente; 307 = não liberado
-                para o prestador — confira no portal da Nota Fiscal Paulistana.
+                Use o código de serviço conforme seu cadastro fiscal no Emissor Nacional.
               </p>
             </div>
 

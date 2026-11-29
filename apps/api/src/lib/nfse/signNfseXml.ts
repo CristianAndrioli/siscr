@@ -1,9 +1,9 @@
 /**
- * Assinatura XML-DSig enveloped (RSA-SHA1) genérica para DPS / PedidoEnvioLoteRPS.
+ * Assinatura XML-DSig enveloped (RSA-SHA1) para DPS da NFS-e nacional.
  * Reutiliza a mesma extração de chave do A1 usada na NF-e.
  */
 
-import { Parse, SignedXml, XmlDsigC14NTransform } from 'xmldsigjs'
+import { Parse, XmlDsigC14NTransform } from 'xmldsigjs'
 import { ensureXmlCoreNodeDependencies } from '../nfe/xmlCoreWorkerDeps'
 import { pfxToWebCryptoRsaSha1 } from '../nfe/signNfeXml'
 
@@ -65,32 +65,11 @@ function rootCloseTag(root: Element, body: string): { tag: string; idx: number }
 }
 
 /**
- * Assinatura posicional do RPS Paulistana: RSA-SHA1 da cadeia ASCII (Base64).
- * O WebCrypto aplica SHA-1 + PKCS#1 v1.5 numa única operação (evita hash-de-hash).
- */
-export async function signPaulistanaRpsAssinaturaWithA1(
-  cadeiaAscii: string,
-  pfxBytes: ArrayBuffer,
-  password: string,
-): Promise<string> {
-  const { privateKey } = await pfxToWebCryptoRsaSha1(pfxBytes, password)
-  const signatureBuf = await crypto.subtle.sign(
-    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-1' },
-    privateKey,
-    new TextEncoder().encode(cadeiaAscii),
-  )
-  return bytesToBase64(signatureBuf)
-}
-
-/**
  * Assina o documento XML envelopando Signature no elemento raiz.
- *
- * - `idAttr` string: Reference URI="#id" (DPS).
- * - `idAttr` null: Reference URI="" via xmldsigjs.SignedXml (Paulistana).
  */
 export async function signXmlEnvelopedWithA1(
   unsignedXml: string,
-  idAttr: string | null,
+  idAttr: string,
   pfxBytes: ArrayBuffer,
   password: string,
 ): Promise<string> {
@@ -99,37 +78,6 @@ export async function signXmlEnvelopedWithA1(
   const leafCert = x509Base64[0]
   if (!leafCert) {
     throw new Error('Certificado A1 sem X509Certificate para KeyInfo.')
-  }
-
-  // Paulistana: URI vazia — biblioteca calcula digest com enveloped+c14n corretamente
-  // (evita rejeição 1057 por digest manual divergente).
-  if (idAttr == null) {
-    const doc = Parse(unsignedXml)
-    if (!doc.documentElement) throw new Error('XML inválido: sem elemento raiz.')
-    const signedXml = new SignedXml()
-    await signedXml.Sign(
-      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-1' },
-      privateKey,
-      doc,
-      {
-        x509: [leafCert],
-        references: [
-          {
-            hash: 'SHA-1',
-            uri: '',
-            transforms: ['enveloped', 'c14n'],
-          },
-        ],
-      },
-    )
-    let out = signedXml.toString()
-    if (!/^\uFEFF?\s*<\?xml/i.test(out)) {
-      out = `<?xml version="1.0" encoding="UTF-8"?>${out}`
-    }
-    // Compacta apenas quebras introduzidas pelo serializador (não altera conteúdo de texto).
-    // Paulistana é sensível a CRLF/indentação pós-assinatura.
-    out = out.replace(/\r\n/g, '\n')
-    return out
   }
 
   const doc = Parse(unsignedXml)
