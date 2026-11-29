@@ -84,13 +84,15 @@ transporte). O `fetch` do Cloudflare Workers **não** aceita certificado de clie
 dinâmico por requisição (o binding `mtls_certificates` do Workers é estático por deploy —
 inviável para A1 por tenant).
 
-**Solução adotada:** o transporte é abstraído. Se existir uma **Conexão** (§4) com nome
-`sefaz-dfe` configurada no tenant, a requisição SOAP é enviada através dela (ponte
-HTTPS→mTLS em `apps/sefaz-bridge`: recebe o envelope + A1 nos headers `X-Pfx-*`, anexa o
-certificado na camada TLS e repassa à SEFAZ indicada em `X-Sefaz-Url`). Sem a ponte, a
-transmissão falha com mensagem clara.
+**Solução adotada:** ponte HTTPS→mTLS em `apps/sefaz-bridge` (hospedada no **Render**,
+hostname `ponte.siscr.com.br`). A API usa a ponte **global**
+(`SEFAZ_BRIDGE_URL` + secret `SEFAZ_BRIDGE_TOKEN`). Se o tenant tiver uma **Conexão**
+`sefaz-dfe` (§4), ela sobrescreve a global. A ponte recebe o envelope/body + A1 nos
+headers `X-Pfx-*` e repassa ao destino em `X-Sefaz-Url`.
 
-> A mesma ponte serve DFe e `nfeAutorizacao`. Ver `apps/sefaz-bridge/README.md`.
+> A mesma ponte serve DFe, `nfeAutorizacao` e NFS-e (Emissor Nacional).  
+> Guia completo: [`ponte-sefaz-nfse.md`](./ponte-sefaz-nfse.md). Resumo do serviço:
+> `apps/sefaz-bridge/README.md`.
 
 ---
 

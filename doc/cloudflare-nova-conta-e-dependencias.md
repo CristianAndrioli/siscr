@@ -47,9 +47,12 @@ Definir com `wrangler secret put <NOME> --env staging` (e `--env production` qua
 | `STRIPE_SECRET_KEY` | API Stripe |
 | `STRIPE_WEBHOOK_SECRET` | Validação do webhook em `/api/webhooks/stripe` |
 | `STRIPE_PRICE_BASICO`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_ENTERPRISE` | Fallback dos Price IDs **mensais**. A UI e o checkout preferem lookup keys (`siscr_*_month`). IDs e passo a passo: [billing-stripe.md](./billing-stripe.md). |
-| `CERT_BLOB_SECRET` | Criptografia de certificado A1 no R2 (NF-e) |
+| `CERT_BLOB_SECRET` | Criptografia de certificado A1 no R2 (NF-e / NFS-e) |
+| `SEFAZ_BRIDGE_TOKEN` | Bearer da ponte mTLS (mesmo valor do `BRIDGE_TOKEN` no Render). URL em var `SEFAZ_BRIDGE_URL` — ver [ponte-sefaz-nfse.md](./ponte-sefaz-nfse.md) |
 
 Consulte `apps/api/src/index.ts` e `apps/api/wrangler.toml` para nomes exatos.
+
+**Ponte fiscal (fora da Cloudflare):** além dos recursos Workers/D1/R2, a emissão NF-e/NFS-e/DFe exige o serviço no Render + CNAME `ponte` na zona DNS. Passo a passo e checklist de produção: [ponte-sefaz-nfse.md](./ponte-sefaz-nfse.md).
 
 ## 4. Stripe (fora da Cloudflare)
 

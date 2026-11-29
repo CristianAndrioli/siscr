@@ -1,10 +1,12 @@
 # SISCR — ERP SaaS multi-tenant (Cloudflare)
 
-Monorepo **100% serverless** na Cloudflare: **Workers** (API), **Pages** (frontend), **D1** (SQLite), **KV**, **Queues**, **Cron** e **R2**. Não há stack com Docker nem servidor Node de longa duração: desenvolvimento usa **Wrangler** + **Vite** (D1 local ou remoto).
+Monorepo na Cloudflare: **Workers** (API), **Pages** (frontend), **D1** (SQLite), **KV**, **Queues**, **Cron** e **R2**. Desenvolvimento local: **Wrangler** + **Vite**.
 
-**Branch de staging / CI:** `cloudflare`
+A emissão fiscal (NF-e, NFS-e, DFe) usa uma **ponte mTLS** fora dos Workers (`apps/sefaz-bridge` no **Render**, hostname `ponte.siscr.com.br`) — ver [`doc/ponte-sefaz-nfse.md`](./doc/ponte-sefaz-nfse.md).
 
-**Documentação adicional:** pasta **[`doc/`](./doc/README.md)** (tenant/URLs/domínios, checklist para **nova conta Cloudflare**).
+**Branch de staging / CI:** `staging`
+
+**Documentação adicional:** pasta **[`doc/`](./doc/README.md)** (tenant/URLs, ponte fiscal, checklist para **nova conta Cloudflare**).
 
 ---
 
@@ -52,6 +54,10 @@ flowchart TB
     Q[Queues]
     Cron[Cron]
   end
+  subgraph fiscal [Fiscal - fora dos Containers CF]
+    Ponte[Ponte mTLS - Render]
+    SEFAZ[SEFAZ / Sefin Nacional]
+  end
   Browser --> Pages
   Pages -->|HTTPS + VITE_API_URL| Worker
   Worker --> D1
@@ -59,6 +65,8 @@ flowchart TB
   Worker --> R2
   Worker --> Q
   Cron --> Worker
+  Worker -->|ponte.siscr.com.br| Ponte
+  Ponte -->|mTLS A1| SEFAZ
 ```
 
 ### Banco compartilhado (D1)
@@ -86,17 +94,19 @@ siscr/
 ├── apps/
 │   ├── web/                 # Frontend React → Cloudflare Pages
 │   ├── support/             # Mesa de suporte (time interno) → Pages
-│   └── api/                 # Backend Hono → Workers
-│       ├── src/
-│       │   ├── index.ts     # CORS, rotas públicas, montagem
-│       │   ├── middleware/  # tenant, auth, módulos
-│       │   └── routes/      # auth, subscriptions, tenant/*, webhooks, publicLookup, …
-│       └── wrangler.toml
+│   ├── api/                 # Backend Hono → Workers
+│   │   ├── src/
+│   │   │   ├── index.ts     # CORS, rotas públicas, montagem
+│   │   │   ├── middleware/  # tenant, auth, módulos
+│   │   │   ├── lib/nfse|nfe|dfe/
+│   │   │   └── routes/      # auth, faturamento, webhooks, …
+│   │   └── wrangler.toml
+│   └── sefaz-bridge/        # Ponte mTLS → Render (NF-e / NFS-e / DFe)
 ├── packages/
 │   └── db/migrations/shared/
-├── doc/                     # Documentação complementar (tenant/URL, nova conta CF)
+├── doc/                     # Documentação (tenant, ponte fiscal, deploy, …)
 ├── .github/workflows/
-│   └── deploy-staging.yml   # Push em `cloudflare` → D1 migrate + Worker + Pages
+│   └── deploy-staging.yml   # Push em `staging` → D1 + Worker + Pages (+ bridge CF legado)
 ├── turbo.json
 ├── pnpm-workspace.yaml
 └── package.json
@@ -114,10 +124,11 @@ siscr/
 | `APP_URL` | URL pública da API |
 | `FRONTEND_URL` | URL do SPA (Stripe success/cancel, etc.) |
 | `ALLOWED_ORIGINS` | Origens CORS (lista separada por vírgula); com `TENANT_HOST_BASE`, subdomínios compatíveis são aceitos dinamicamente |
-| `NFE_DEV_MODE` | `"1"` desenvolvimento NF-e; `"0"` produção |
+| `NFE_DEV_MODE` | `"1"` desenvolvimento NF-e; `"0"` staging/produção reais |
+| `SEFAZ_BRIDGE_URL` | URL pública da ponte mTLS (ex.: `https://ponte.siscr.com.br`) |
 | `TENANT_HOST_BASE` | *(Opcional)* Host “pai” para tenant por subdomínio (ex.: `app.suaempresa.com.br`) |
 
-**Secrets** (não versionados; `wrangler secret put`): `BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_BASICO` / `PRO` / `ENTERPRISE`, `CERT_BLOB_SECRET` — lista em [`doc/cloudflare-nova-conta-e-dependencias.md`](./doc/cloudflare-nova-conta-e-dependencias.md). Cobrança e produção Stripe: [`doc/billing-stripe.md`](./doc/billing-stripe.md).
+**Secrets** (não versionados; `wrangler secret put`): `BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_BASICO` / `PRO` / `ENTERPRISE`, `CERT_BLOB_SECRET`, `SEFAZ_BRIDGE_TOKEN` — lista em [`doc/cloudflare-nova-conta-e-dependencias.md`](./doc/cloudflare-nova-conta-e-dependencias.md). Ponte fiscal: [`doc/ponte-sefaz-nfse.md`](./doc/ponte-sefaz-nfse.md). Stripe: [`doc/billing-stripe.md`](./doc/billing-stripe.md).
 
 ### Frontend (build Vite / Pages)
 
@@ -192,7 +203,9 @@ cd apps/api
 npx wrangler secret put BETTER_AUTH_SECRET --env staging
 npx wrangler secret put STRIPE_SECRET_KEY --env staging
 npx wrangler secret put STRIPE_WEBHOOK_SECRET --env staging
-# Price IDs Stripe, CERT_BLOB_SECRET, etc. — ver wrangler.toml e doc/
+npx wrangler secret put CERT_BLOB_SECRET --env staging
+npx wrangler secret put SEFAZ_BRIDGE_TOKEN --env staging   # = BRIDGE_TOKEN do Render
+# Price IDs Stripe, etc. — ver wrangler.toml e doc/
 ```
 
 ### 6. Dev: API + Web
@@ -208,14 +221,15 @@ pnpm dev:web    # http://localhost:5173
 
 ## Deploy de staging
 
-**Push na branch `cloudflare`** dispara `.github/workflows/deploy-staging.yml`:
+**Push na branch `staging`** dispara `.github/workflows/deploy-staging.yml`:
 
 1. `d1 migrations apply` no banco remoto de staging  
 2. `wrangler deploy --env staging`  
 3. Build do web com `VITE_API_URL` fixada no workflow  
 4. `wrangler pages deploy` no projeto Pages configurado  
+5. (Legado) deploy do Container `sefaz-bridge` na Cloudflare — a NFS-e usa o **Render** (`ponte.siscr.com.br`), não esse Container  
 
-Atualize **URLs do Worker**, **nome do projeto Pages** e **IDs** ao usar outra conta Cloudflare.
+Atualize **URLs do Worker**, **nome do projeto Pages** e **IDs** ao usar outra conta Cloudflare. Ponte fiscal e produção: [`doc/ponte-sefaz-nfse.md`](./doc/ponte-sefaz-nfse.md).
 
 ### Secrets no GitHub Actions
 
@@ -252,7 +266,7 @@ Ordem de grandeza: plano gratuito / pago Cloudflare (Workers, D1, Pages, R2) —
 
 ## Legado
 
-Fluxos antigos com Docker Compose ou API fora do Worker **não** são o caminho atual. Fonte da verdade para infra: **`wrangler.toml`**, **`doc/`** e este README.
+API fora do Worker **não** é o caminho atual. A ponte fiscal no Render é intencional (mTLS + Sefin). Fonte da verdade: **`wrangler.toml`**, **`doc/`** e este README.
 
 ---
 

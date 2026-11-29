@@ -23,6 +23,7 @@ Este documento descreve a configuração de domínios no Cloudflare, a estratég
 | CNAME | `staging` | `siscr-web.pages.dev` | ON | Frontend staging |
 | CNAME | `app` | `siscr-web.pages.dev` | ON | Frontend produção (futuro) |
 | CNAME | `*.app` | `siscr-web.pages.dev` | ON | Tenants em produção: `slug.app.siscr.com.br` (futuro) |
+| CNAME | `ponte` | `siscr-ponte.onrender.com` | ON | Ponte mTLS NF-e/NFS-e/DFe (Render). Ver [`ponte-sefaz-nfse.md`](./ponte-sefaz-nfse.md) |
 | Worker | `api-staging` | `siscr-api-staging` | ON | API staging — criado pelo Worker dashboard |
 | MX | `siscr.com.br` | — | OFF | E-mail |
 | TXT | `_dmarc` | `v=DMARC1; p=reject;` | OFF | E-mail |
@@ -169,7 +170,11 @@ npx wrangler secret put STRIPE_PRICE_BASICO --env production
 npx wrangler secret put STRIPE_PRICE_PRO --env production
 npx wrangler secret put STRIPE_PRICE_ENTERPRISE --env production
 npx wrangler secret put CERT_BLOB_SECRET --env production
+npx wrangler secret put SEFAZ_BRIDGE_TOKEN --env production   # = BRIDGE_TOKEN do Render
 ```
+
+Em `[env.production.vars]`, definir também `SEFAZ_BRIDGE_URL = "https://ponte.siscr.com.br"`
+(pode compartilhar a ponte de staging; detalhes em [`ponte-sefaz-nfse.md`](./ponte-sefaz-nfse.md) §3).
 
 ### 6.6 Criar o Pages de produção
 
@@ -208,6 +213,8 @@ https://api.siscr.com.br/api/webhooks/stripe
 - [ ] `https://acme.app.siscr.com.br` carrega o app com tenant correto
 - [ ] Webhook Stripe respondendo 200 em produção
 - [ ] Migrações D1 de produção aplicadas
+- [ ] `SEFAZ_BRIDGE_URL` + `SEFAZ_BRIDGE_TOKEN` de produção; `curl https://ponte.siscr.com.br/diag` com handshakes `ok`
+- [ ] Emissão NF-e / NFS-e de teste no tenant de produção (ou homologação controlada) — ver [`ponte-sefaz-nfse.md`](./ponte-sefaz-nfse.md)
 
 ---
 
