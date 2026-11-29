@@ -57,8 +57,11 @@ function normalizeSerie(serie: string): string {
   return String(serie || '1').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 5) || '1'
 }
 
+/** NT 009 (finNFSe, indDest no infDPS): produção restrita desde 20/10/2026, produção a partir de 07/12/2026. */
+const NT009_PRODUCAO_DESDE = '2026-12-07'
+
 /**
- * Monta a DPS (Declaração de Prestação de Serviço) do Sistema Nacional NFS-e, leiaute 1.00.
+ * Monta a DPS (Declaração de Prestação de Serviço) do Sistema Nacional NFS-e, leiaute 1.01.
  * A ordem dos elementos segue o XSD (xs:sequence).
  */
 export function buildDpsXml(input: BuildDpsInput): string {
@@ -70,6 +73,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
   const cMun = onlyDigits(input.cMun).slice(0, 7)
   const id = buildDpsId(cMun, cnpj, serie, input.nDps)
   const simplesMeEpp = input.opSimpNac === 3
+  const nt009 = input.tpAmb === 2 || input.dhEmi.slice(0, 10) >= NT009_PRODUCAO_DESDE
 
   const regTrib =
     `<regTrib>` +
@@ -99,7 +103,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
 
   return (
     `<?xml version="1.0" encoding="UTF-8"?>` +
-    `<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.00">` +
+    `<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">` +
     `<infDPS Id="${id}">` +
     `<tpAmb>${input.tpAmb}</tpAmb>` +
     `<dhEmi>${xmlEscape(input.dhEmi)}</dhEmi>` +
@@ -108,6 +112,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
     `<nDPS>${nDps}</nDPS>` +
     `<dCompet>${xmlEscape(input.dhEmi.slice(0, 10))}</dCompet>` +
     `<tpEmit>1</tpEmit>` +
+    (nt009 ? `<finNFSe>0</finNFSe>` : '') +
     `<cLocEmi>${cMun}</cLocEmi>` +
     `<prest>` +
     `<CNPJ>${cnpj}</CNPJ>` +
@@ -115,6 +120,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
     regTrib +
     `</prest>` +
     tomadorXml +
+    (nt009 ? `<indDest>0</indDest>` : '') +
     `<serv>` +
     `<locPrest><cLocPrestacao>${cMun}</cLocPrestacao></locPrest>` +
     `<cServ>` +
