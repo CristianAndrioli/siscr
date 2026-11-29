@@ -38,11 +38,24 @@ cd apps/sefaz-bridge
 pnpm deploy
 ```
 
-## Deploy em VPS (necessário para NFS-e)
+## Deploy fora da Cloudflare (necessário para NFS-e)
 
 A Sefin Nacional descarta conexões vindas do IP de saída dos Cloudflare Containers, então a
-NFS-e precisa da ponte fora da Cloudflare. A mesma VPS atende NF-e, DFe e NFS-e de todos os
-tenants. Opção sem custo: **Oracle Cloud Always Free** (região São Paulo ou Vinhedo).
+NFS-e precisa da ponte fora da Cloudflare. A mesma ponte atende NF-e, DFe e NFS-e de todos
+os tenants.
+
+### Opção A — Render Free (atual em staging)
+
+Crie um **Web Service** Docker no [Render](https://render.com) apontando para
+`apps/sefaz-bridge` (branch `staging`), região Virginia, variável `BRIDGE_TOKEN` e health
+check `/health`. URL típica: `https://siscr-ponte.onrender.com`.
+
+A API usa `SEFAZ_BRIDGE_URL` + secret `SEFAZ_BRIDGE_TOKEN` e um cron a cada 10 min evita o
+sleep do plano Free.
+
+### Opção B — VPS (Oracle Always Free)
+
+Opção sem custo: **Oracle Cloud Always Free** (região São Paulo ou Vinhedo).
 
 1. Crie a VM: Compute → Instances → Create. Imagem **Ubuntu 24.04**, shape
    **VM.Standard.E2.1.Micro** (ou Ampere A1, se houver capacidade). Salve a chave SSH.
