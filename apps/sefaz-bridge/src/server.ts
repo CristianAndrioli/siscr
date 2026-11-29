@@ -192,7 +192,7 @@ app.post('/', async (c) => {
     const err = e as Error & { code?: string }
     let msg = err instanceof Error ? err.message : 'Falha no mTLS / destino'
     if (err?.code === 'ECONNRESET' && /before secure TLS connection/i.test(msg)) {
-      msg += ` — ${parsed.hostname} encerrou o handshake TLS antes de concluir (possível bloqueio do IP de saída da ponte; ver GET /diag).`
+      msg += ` — ${parsed.hostname} encerrou o handshake TLS antes de concluir (bloqueio do IP de saída da ponte; ver GET /diag).`
     }
     console.error('[sefaz-bridge]', msg)
     return c.json({ error: msg }, 502)
