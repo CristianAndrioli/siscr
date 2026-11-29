@@ -100,7 +100,6 @@ export default function PessoaCadastroList({
     <BaseListPage
       title={title}
       description={description}
-      badge={['vendedor', 'transportadora', 'funcionario'].includes(tipoCadastro) ? 'NOVO CADASTRO' : undefined}
       onExport={() => exportRowsToCsv(csvSlug, smartColumnsToCsv(columns), pessoas)}
     >
       <form

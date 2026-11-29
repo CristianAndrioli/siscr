@@ -92,8 +92,7 @@ function buildBreadcrumb(pathname: string): string {
   return segments.map(s => ROUTE_LABELS[s] ?? s).join(' › ');
 }
 
-const BADGE_CLS: Record<'NOVO' | 'DEV', string> = {
-  NOVO: 'bg-[rgb(var(--tint-rgb)/0.9)] text-white',
+const BADGE_CLS: Record<'DEV', string> = {
   DEV: 'bg-[#3a3323] text-[#e8a33d]',
 };
 

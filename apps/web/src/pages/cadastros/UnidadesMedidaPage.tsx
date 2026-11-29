@@ -58,7 +58,6 @@ export default function UnidadesMedidaPage() {
     <BaseListPage
       title="Unidades de Medida"
       description="Unidades utilizadas para quantificação de produtos (UN, KG, CX, etc.)"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('unidades-medida', [
         { label: 'Sigla', value: (r: UnidadeMedida) => r.sigla },
         { label: 'Descrição', value: (r: UnidadeMedida) => r.descricao },

@@ -70,7 +70,6 @@ export default function TabelasPrecoPage() {
     <BaseListPage
       title="Tabelas de Preço"
       description="Cabeçalho de tabelas de preço — percentuais ou valores fixos de ajuste sobre o preço base"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('tabelas-preco', [
         { label: 'Nome', value: (r: TabelaPreco) => r.nome },
         { label: 'Tipo de ajuste', value: (r: TabelaPreco) => TIPO_AJUSTE_LABEL[r.tipo_ajuste] ?? r.tipo_ajuste },

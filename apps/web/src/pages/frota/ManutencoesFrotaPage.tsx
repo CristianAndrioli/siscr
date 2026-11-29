@@ -84,7 +84,6 @@ export default function ManutencoesFrotaPage() {
     <BaseListPage
       title="Manutenções Programadas"
       description="Agenda de manutenções preventivas e corretivas das máquinas"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('manutencoes-frota', [
         { label: 'Máquina', value: (r: ManutencaoFrota) => r.maquina_nome ?? '' },
         { label: 'Tipo', value: (r: ManutencaoFrota) => TIPO_LABEL[r.tipo] },

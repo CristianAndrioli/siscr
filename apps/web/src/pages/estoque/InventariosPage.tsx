@@ -33,7 +33,6 @@ export default function InventariosPage() {
     <BaseListPage
       title="Inventário"
       description="Contagem física de estoque — abra, preencha e aplique os ajustes"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('inventarios', [
         { label: 'Descrição', value: (r: Inventario) => r.descricao },
         { label: 'Local', value: (r: Inventario) => r.location ?? 'Todos' },

@@ -69,7 +69,6 @@ export default function CategoriasFinanceirasPage() {
     <BaseListPage
       title="Categorias Financeiras"
       description="Plano de categorias de receitas e despesas para o financeiro e DRE gerencial"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('categorias-financeiras', [
         { label: 'Código', value: (r: CategoriaFinanceira) => r.codigo },
         { label: 'Nome', value: (r: CategoriaFinanceira) => r.nome },

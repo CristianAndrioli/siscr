@@ -58,7 +58,6 @@ export default function GruposProdutosPage() {
     <BaseListPage
       title="Grupos de Produtos"
       description="Classificação hierárquica de produtos em grupos e subgrupos"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('grupos-produtos', [
         { label: 'Código', value: (r: GrupoProduto) => r.codigo },
         { label: 'Descrição', value: (r: GrupoProduto) => r.descricao },

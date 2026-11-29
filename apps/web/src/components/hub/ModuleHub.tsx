@@ -3,8 +3,7 @@ import { icons, Icon } from '../icons';
 import { HUB_MODULES } from '../../config/hubConfig';
 import { useUserPreferences } from '../../hooks/useUserPreferences';
 
-const BADGE_CLS: Record<'NOVO' | 'DEV', string> = {
-  NOVO: 'bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300',
+const BADGE_CLS: Record<'DEV', string> = {
   DEV: 'bg-amber-100 dark:bg-[#3a3323] text-amber-800 dark:text-[#e8a33d]',
 };
 

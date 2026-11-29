@@ -58,7 +58,6 @@ export default function CondicoesPagamentoPage() {
     <BaseListPage
       title="Condições de Pagamento"
       description="Condições de prazo/parcelamento aplicadas em vendas e compras"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('condicoes-pagamento', [
         { label: 'Código', value: (r: CondicaoPagamento) => r.codigo },
         { label: 'Descrição', value: (r: CondicaoPagamento) => r.descricao },

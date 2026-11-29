@@ -3,7 +3,7 @@ import type { IconKey } from '../components/icons';
 export interface HubItem {
   label: string;
   to: string;
-  badge?: 'NOVO' | 'DEV';
+  badge?: 'DEV';
 }
 
 export interface HubGroup {
@@ -37,17 +37,17 @@ export const HUB_MODULES: Record<string, HubModule> = {
       {
         title: 'Comercial',
         items: [
-          { label: 'Funil de vendas', to: '/vendas-crm/funil', badge: 'NOVO' },
-          { label: 'Pedidos de venda', to: '/vendas-crm/pedidos', badge: 'NOVO' },
+          { label: 'Funil de vendas', to: '/vendas-crm/funil' },
+          { label: 'Pedidos de venda', to: '/vendas-crm/pedidos' },
           { label: 'Cotações', to: '/faturamento/cotacoes' },
-          { label: 'Metas de vendas', to: '/vendas-crm/metas', badge: 'NOVO' },
+          { label: 'Metas de vendas', to: '/vendas-crm/metas' },
         ],
       },
       {
         title: 'Relacionamento',
         items: [
           { label: 'Clientes', to: '/cadastros/clientes' },
-          { label: 'Histórico de interações', to: '/vendas-crm/interacoes', badge: 'NOVO' },
+          { label: 'Histórico de interações', to: '/vendas-crm/interacoes' },
         ],
       },
     ],
@@ -89,8 +89,8 @@ export const HUB_MODULES: Record<string, HubModule> = {
       {
         title: 'Suprimentos',
         items: [
-          { label: 'Pedidos de compra', to: '/compras/pedidos', badge: 'NOVO' },
-          { label: 'Cotações de fornecedores', to: '/compras/cotacoes', badge: 'NOVO' },
+          { label: 'Pedidos de compra', to: '/compras/pedidos' },
+          { label: 'Cotações de fornecedores', to: '/compras/cotacoes' },
         ],
       },
       {
@@ -137,7 +137,7 @@ export const HUB_MODULES: Record<string, HubModule> = {
         title: 'Estrutura',
         items: [
           { label: 'Locais de estoque', to: '/estoque/locais' },
-          { label: 'Inventário', to: '/estoque/inventario', badge: 'NOVO' },
+          { label: 'Inventário', to: '/estoque/inventario' },
         ],
       },
     ],
@@ -161,8 +161,8 @@ export const HUB_MODULES: Record<string, HubModule> = {
       {
         title: 'Custos',
         items: [
-          { label: 'Abastecimentos', to: '/frota/abastecimentos', badge: 'NOVO' },
-          { label: 'Manutenções programadas', to: '/frota/manutencoes', badge: 'NOVO' },
+          { label: 'Abastecimentos', to: '/frota/abastecimentos' },
+          { label: 'Manutenções programadas', to: '/frota/manutencoes' },
         ],
       },
     ],
@@ -180,7 +180,7 @@ export const HUB_MODULES: Record<string, HubModule> = {
         items: [
           { label: 'Contas a Receber', to: '/financeiro/contas-receber' },
           { label: 'Contas a Pagar', to: '/financeiro/contas-pagar' },
-          { label: 'Fluxo de caixa', to: '/financeiro/fluxo-caixa', badge: 'NOVO' },
+          { label: 'Fluxo de caixa', to: '/financeiro/fluxo-caixa' },
         ],
       },
       {
@@ -194,8 +194,8 @@ export const HUB_MODULES: Record<string, HubModule> = {
       {
         title: 'Estrutura',
         items: [
-          { label: 'Categorias financeiras', to: '/cadastros/categorias-financeiras', badge: 'NOVO' },
-          { label: 'Centros de custo', to: '/cadastros/centros-custo', badge: 'NOVO' },
+          { label: 'Categorias financeiras', to: '/cadastros/categorias-financeiras' },
+          { label: 'Centros de custo', to: '/cadastros/centros-custo' },
         ],
       },
     ],
@@ -241,8 +241,8 @@ export const HUB_MODULES: Record<string, HubModule> = {
         items: [
           { label: 'Clientes', to: '/cadastros/clientes' },
           { label: 'Fornecedores', to: '/cadastros/fornecedores' },
-          { label: 'Vendedores', to: '/cadastros/vendedores', badge: 'NOVO' },
-          { label: 'Transportadoras', to: '/cadastros/transportadoras', badge: 'NOVO' },
+          { label: 'Vendedores', to: '/cadastros/vendedores' },
+          { label: 'Transportadoras', to: '/cadastros/transportadoras' },
         ],
       },
       {
@@ -250,17 +250,17 @@ export const HUB_MODULES: Record<string, HubModule> = {
         items: [
           { label: 'Produtos', to: '/cadastros/produtos' },
           { label: 'Serviços', to: '/cadastros/servicos' },
-          { label: 'Grupos de produtos', to: '/cadastros/grupos-produtos', badge: 'NOVO' },
-          { label: 'Unidades de medida', to: '/cadastros/unidades-medida', badge: 'NOVO' },
-          { label: 'Tabelas de preço', to: '/cadastros/tabelas-preco', badge: 'NOVO' },
+          { label: 'Grupos de produtos', to: '/cadastros/grupos-produtos' },
+          { label: 'Unidades de medida', to: '/cadastros/unidades-medida' },
+          { label: 'Tabelas de preço', to: '/cadastros/tabelas-preco' },
         ],
       },
       {
         title: 'Financeiro',
         items: [
-          { label: 'Categorias financeiras', to: '/cadastros/categorias-financeiras', badge: 'NOVO' },
-          { label: 'Centros de custo', to: '/cadastros/centros-custo', badge: 'NOVO' },
-          { label: 'Condições de pagamento', to: '/cadastros/condicoes-pagamento', badge: 'NOVO' },
+          { label: 'Categorias financeiras', to: '/cadastros/categorias-financeiras' },
+          { label: 'Centros de custo', to: '/cadastros/centros-custo' },
+          { label: 'Condições de pagamento', to: '/cadastros/condicoes-pagamento' },
         ],
       },
       {
@@ -269,7 +269,7 @@ export const HUB_MODULES: Record<string, HubModule> = {
           { label: 'Máquinas', to: '/frota/maquinas' },
           { label: 'Obras / Projetos', to: '/frota/obras' },
           { label: 'Locais de estoque', to: '/estoque/locais' },
-          { label: 'Funcionários / Operadores', to: '/cadastros/funcionarios', badge: 'NOVO' },
+          { label: 'Funcionários / Operadores', to: '/cadastros/funcionarios' },
         ],
       },
     ],
@@ -315,7 +315,7 @@ export interface SidebarNavItem {
   label: string;
   to: string;
   icon: IconKey;
-  badge?: 'NOVO' | 'DEV';
+  badge?: 'DEV';
   permissionKey?: string;
 }
 
@@ -330,7 +330,7 @@ export const SIDEBAR_SECTIONS: SidebarSection[] = [
     title: 'Principal',
     items: [
       { key: 'app', label: 'Início', to: '/app', icon: 'home' },
-      { key: 'relatorios', label: 'Relatórios', to: '/relatorios', icon: 'chart', badge: 'NOVO' },
+      { key: 'relatorios', label: 'Relatórios', to: '/relatorios', icon: 'chart' },
     ],
   },
   {

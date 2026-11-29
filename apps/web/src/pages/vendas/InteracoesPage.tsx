@@ -47,7 +47,6 @@ export default function InteracoesPage() {
     <BaseListPage
       title="Histórico de Interações"
       description="Ligações, e-mails, reuniões e visitas registradas com clientes e fornecedores"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('interacoes', [
         { label: 'Data', value: (r: Interacao) => r.data },
         { label: 'Pessoa', value: (r: Interacao) => r.pessoa_nome },

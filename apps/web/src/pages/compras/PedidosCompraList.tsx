@@ -58,7 +58,6 @@ export default function PedidosCompraList() {
     <BaseListPage
       title="Pedidos de Compra"
       description="Pedidos ao fornecedor — do rascunho ao recebimento"
-      badge="NOVO"
       onExport={() => exportRowsToCsv('pedidos-compra', smartColumnsToCsv(columns), pedidos)}
     >
       <div className="flex flex-wrap gap-2">

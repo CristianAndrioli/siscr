@@ -58,7 +58,6 @@ export default function CentrosCustoPage() {
     <BaseListPage
       title="Centros de Custo"
       description="Estrutura de centros de custo para apuração e rateio de despesas"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('centros-custo', [
         { label: 'Código', value: (r: CentroCusto) => r.codigo },
         { label: 'Nome', value: (r: CentroCusto) => r.nome },

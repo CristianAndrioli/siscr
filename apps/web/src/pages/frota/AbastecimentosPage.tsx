@@ -70,7 +70,6 @@ export default function AbastecimentosPage() {
     <BaseListPage
       title="Abastecimentos"
       description="Registro de abastecimentos de combustível por máquina"
-      badge="NOVO CADASTRO"
       onExport={() => exportRowsToCsv('abastecimentos', [
         { label: 'Data', value: (r: Abastecimento) => r.data },
         { label: 'Máquina', value: (r: Abastecimento) => r.maquina_nome ?? '' },

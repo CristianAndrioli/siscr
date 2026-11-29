@@ -5,7 +5,7 @@ import PageContainer from './PageContainer';
 interface BaseListPageProps {
   title: string;
   description?: string;
-  /** Ex.: "NOVO CADASTRO" — só para entidades recém-criadas pelo redesign. */
+  /** Badge opcional ao lado do título (ex.: "DEV"). */
   badge?: string;
   /** Mostra o banner âmbar "em desenvolvimento" abaixo do header. */
   dev?: boolean;
