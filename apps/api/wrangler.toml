@@ -103,7 +103,7 @@ ALLOWED_ORIGINS = "https://staging.siscr.com.br,https://staging.siscr-web.pages.
 NFE_DEV_MODE = "0"
 NFE_QUOTA_MENSAL = "50"
 # Ponte mTLS global no Render (token: wrangler secret put SEFAZ_BRIDGE_TOKEN --env staging)
-SEFAZ_BRIDGE_URL = "https://siscr-ponte.onrender.com"
+SEFAZ_BRIDGE_URL = "https://ponte.siscr.com.br"
 EMAIL_FROM = "SISCR <noreply@siscr.com.br>"
 SUPPORT_DESK_URL = "https://suporte-staging.siscr.com.br"
 # Price IDs sandbox (mensal). Secrets STRIPE_PRICE_* sobrescrevem estas vars.

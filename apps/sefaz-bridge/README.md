@@ -48,10 +48,13 @@ os tenants.
 
 Crie um **Web Service** Docker no [Render](https://render.com) apontando para
 `apps/sefaz-bridge` (branch `staging`), região Virginia, variável `BRIDGE_TOKEN` e health
-check `/health`. URL típica: `https://siscr-ponte.onrender.com`.
+check `/health`.
 
-A API usa `SEFAZ_BRIDGE_URL` + secret `SEFAZ_BRIDGE_TOKEN` e um cron a cada 10 min evita o
-sleep do plano Free.
+Workers não conseguem `fetch` direto em `*.onrender.com` (HTTP 530 / erro 1016: o Render
+fica atrás da Cloudflare). Use um hostname na zona do SISCR, ex. `ponte.siscr.com.br`
+(CNAME Proxied → `siscr-ponte.onrender.com`) + Custom Domain no Render. A API usa
+`SEFAZ_BRIDGE_URL=https://ponte.siscr.com.br` + secret `SEFAZ_BRIDGE_TOKEN`. Um cron a
+cada 10 min evita o sleep do plano Free.
 
 ### Opção B — VPS (Oracle Always Free)
 
