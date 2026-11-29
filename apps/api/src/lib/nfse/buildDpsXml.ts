@@ -31,6 +31,7 @@ export type BuildDpsInput = {
   dhEmi: string
   cMun: string
   cnpjPrestador: string
+  /** Vazio omite a tag: só pode ir quando o município tem registro complementar no CNC (E0116/E0120). */
   imPrestador: string
   opSimpNac: OpSimpNac
   cpfCnpjTomador: string
@@ -116,7 +117,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
     `<cLocEmi>${cMun}</cLocEmi>` +
     `<prest>` +
     `<CNPJ>${cnpj}</CNPJ>` +
-    `<IM>${xmlEscape(input.imPrestador)}</IM>` +
+    (input.imPrestador.trim() ? `<IM>${xmlEscape(input.imPrestador.trim())}</IM>` : '') +
     regTrib +
     `</prest>` +
     tomadorXml +

@@ -1016,12 +1016,26 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
       await certObj.arrayBuffer(),
     )
 
-    const r = await adapter.transmitir(c.env, tenant.tenantId, {
+    const transmitInput = {
       xmlAssinado,
       ambiente: tpAmb,
       cnpjPrestador: onlyDigits(nota.empresa_cnpj || ''),
       cert: { pfxBytes: bundle.pfxBytes, password: bundle.password },
-    })
+    }
+    let r = await adapter.transmitir(c.env, tenant.tenantId, transmitInput)
+
+    // E0120: o município não tem registro complementar do prestador no CNC, então a IM é proibida.
+    if (!r.autorizada && r.cStat === 'E0120' && /<(?:[\w.-]+:)?IM>/.test(xmlAssinado)) {
+      const prep = await prepareNfseEnvio(c.env, tenant.tenantId, id, {
+        devMode: c.env.NFE_DEV_MODE === '1',
+        force: true,
+        omitIm: true,
+      })
+      const semIm = await c.env.R2_STORAGE.get(prep.xmlPath)
+      if (semIm) {
+        r = await adapter.transmitir(c.env, tenant.tenantId, { ...transmitInput, xmlAssinado: await semIm.text() })
+      }
+    }
 
     let procPath: string | null = null
     if (r.xmlRetorno && r.autorizada) {

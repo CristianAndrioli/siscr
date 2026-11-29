@@ -33,7 +33,7 @@ export async function prepareNfseEnvio(
   env: Env,
   tenantId: string,
   notaId: string,
-  options: { devMode: boolean; force?: boolean },
+  options: { devMode: boolean; force?: boolean; omitIm?: boolean },
 ): Promise<PrepareNfseResult> {
   const db = env.DB_SHARED
 
@@ -96,13 +96,9 @@ export async function prepareNfseEnvio(
   // Valida existência do adapter
   getNfseAdapter(cMun)
 
-  const im =
-    str(filial?.inscricao_municipal).trim() || str(empresa.inscricao_municipal).trim()
-  if (!im) {
-    throw new Error(
-      'Inscrição municipal (IM) obrigatória. Configure em Configurações → Faturamento (NFS-e) ou Empresas/Filiais.',
-    )
-  }
+  const im = options.omitIm
+    ? ''
+    : str(filial?.inscricao_municipal).trim() || str(empresa.inscricao_municipal).trim()
 
   const destId = str(nota.destinatario_id)
   let pessoa: Record<string, unknown> | null = null
