@@ -2,32 +2,23 @@ import { Hono } from 'hono'
 import type { Env } from '../index'
 import { fetchSubscription, findActiveSubscriptionId, stripeCustomerId } from '../lib/stripe/stripeApi'
 import { applyStripeSubscription } from '../lib/stripe/tenantBilling'
+import {
+  agendarEnviosRegua,
+  enfileirarEnviosRegua,
+  hojeBrasilia,
+  listarEnviosPendentes,
+} from '../lib/cobranca/reguaCobranca'
 
 const app = new Hono<{ Bindings: Env }>()
 
-// Cron: verificar vencimentos (06:00 UTC diário)
+// Cron: régua de cobrança (06:00 UTC = 03:00 em Brasília). Agenda as etapas do dia e enfileira os e-mails.
 app.post('/0 6 * * *', async (c) => {
-  console.log('[Cron] Verificando vencimentos...')
-
-  const hoje = new Date().toISOString().split('T')[0]
-
-  const { results: vencidas } = await c.env.DB_SHARED
-    .prepare("SELECT id, tenant_id, valor, vencimento FROM contas_receber WHERE status = 'pendente' AND vencimento < ? LIMIT 500")
-    .bind(hoje)
-    .all()
-
-  for (const conta of vencidas) {
-    await c.env.QUEUE_TASKS.send({
-      type: 'notificar_vencimento',
-      contaId: conta.id,
-      tenantId: conta.tenant_id,
-      valor: conta.valor,
-      vencimento: conta.vencimento,
-    })
-  }
-
-  console.log(`[Cron] ${vencidas.length} contas vencidas enfileiradas para notificação.`)
-  return c.json({ processadas: vencidas.length })
+  const hoje = hojeBrasilia()
+  const agendados = await agendarEnviosRegua(c.env.DB_SHARED, hoje)
+  const pendentes = await listarEnviosPendentes(c.env.DB_SHARED, hoje)
+  await enfileirarEnviosRegua(c.env.QUEUE_TASKS, pendentes)
+  console.log(`[Cron] Régua de cobrança ${hoje}: ${agendados} etapa(s) agendada(s), ${pendentes.length} envio(s) enfileirado(s).`)
+  return c.json({ agendados, enfileirados: pendentes.length })
 })
 
 // Cron: reconciliação Stripe (03:00 UTC diário) — Stripe Billing cobra; aqui só alinha status.

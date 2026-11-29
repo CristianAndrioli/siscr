@@ -21,6 +21,7 @@ import { tenantMiddleware } from '../middleware/tenant'
 import { authMiddleware } from '../middleware/auth'
 import { PLANO_PADRAO, codigoPai } from '../lib/contabilidade/planoPadrao'
 import { gerarEcd } from '../lib/sped/ecd/index'
+import { estornarLancamentoContabil } from '../lib/contabilidade/lancamentosAutomaticos'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -384,59 +385,13 @@ app.post('/lancamentos', zValidator('json', lancamentoSchema), async (c) => {
 // Estorno de lançamento
 app.post('/lancamentos/:id/estornar', async (c) => {
   const tenant = c.get('tenant')
-  const lcId = c.req.param('id')
-
-  const original = await c.env.DB_SHARED
-    .prepare('SELECT * FROM lancamentos_contabeis WHERE id = ? AND tenant_id = ? AND status = ? LIMIT 1')
-    .bind(lcId, tenant.tenantId, 'ativo')
-    .first<any>()
-  if (!original) return c.json({ error: 'Lançamento não encontrado ou já estornado' }, 404)
-
-  const { results: partidas } = await c.env.DB_SHARED
-    .prepare('SELECT * FROM lancamentos_contabeis_itens WHERE lancamento_id = ?')
-    .bind(lcId)
-    .all<any>()
-
-  const estornoId = crypto.randomUUID()
-  const now = new Date().toISOString()
-  const hoje = now.slice(0, 10)
-  const ano = new Date(hoje).getFullYear()
-
-  const maxRow = await c.env.DB_SHARED
-    .prepare(`SELECT MAX(numero) as m FROM lancamentos_contabeis WHERE tenant_id = ? AND substr(data_lancamento,1,4) = ?`)
-    .bind(tenant.tenantId, String(ano))
-    .first<{ m: number | null }>()
-  const numero = (maxRow?.m ?? 0) + 1
-
-  await c.env.DB_SHARED
-    .prepare(`
-      INSERT INTO lancamentos_contabeis
-        (id, tenant_id, empresa_id, numero, data_lancamento, historico, origem_tipo, status, estorno_id, created_by, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'manual', 'ativo', ?, ?, ?)
-    `)
-    .bind(estornoId, tenant.tenantId, original.empresa_id, numero, hoje,
-      `ESTORNO: ${original.historico}`, auditUserId(c), lcId, now)
-    .run()
-
-  // Inverter débito/crédito
-  for (const p of partidas) {
-    await c.env.DB_SHARED
-      .prepare(`
-        INSERT INTO lancamentos_contabeis_itens
-          (id, tenant_id, lancamento_id, conta_id, debito, credito, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `)
-      .bind(crypto.randomUUID(), tenant.tenantId, estornoId, p.conta_id, p.credito, p.debito, now)
-      .run()
-  }
-
-  // Marcar original como estornado
-  await c.env.DB_SHARED
-    .prepare('UPDATE lancamentos_contabeis SET status = ?, estorno_id = ?, updated_at = ? WHERE id = ?')
-    .bind('estornado', estornoId, now, lcId)
-    .run()
-
-  return c.json({ estornoId, numero })
+  const r = await estornarLancamentoContabil(c.env.DB_SHARED, {
+    tenantId: tenant.tenantId,
+    lancamentoId: c.req.param('id'),
+    userId: auditUserId(c),
+  })
+  if (!r) return c.json({ error: 'Lançamento não encontrado ou já estornado' }, 404)
+  return c.json(r)
 })
 
 // ─── Relatórios ──────────────────────────────────────────────────────────────

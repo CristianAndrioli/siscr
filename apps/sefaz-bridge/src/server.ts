@@ -10,6 +10,8 @@
  *     X-Pfx-Password: senha do .pfx
  *     Accept: (opcional, encaminhado)
  *     SOAPAction: (opcional, encaminhado)
+ *     X-Target-Method: (opcional) GET | HEAD | POST no destino (padrão POST).
+ *       Consultas REST da Sefin Nacional (GET /dps/{id}, GET /nfse/{chave}) usam GET.
  *     Authorization: Bearer <BRIDGE_TOKEN>  (se BRIDGE_TOKEN estiver definido)
  *   Body: envelope SOAP ou XML REST
  *
@@ -169,11 +171,17 @@ app.post('/', async (c) => {
     c.req.header('Content-Type') || 'application/soap+xml; charset=utf-8'
   const accept = c.req.header('Accept') || undefined
   const soapAction = c.req.header('SOAPAction') || undefined
-  const body = Buffer.from(await c.req.arrayBuffer())
+  const methodRaw = (c.req.header('X-Target-Method') || 'POST').trim().toUpperCase()
+  if (methodRaw !== 'POST' && methodRaw !== 'GET' && methodRaw !== 'HEAD') {
+    return c.json({ error: 'X-Target-Method deve ser GET, HEAD ou POST.' }, 400)
+  }
+  const method = methodRaw as 'POST' | 'GET' | 'HEAD'
+  const body = method === 'POST' ? Buffer.from(await c.req.arrayBuffer()) : Buffer.alloc(0)
 
   try {
     const upstream = await postWithMtls({
       url: parsed,
+      method,
       body,
       contentType,
       accept,
@@ -201,6 +209,7 @@ app.post('/', async (c) => {
 
 function postWithMtls(opts: {
   url: URL
+  method: 'POST' | 'GET' | 'HEAD'
   body: Buffer
   contentType: string
   accept?: string
@@ -210,9 +219,10 @@ function postWithMtls(opts: {
   timeoutMs: number
 }): Promise<{ status: number; body: Buffer; contentType: string }> {
   return new Promise((resolve, reject) => {
-    const headers: Record<string, string | number> = {
-      'Content-Type': opts.contentType,
-      'Content-Length': opts.body.length,
+    const headers: Record<string, string | number> = {}
+    if (opts.method === 'POST') {
+      headers['Content-Type'] = opts.contentType
+      headers['Content-Length'] = opts.body.length
     }
     if (opts.accept) headers.Accept = opts.accept
     if (opts.soapAction) headers.SOAPAction = opts.soapAction
@@ -223,7 +233,7 @@ function postWithMtls(opts: {
         hostname: opts.url.hostname,
         port: opts.url.port || 443,
         path: opts.url.pathname + opts.url.search,
-        method: 'POST',
+        method: opts.method,
         headers,
         pfx: opts.pfx,
         passphrase: opts.passphrase,
@@ -248,7 +258,7 @@ function postWithMtls(opts: {
       req.destroy(new Error(`Timeout após ${opts.timeoutMs}ms no destino.`))
     })
     req.on('error', reject)
-    req.write(opts.body)
+    if (opts.method === 'POST') req.write(opts.body)
     req.end()
   })
 }

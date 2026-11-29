@@ -1,6 +1,16 @@
 import type { Env } from '../../../index'
-import { postViaSefazBridge } from '../nfseBridgeTransport'
-import type { NfseMunicipalAdapter, NfseTransmitInput, NfseTransmitResult } from '../types'
+import { getViaSefazBridge, postViaSefazBridge } from '../nfseBridgeTransport'
+import { buildPedRegEventoCancelamento, TP_EVENTO_CANCELAMENTO } from '../buildPedRegEvento'
+import { signXmlEnvelopedWithA1 } from '../signNfseXml'
+import { formatDhEmiSp } from '../../nfe/formatDhEmi'
+import type {
+  NfseCancelResult,
+  NfseCert,
+  NfseConsultaResult,
+  NfseMunicipalAdapter,
+  NfseTransmitInput,
+  NfseTransmitResult,
+} from '../types'
 
 /** Sefin Nacional — Ambiente de Dados Nacional (contribuintes). */
 export const SEFIN_NACIONAL_PROD = 'https://sefin.nfse.gov.br/SefinNacional'
@@ -63,6 +73,75 @@ function parseJson(text: string): Record<string, unknown> | null {
   }
 }
 
+function errosDe(json: Record<string, unknown> | null): SefinMensagem[] {
+  const raw = json?.erros ?? json?.erro ?? json?.Erros ?? json?.Erro
+  if (Array.isArray(raw)) return raw.map(normMensagem)
+  if (raw && typeof raw === 'object') return [normMensagem(raw)]
+  return []
+}
+
+function formatErros(erros: SefinMensagem[]): string {
+  return erros.map((e) => [e.codigo, e.descricao, e.complemento].filter(Boolean).join(' — ')).join(' | ')
+}
+
+/** Primeiro campo `*XmlGZipB64` da resposta (nfseXmlGZipB64, eventoXmlGZipB64, …), descompactado. */
+async function firstGzipXml(json: Record<string, unknown> | null, preferred: string[]): Promise<string | null> {
+  if (!json) return null
+  const keys = [...preferred, ...Object.keys(json).filter((k) => /XmlGZipB64$/i.test(k))]
+  for (const k of keys) {
+    const v = json[k]
+    if (typeof v === 'string' && v.trim()) {
+      try {
+        return await gunzipBase64(v.trim())
+      } catch {
+        /* tenta o próximo */
+      }
+    }
+  }
+  return null
+}
+
+/** Ponte antiga (sem X-Target-Method) repassa GET como POST: a Sefin responde 405. */
+function assertPonteSuportaGet(status: number): void {
+  if (status === 405) {
+    throw new Error(
+      'A ponte mTLS não encaminhou a consulta como GET (HTTP 405). Atualize apps/sefaz-bridge no Render ' +
+        'para a versão com suporte a X-Target-Method.',
+    )
+  }
+}
+
+function dh(json: Record<string, unknown> | null): string | null {
+  return json?.dataHoraProcessamento != null ? String(json.dataHoraProcessamento) : null
+}
+
+async function consultarEventoCancelamento(
+  env: Env,
+  tenantId: string,
+  input: { chaveAcesso: string; ambiente: 1 | 2; cert: NfseCert },
+): Promise<{ cancelada: boolean; xmlEvento: string | null; httpStatus: number }> {
+  const url = `${sefinBase(input.ambiente)}/nfse/${input.chaveAcesso}/eventos/${TP_EVENTO_CANCELAMENTO}/1`
+  const res = await getViaSefazBridge(env, tenantId, { targetUrl: url, cert: input.cert })
+  assertPonteSuportaGet(res.status)
+  if (!res.ok) return { cancelada: false, xmlEvento: null, httpStatus: res.status }
+  const json = parseJson(res.text)
+  let xmlEvento = await firstGzipXml(json, ['eventoXmlGZipB64'])
+  // Algumas versões devolvem lista de eventos.
+  if (!xmlEvento && Array.isArray(json?.eventos)) {
+    for (const ev of json!.eventos as unknown[]) {
+      xmlEvento = await firstGzipXml((ev ?? null) as Record<string, unknown> | null, ['eventoXmlGZipB64'])
+      if (xmlEvento) break
+    }
+  }
+  if (!xmlEvento && /<(?:[\w.-]+:)?evento\b/i.test(res.text)) xmlEvento = res.text
+  return { cancelada: !!xmlEvento, xmlEvento, httpStatus: res.status }
+}
+
+function idEvento(xml: string | null): string | null {
+  if (!xml) return null
+  return xml.match(/<(?:[\w.-]+:)?infEvento\b[^>]*\bId="([^"]+)"/)?.[1] ?? null
+}
+
 /**
  * Adapter Emissor Nacional NFS-e: POST /nfse com { dpsXmlGZipB64 } (DPS assinada, gzip + base64).
  * Sucesso: 201 { chaveAcesso, nfseXmlGZipB64, idDps, ... }. Erro: { erros: [{ Codigo, Descricao, Complemento }] }.
@@ -119,4 +198,148 @@ export const nacionalAdapter: NfseMunicipalAdapter = {
       dhRecbto: null,
     }
   },
+
+  /** GET /dps/{id}: devolve a chave da NFS-e gerada a partir da DPS (404 quando não processada). */
+  async consultarPorDps(env, tenantId, input): Promise<NfseConsultaResult> {
+    const url = `${sefinBase(input.ambiente)}/dps/${encodeURIComponent(input.idDps)}`
+    const res = await getViaSefazBridge(env, tenantId, { targetUrl: url, cert: input.cert })
+    assertPonteSuportaGet(res.status)
+    const json = parseJson(res.text)
+    const chave = json?.chaveAcesso != null ? String(json.chaveAcesso).replace(/\D/g, '') : ''
+    if (res.ok && chave.length === 50) {
+      return {
+        encontrada: true,
+        chaveAcesso: chave,
+        xmlNfse: null,
+        dhProcessamento: dh(json),
+        httpStatus: res.status,
+        mensagem: 'DPS processada: NFS-e localizada no Sistema Nacional.',
+      }
+    }
+    const erros = errosDe(json)
+    return {
+      encontrada: false,
+      chaveAcesso: null,
+      xmlNfse: null,
+      dhProcessamento: dh(json),
+      httpStatus: res.status,
+      mensagem: erros.length
+        ? formatErros(erros)
+        : res.status === 404
+          ? 'DPS não consta no Sistema Nacional.'
+          : `HTTP ${res.status}: ${res.text.slice(0, 300)}`,
+    }
+  },
+
+  /** GET /nfse/{chave}: devolve o XML da NFS-e autorizada. */
+  async consultarPorChave(env, tenantId, input): Promise<NfseConsultaResult> {
+    const url = `${sefinBase(input.ambiente)}/nfse/${input.chaveAcesso}`
+    const res = await getViaSefazBridge(env, tenantId, { targetUrl: url, cert: input.cert })
+    assertPonteSuportaGet(res.status)
+    const json = parseJson(res.text)
+    const xmlNfse = res.ok ? await firstGzipXml(json, ['nfseXmlGZipB64']) : null
+    if (res.ok && xmlNfse) {
+      return {
+        encontrada: true,
+        chaveAcesso: json?.chaveAcesso != null ? String(json.chaveAcesso) : input.chaveAcesso,
+        xmlNfse,
+        dhProcessamento: dh(json),
+        httpStatus: res.status,
+        mensagem: 'NFS-e localizada no Sistema Nacional.',
+      }
+    }
+    const erros = errosDe(json)
+    return {
+      encontrada: false,
+      chaveAcesso: null,
+      xmlNfse: null,
+      dhProcessamento: dh(json),
+      httpStatus: res.status,
+      mensagem: erros.length
+        ? formatErros(erros)
+        : res.status === 404
+          ? 'NFS-e não consta no Sistema Nacional.'
+          : `HTTP ${res.status}: ${res.text.slice(0, 300)}`,
+    }
+  },
+
+  /**
+   * POST /nfse/{chave}/eventos com { pedidoRegistroEventoXmlGZipB64 }.
+   * Só considera cancelada quando a Sefin devolve o evento (ou ele consta na consulta),
+   * para nunca marcar como cancelada uma nota que segue válida no Fisco.
+   */
+  async cancelar(env, tenantId, input): Promise<NfseCancelResult> {
+    const { xml, id } = buildPedRegEventoCancelamento({
+      tpAmb: input.ambiente,
+      dhEvento: formatDhEmiSp(),
+      cnpjAutor: input.cnpjAutor,
+      chNFSe: input.chaveAcesso,
+      cMotivo: input.cMotivo,
+      xMotivo: input.xMotivo,
+    })
+    const xmlPedido = await signXmlEnvelopedWithA1(xml, id, input.cert.pfxBytes, input.cert.password)
+
+    const url = `${sefinBase(input.ambiente)}/nfse/${input.chaveAcesso}/eventos`
+    const res = await postViaSefazBridge(env, tenantId, {
+      targetUrl: url,
+      body: JSON.stringify({ pedidoRegistroEventoXmlGZipB64: await gzipBase64(xmlPedido) }),
+      cert: input.cert,
+      contentType: 'application/json',
+      accept: 'application/json',
+    })
+    const json = parseJson(res.text)
+    const erros = errosDe(json)
+    const xmlEvento = res.ok ? await firstGzipXml(json, ['eventoXmlGZipB64']) : null
+
+    if (res.ok && xmlEvento) {
+      return {
+        cancelada: true,
+        jaCancelada: false,
+        cStat: String(res.status),
+        xMotivo: 'Evento de cancelamento registrado no Sistema Nacional.',
+        xmlEvento,
+        xmlPedido,
+        protocolo: idEvento(xmlEvento),
+        dhProcessamento: dh(json),
+      }
+    }
+
+    // E0840: evento de cancelamento já vinculado à NFS-e. Sucesso sem corpo: confirmar na consulta.
+    const jaVinculado = erros.some((e) => e.codigo === 'E0840')
+    if (jaVinculado || (res.ok && erros.length === 0)) {
+      const conf = await consultarEventoCancelamento(env, tenantId, input).catch(() => null)
+      if (conf?.cancelada) {
+        return {
+          cancelada: true,
+          jaCancelada: jaVinculado,
+          cStat: jaVinculado ? 'E0840' : String(res.status),
+          xMotivo: jaVinculado
+            ? 'A NFS-e já estava cancelada no Sistema Nacional.'
+            : 'Evento de cancelamento registrado no Sistema Nacional.',
+          xmlEvento: conf.xmlEvento,
+          xmlPedido,
+          protocolo: idEvento(conf.xmlEvento),
+          dhProcessamento: dh(json),
+        }
+      }
+    }
+
+    const primeiro = erros[0]
+    return {
+      cancelada: false,
+      jaCancelada: false,
+      cStat: primeiro?.codigo || String(res.status),
+      xMotivo: erros.length
+        ? formatErros(erros)
+        : res.ok
+          ? 'A Sefin aceitou o pedido mas não devolveu o evento; use "Consultar situação" para confirmar.'
+          : res.text.slice(0, 400) || `HTTP ${res.status}`,
+      xmlEvento: null,
+      xmlPedido,
+      protocolo: null,
+      dhProcessamento: dh(json),
+    }
+  },
+
+  consultarCancelamento: consultarEventoCancelamento,
 }

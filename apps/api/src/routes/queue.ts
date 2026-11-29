@@ -9,9 +9,9 @@ app.post('/process', async (c) => {
   const task = await c.req.json<{ type: string; [key: string]: unknown }>()
 
   switch (task.type) {
-    case 'notificar_vencimento':
-      console.log(`[Queue] Notificando vencimento da conta ${task.contaId}`)
-      // TODO: enviar e-mail via Cloudflare Email Service (`env.EMAIL`)
+    case 'regua_cobranca_envio':
+      // Processado no handler `queue` de index.ts (lib/cobranca/reguaCobranca).
+
       break
 
     case 'renovar_assinatura':

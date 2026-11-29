@@ -21,7 +21,7 @@
  *   Desp. Diversas    6.1.07.001
  */
 
-import type { D1Database } from '@cloudflare/workers-types'
+import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 
 type DB = D1Database
 
@@ -260,4 +260,67 @@ export async function lcCPPagamento(
       { contaCodigo: '1.1.01.002', debito: 0, credito: valorPago },
     ],
   })
+}
+
+// ── Estorno ──────────────────────────────────────────────────────────────────
+
+/**
+ * Estorna um lançamento ativo: cria o lançamento inverso (D↔C) na data de hoje
+ * e marca o original como `estornado`. Retorna null se não houver lançamento ativo.
+ */
+export async function estornarLancamentoContabil(
+  db: DB,
+  {
+    tenantId,
+    lancamentoId,
+    userId,
+    historicoPrefixo = 'ESTORNO',
+  }: { tenantId: string; lancamentoId: string; userId: string | null; historicoPrefixo?: string },
+): Promise<{ estornoId: string; numero: number } | null> {
+  const original = await db
+    .prepare('SELECT id, empresa_id, historico FROM lancamentos_contabeis WHERE id = ? AND tenant_id = ? AND status = ? LIMIT 1')
+    .bind(lancamentoId, tenantId, 'ativo')
+    .first<{ id: string; empresa_id: string | null; historico: string }>()
+  if (!original) return null
+
+  const { results: partidas } = await db
+    .prepare('SELECT conta_id, debito, credito FROM lancamentos_contabeis_itens WHERE lancamento_id = ?')
+    .bind(lancamentoId)
+    .all<{ conta_id: string; debito: number; credito: number }>()
+
+  const estornoId = crypto.randomUUID()
+  const now = new Date().toISOString()
+  const hoje = now.slice(0, 10)
+
+  const maxRow = await db
+    .prepare(`SELECT MAX(numero) as m FROM lancamentos_contabeis WHERE tenant_id = ? AND substr(data_lancamento,1,4) = ?`)
+    .bind(tenantId, hoje.slice(0, 4))
+    .first<{ m: number | null }>()
+  const numero = (maxRow?.m ?? 0) + 1
+
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(`
+        INSERT INTO lancamentos_contabeis
+          (id, tenant_id, empresa_id, numero, data_lancamento, historico, origem_tipo, status, estorno_id, created_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'manual', 'ativo', ?, ?, ?)
+      `)
+      .bind(estornoId, tenantId, original.empresa_id, numero, hoje,
+        `${historicoPrefixo}: ${original.historico}`, lancamentoId, userId, now),
+    ...(partidas ?? []).map((p) =>
+      db
+        .prepare(`
+          INSERT INTO lancamentos_contabeis_itens
+            (id, tenant_id, lancamento_id, conta_id, debito, credito, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `)
+        .bind(crypto.randomUUID(), tenantId, estornoId, p.conta_id, p.credito, p.debito, now),
+    ),
+    db
+      .prepare('UPDATE lancamentos_contabeis SET status = ?, estorno_id = ?, updated_at = ? WHERE id = ? AND tenant_id = ?')
+      .bind('estornado', estornoId, now, lancamentoId, tenantId),
+  ]
+  await db.batch(stmts)
+
+  return { estornoId, numero }
 }

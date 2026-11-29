@@ -5,7 +5,7 @@
 
 import type { Env } from '../../index'
 import { getConexaoFetch } from '../conexoes'
-import { DFE_CONEXAO_NOME } from '../dfe/distribuicaoDfe'
+import { DFE_CONEXAO_NOME } from '../dfe/constants'
 
 export type SefazBridgeCert = {
   pfxBytes: ArrayBuffer

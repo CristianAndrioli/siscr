@@ -29,6 +29,18 @@ export interface ContaReceber {
   conciliacao_id?: string | null;
 }
 
+export interface CobrancaEnvio {
+  id: string;
+  canal: string;
+  data_prevista: string;
+  status: 'pendente' | 'enviando' | 'enviado' | 'ignorado' | 'erro';
+  destinatario?: string | null;
+  erro?: string | null;
+  enviado_em?: string | null;
+  offset_dias?: number | null;
+  regua_nome?: string | null;
+}
+
 export interface PagamentoHistorico {
   id: string;
   data_pagamento: string;
@@ -146,6 +158,11 @@ export const contasReceberService = {
   listarPagamentos: async (id: string): Promise<PagamentoHistorico[]> => {
     const res = await api.get(`${BASE}/receber/${id}/pagamentos`);
     return res.data.pagamentos ?? [];
+  },
+  /** Etapas da régua de cobrança agendadas/enviadas para o título. */
+  listarCobrancas: async (id: string): Promise<CobrancaEnvio[]> => {
+    const res = await api.get(`${BASE}/receber/${id}/cobrancas`);
+    return res.data.cobrancas ?? [];
   },
   criarLote: async (parcelas: (ContaForm & { parcela: number; total_parcelas: number })[]): Promise<{ ids: string[] }> => {
     const res = await api.post(`${BASE}/receber/lote`, { parcelas });

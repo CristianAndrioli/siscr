@@ -25,6 +25,29 @@ import {
   fetchClassifNcmJson,
   runNcmSync,
 } from '../lib/ncm/syncNcmCatalog'
+import { consultarSituacaoNfe, enviarCancelamentoNfe } from '../lib/nfe/eventosNfe'
+import { extractDpsId } from '../lib/nfse/buildPedRegEvento'
+import type { NfseCert, NfseMunicipalAdapter, NfseTransmitResult } from '../lib/nfse/types'
+import type { AutorizacaoNfeResult } from '../lib/nfe/autorizacaoNfe'
+import {
+  carregarCertA1Nota,
+  carregarNotaCiclo,
+  cnpjEmitenteNota,
+  NotaCicloError,
+  registrarAutorizacaoNota,
+  registrarCancelamentoNota,
+  titulosComBaixa,
+  tpAmbNota,
+  ufEmitenteNota,
+  type NotaFiscalCiclo,
+} from '../lib/notaFiscal/ciclo'
+import {
+  EmailQuotaExceededError,
+  parseEmailList,
+  sendNotaFiscalEmail,
+  utf8ToBase64,
+  type EmailAttachment,
+} from '../lib/email'
 import { createCotacaoService } from '../services/faturamento/factory'
 import type {
   CotacaoCreateInput,
@@ -32,6 +55,81 @@ import type {
 } from '../services/faturamento/CotacaoService'
 
 const app = new Hono<{ Bindings: Env }>()
+
+function respostaErroCiclo(c: Context<{ Bindings: Env }>, e: unknown) {
+  if (e instanceof NotaCicloError) {
+    return c.json({ error: e.message, ...(e.code ? { code: e.code } : {}) }, e.status)
+  }
+  return c.json({ error: e instanceof Error ? e.message : 'Erro inesperado.' }, 400)
+}
+
+/**
+ * NFS-e: quando a transmissão falha (timeout, ponte acordando) ou é rejeitada,
+ * verifica se a DPS já foi processada (GET /dps/{id}) e recupera a NFS-e.
+ * Evita nota presa em "rejeitada" com o documento válido no Sistema Nacional.
+ */
+async function recuperarNfsePorDps(
+  env: Env,
+  tenantId: string,
+  adapter: NfseMunicipalAdapter,
+  xmlDps: string,
+  ambiente: 1 | 2,
+  cert: NfseCert,
+): Promise<NfseTransmitResult | null> {
+  try {
+    const idDps = extractDpsId(xmlDps)
+    if (!idDps) return null
+    const porDps = await adapter.consultarPorDps(env, tenantId, { idDps, ambiente, cert })
+    if (!porDps.encontrada || !porDps.chaveAcesso) return null
+    const q = await adapter
+      .consultarPorChave(env, tenantId, { chaveAcesso: porDps.chaveAcesso, ambiente, cert })
+      .catch(() => null)
+    return {
+      autorizada: true,
+      protocolo: porDps.chaveAcesso,
+      chaveAcesso: porDps.chaveAcesso,
+      cStat: '100',
+      xMotivo: 'NFS-e já processada pelo Sistema Nacional (recuperada pela consulta da DPS).',
+      xmlRetorno: q?.xmlNfse ?? null,
+      dhRecbto: q?.dhProcessamento || porDps.dhProcessamento || new Date().toISOString(),
+    }
+  } catch (e) {
+    console.warn('[nfse] Recuperação por DPS falhou:', e instanceof Error ? e.message : e)
+    return null
+  }
+}
+
+/** NF-e: cStat que indicam que a nota pode já estar autorizada (duplicidade / lote em processamento). */
+const NFE_CSTAT_CONSULTAR = new Set(['103', '105', '204'])
+
+async function recuperarNfePorConsulta(
+  env: Env,
+  tenantId: string,
+  params: { tpAmb: 1 | 2; ufEmitente: string; chave: string; xmlAssinado: string; cert: NfseCert },
+): Promise<AutorizacaoNfeResult | null> {
+  try {
+    const r = await consultarSituacaoNfe(env, tenantId, {
+      tpAmb: params.tpAmb,
+      ufEmitente: params.ufEmitente,
+      chave: params.chave,
+      xmlAssinadoLocal: params.xmlAssinado,
+      cert: params.cert,
+    })
+    if (r.situacao !== 'autorizada' || !r.nProt) return null
+    return {
+      cStat: r.cStat,
+      xMotivo: `${r.xMotivo} (recuperada pela consulta de protocolo)`,
+      nProt: r.nProt,
+      dhRecbto: r.dhRecbto,
+      autorizada: true,
+      procNfeXml: r.procNfeXml,
+      rawSoap: r.rawSoap,
+    }
+  } catch (e) {
+    console.warn('[nfe] Recuperação por consulta falhou:', e instanceof Error ? e.message : e)
+    return null
+  }
+}
 
 // ─── Cotações ─────────────────────────────────────────────────────
 //
@@ -645,10 +743,14 @@ app.put('/notas/:id', zValidator('json', nfSchema.partial()), async (c) => {
 app.delete('/notas/:id', async (c) => {
   const tenant = c.get('tenant')
   const nota = await c.env.DB_SHARED
-    .prepare('SELECT status FROM notas_fiscais WHERE id = ? AND tenant_id = ?')
-    .bind(c.req.param('id'), tenant.tenantId).first<{ status: string }>()
+    .prepare('SELECT status, protocolo_autorizacao FROM notas_fiscais WHERE id = ? AND tenant_id = ?')
+    .bind(c.req.param('id'), tenant.tenantId).first<{ status: string; protocolo_autorizacao: string | null }>()
 
   if (nota?.status === 'emitida') return c.json({ error: 'Não é possível excluir uma nota emitida. Cancele-a primeiro.' }, 400)
+  // Documento autorizado no Fisco é registro fiscal: nunca some do ERP (cancelado ou não).
+  if (nota?.protocolo_autorizacao) {
+    return c.json({ error: 'Nota autorizada no Fisco não pode ser excluída. Use "Cancelar" para registrar o evento.' }, 400)
+  }
 
   await c.env.DB_SHARED.prepare('DELETE FROM notas_fiscais WHERE id = ? AND tenant_id = ?')
     .bind(c.req.param('id'), tenant.tenantId).run()
@@ -656,16 +758,437 @@ app.delete('/notas/:id', async (c) => {
   return c.json({ message: 'Nota removida.' })
 })
 
+/**
+ * Cancela a nota.
+ *  - Sem autorização no Fisco (rascunho/rejeitada): só descarta no ERP.
+ *  - Autorizada: registra o evento de cancelamento (NFS-e e101101 na Sefin Nacional;
+ *    NF-e 110111 na SEFAZ) e só então marca como cancelada e estorna o faturamento
+ *    (títulos em aberto, saídas de estoque e lançamento contábil).
+ * Body: { motivo: string (15–255), cMotivo?: 1 | 2 | 9 (NFS-e) }
+ */
 app.post('/notas/:id/cancelar', async (c) => {
   const tenant = c.get('tenant')
-  const { motivo } = await c.req.json<{ motivo?: string }>()
+  const id = c.req.param('id')
+  const body = await c.req.json<{ motivo?: string; cMotivo?: number }>().catch(() => ({}) as { motivo?: string; cMotivo?: number })
+  const motivo = String(body.motivo ?? '').trim().replace(/\s+/g, ' ')
+  const now = new Date().toISOString()
+  const uid = auditUserId(c)
+  const routePrefix = '/faturamento/nfse'
+
+  let nota: NotaFiscalCiclo
+  try {
+    nota = await carregarNotaCiclo(c.env.DB_SHARED, tenant.tenantId, id)
+  } catch (e) {
+    return respostaErroCiclo(c, e)
+  }
+  const prefix = nota.tipo === 'nfse' ? routePrefix : '/faturamento/nf-venda'
+  const rotulo = nota.tipo === 'nfse' ? 'NFS-e' : 'NF-e'
+
+  if (nota.status === 'cancelada') return c.json({ error: 'Nota já está cancelada.' }, 400)
+
+  if (!nota.protocolo_autorizacao) {
+    await c.env.DB_SHARED
+      .prepare(
+        `UPDATE notas_fiscais SET status = 'cancelada', motivo_cancelamento = ?, data_cancelamento = ?,
+           updated_at = ?, updated_by = ? WHERE id = ? AND tenant_id = ?`,
+      )
+      .bind(motivo || null, now, now, uid, id, tenant.tenantId)
+      .run()
+    return c.json({
+      message: `${rotulo} descartada no ERP (não havia autorização no Fisco).`,
+      fiscal: false,
+    })
+  }
+
+  if (motivo.length < 15 || motivo.length > 255) {
+    return c.json(
+      { error: 'Informe a justificativa do cancelamento (15 a 255 caracteres). Ela vai para o Fisco.', code: 'MOTIVO_INVALIDO' },
+      400,
+    )
+  }
+
+  const baixados = await titulosComBaixa(c.env.DB_SHARED, tenant.tenantId, id)
+  if (baixados.length > 0) {
+    const lista = baixados.map((t) => (t.codigo ? `#${t.codigo}` : t.descricao)).join(', ')
+    return c.json(
+      {
+        error: `Há títulos desta nota com recebimento registrado (${lista}). Estorne os recebimentos no Financeiro antes de cancelar.`,
+        code: 'NOTA_TITULOS_BAIXADOS',
+      },
+      409,
+    )
+  }
+
+  try {
+    const cert = await carregarCertA1Nota(c.env, tenant.tenantId, nota)
+    const tpAmb = tpAmbNota(nota)
+    const chave = onlyDigits(nota.chave_acesso || '')
+
+    let cancelada = false
+    let jaCancelada = false
+    let cStat = ''
+    let xMotivo = ''
+    let protocolo: string | null = null
+    let xmlCancelamento: string | null = null
+    let tecnico = ''
+
+    if (nota.tipo === 'nfse') {
+      if (chave.length !== 50) {
+        return c.json({ error: 'NFS-e sem chave de acesso do Sistema Nacional — use "Consultar situação" primeiro.' }, 400)
+      }
+      const adapter = getNfseAdapter(onlyDigits(nota.filial_cmun || nota.empresa_cmun || ''))
+      const cMotivo = (body.cMotivo === 2 || body.cMotivo === 9 ? body.cMotivo : 1) as 1 | 2 | 9
+      const r = await adapter.cancelar(c.env, tenant.tenantId, {
+        ambiente: tpAmb,
+        chaveAcesso: chave,
+        cnpjAutor: cnpjEmitenteNota(nota),
+        cMotivo,
+        xMotivo: motivo,
+        cert,
+      })
+      cancelada = r.cancelada
+      jaCancelada = r.jaCancelada
+      cStat = r.cStat
+      xMotivo = r.xMotivo
+      protocolo = r.protocolo
+      xmlCancelamento = r.xmlEvento ?? (r.cancelada ? r.xmlPedido : null)
+      tecnico = (r.xmlEvento || r.xMotivo).replace(/\s+/g, ' ').slice(0, 3500)
+    } else if (nota.tipo === 'nfe') {
+      if (chave.length !== 44) return c.json({ error: 'NF-e sem chave de acesso.' }, 400)
+      const r = await enviarCancelamentoNfe(c.env, tenant.tenantId, {
+        tpAmb,
+        ufEmitente: ufEmitenteNota(nota),
+        chave,
+        cnpj: cnpjEmitenteNota(nota),
+        nProt: nota.protocolo_autorizacao,
+        xJust: motivo,
+        cert,
+      })
+      cancelada = r.cancelada
+      jaCancelada = r.jaCancelada
+      cStat = r.cStat
+      xMotivo = r.xMotivo
+      protocolo = r.nProt
+      xmlCancelamento = r.procEventoXml
+      tecnico = r.rawSoap.replace(/\s+/g, ' ').slice(0, 3500)
+    } else {
+      return c.json({ error: 'Tipo de nota sem cancelamento fiscal.' }, 400)
+    }
+
+    await appendNotaEventoLog(c.env.DB_SHARED, {
+      tenantId: tenant.tenantId,
+      notaId: id,
+      routePrefix: prefix,
+      friendlyMessage: cancelada
+        ? `${rotulo} cancelada no Fisco (${cStat}): ${xMotivo}`
+        : `Cancelamento ${rotulo} recusado (${cStat}): ${xMotivo}`,
+      technical: tecnico,
+      context: cancelada ? `Cancelamento ${rotulo} (registrado)` : `Cancelamento ${rotulo} (rejeição)`,
+    })
+
+    if (!cancelada) {
+      await c.env.DB_SHARED
+        .prepare('UPDATE notas_fiscais SET cstat_ultimo = ?, xmotivo_ultimo = ?, updated_at = ? WHERE id = ? AND tenant_id = ?')
+        .bind(cStat, xMotivo, now, id, tenant.tenantId)
+        .run()
+      return c.json({ error: `O Fisco não cancelou a ${rotulo}: ${cStat} — ${xMotivo}`, cStat, xMotivo }, 400)
+    }
+
+    const estorno = await registrarCancelamentoNota(c.env, {
+      tenantId: tenant.tenantId,
+      nota,
+      motivo,
+      protocolo,
+      xmlCancelamento,
+      cStat,
+      xMotivo,
+      userId: uid,
+    })
+
+    return c.json({
+      message: jaCancelada
+        ? `${rotulo} já estava cancelada no Fisco; ERP atualizado.`
+        : `${rotulo} cancelada no Fisco e faturamento estornado.`,
+      fiscal: true,
+      jaCancelada,
+      cStat,
+      xMotivo,
+      protocolo,
+      estorno,
+    })
+  } catch (e) {
+    if (e instanceof NotaCicloError) return respostaErroCiclo(c, e)
+    const msg = e instanceof Error ? e.message : 'Erro ao cancelar a nota.'
+    await appendNotaEventoLog(c.env.DB_SHARED, {
+      tenantId: tenant.tenantId,
+      notaId: id,
+      routePrefix: prefix,
+      friendlyMessage: msg.slice(0, 500),
+      technical: msg,
+      context: `Cancelamento ${rotulo} (exceção)`,
+    })
+    return c.json({ error: msg }, 400)
+  }
+})
+
+/**
+ * Consulta a situação da nota no Fisco e sincroniza o ERP:
+ *  - recupera autorização cuja resposta se perdeu (timeout / ponte acordando);
+ *  - detecta cancelamento feito fora do sistema.
+ */
+app.post('/notas/:id/consultar-situacao', async (c) => {
+  const tenant = c.get('tenant')
+  const id = c.req.param('id')
+  const now = new Date().toISOString()
+  const uid = auditUserId(c)
+
+  let nota: NotaFiscalCiclo
+  try {
+    nota = await carregarNotaCiclo(c.env.DB_SHARED, tenant.tenantId, id)
+  } catch (e) {
+    return respostaErroCiclo(c, e)
+  }
+  const prefix = nota.tipo === 'nfse' ? '/faturamento/nfse' : '/faturamento/nf-venda'
+  const rotulo = nota.tipo === 'nfse' ? 'NFS-e' : 'NF-e'
+  if (!c.env.R2_STORAGE) return c.json({ error: 'R2_STORAGE não configurado.' }, 503)
+
+  try {
+    const cert = await carregarCertA1Nota(c.env, tenant.tenantId, nota)
+    const tpAmb = tpAmbNota(nota)
+    let situacao: 'autorizada' | 'cancelada' | 'denegada' | 'nao_consta' | 'outra' = 'outra'
+    let mensagem = ''
+    let cStat = ''
+    const alteracoes: string[] = []
+
+    if (nota.tipo === 'nfse') {
+      const adapter = getNfseAdapter(onlyDigits(nota.filial_cmun || nota.empresa_cmun || ''))
+      let chave = onlyDigits(nota.chave_acesso || '')
+      if (chave.length !== 50) {
+        if (!nota.xml_path) return c.json({ error: 'Gere a DPS antes de consultar.' }, 400)
+        const dpsObj = await c.env.R2_STORAGE.get(nota.xml_path)
+        const idDps = dpsObj ? extractDpsId(await dpsObj.text()) : null
+        if (!idDps) return c.json({ error: 'Não foi possível ler o Id da DPS armazenada.' }, 400)
+        const porDps = await adapter.consultarPorDps(c.env, tenant.tenantId, { idDps, ambiente: tpAmb, cert })
+        if (!porDps.encontrada || !porDps.chaveAcesso) {
+          situacao = 'nao_consta'
+          mensagem = porDps.mensagem
+        } else {
+          chave = porDps.chaveAcesso
+        }
+      }
+      if (chave.length === 50) {
+        const q = await adapter.consultarPorChave(c.env, tenant.tenantId, { chaveAcesso: chave, ambiente: tpAmb, cert })
+        const canc = await adapter
+          .consultarCancelamento(c.env, tenant.tenantId, { chaveAcesso: chave, ambiente: tpAmb, cert })
+          .catch(() => null)
+        situacao = canc?.cancelada ? 'cancelada' : q.encontrada ? 'autorizada' : 'nao_consta'
+        mensagem = canc?.cancelada ? 'NFS-e cancelada no Sistema Nacional.' : q.mensagem
+        cStat = canc?.cancelada ? '101101' : q.encontrada ? '100' : String(q.httpStatus)
+
+        if (situacao !== 'nao_consta' && !nota.protocolo_autorizacao) {
+          await registrarAutorizacaoNota(c.env, {
+            tenantId: tenant.tenantId,
+            nota,
+            protocolo: chave,
+            chaveAcesso: chave,
+            dhAutorizacao: q.dhProcessamento || now,
+            xmlAutorizado: q.xmlNfse,
+            cStat: '100',
+            xMotivo: 'NFS-e localizada no Sistema Nacional (recuperada pela consulta).',
+          })
+          alteracoes.push('autorização recuperada')
+          nota = await carregarNotaCiclo(c.env.DB_SHARED, tenant.tenantId, id)
+        }
+        if (situacao === 'cancelada' && nota.status !== 'cancelada') {
+          await registrarCancelamentoNota(c.env, {
+            tenantId: tenant.tenantId,
+            nota,
+            motivo: 'Cancelamento identificado na consulta ao Sistema Nacional.',
+            protocolo: null,
+            xmlCancelamento: canc?.xmlEvento ?? null,
+            cStat,
+            xMotivo: mensagem,
+            userId: uid,
+          })
+          alteracoes.push('cancelamento sincronizado')
+        }
+      }
+    } else if (nota.tipo === 'nfe') {
+      const chave = onlyDigits(nota.chave_acesso || '')
+      if (chave.length !== 44) return c.json({ error: 'Gere o XML (chave de acesso) antes de consultar.' }, 400)
+      const local = nota.xml_path ? await c.env.R2_STORAGE.get(nota.xml_path) : null
+      const r = await consultarSituacaoNfe(c.env, tenant.tenantId, {
+        tpAmb,
+        ufEmitente: ufEmitenteNota(nota),
+        chave,
+        xmlAssinadoLocal: local ? await local.text() : null,
+        cert,
+      })
+      situacao = r.situacao
+      mensagem = r.xMotivo
+      cStat = r.cStat
+
+      if ((situacao === 'autorizada' || situacao === 'cancelada') && !nota.protocolo_autorizacao && r.nProt) {
+        await registrarAutorizacaoNota(c.env, {
+          tenantId: tenant.tenantId,
+          nota,
+          protocolo: r.nProt,
+          chaveAcesso: chave,
+          dhAutorizacao: r.dhRecbto || now,
+          xmlAutorizado: r.procNfeXml,
+          cStat: '100',
+          xMotivo: 'Autorizada (recuperada pela consulta de protocolo).',
+        })
+        alteracoes.push('autorização recuperada')
+        nota = await carregarNotaCiclo(c.env.DB_SHARED, tenant.tenantId, id)
+      }
+      if (situacao === 'cancelada' && nota.status !== 'cancelada') {
+        await registrarCancelamentoNota(c.env, {
+          tenantId: tenant.tenantId,
+          nota,
+          motivo: 'Cancelamento identificado na consulta à SEFAZ.',
+          protocolo: r.nProtCancelamento,
+          xmlCancelamento: r.procEventoCancelamentoXml,
+          cStat: r.cStat,
+          xMotivo: r.xMotivo,
+          userId: uid,
+        })
+        alteracoes.push('cancelamento sincronizado')
+      }
+    } else {
+      return c.json({ error: 'Tipo de nota sem consulta fiscal.' }, 400)
+    }
+
+    await appendNotaEventoLog(c.env.DB_SHARED, {
+      tenantId: tenant.tenantId,
+      notaId: id,
+      routePrefix: prefix,
+      friendlyMessage:
+        `Consulta ${rotulo}: ${situacao}${cStat ? ` (${cStat})` : ''}` +
+        (alteracoes.length ? ` — ${alteracoes.join(', ')}` : ''),
+      technical: mensagem.slice(0, 3500),
+      context: `Consulta de situação ${rotulo}`,
+    })
+
+    return c.json({ situacao, cStat, mensagem, alteracoes, atualizada: alteracoes.length > 0 })
+  } catch (e) {
+    if (e instanceof NotaCicloError) return respostaErroCiclo(c, e)
+    const msg = e instanceof Error ? e.message : 'Erro ao consultar a situação.'
+    return c.json({ error: msg }, 400)
+  }
+})
+
+/**
+ * Envia XML + representação para impressão (DANFE/DANFSe) ao destinatário.
+ * Body: { para?: string[] } — padrão: e-mail(s) do cadastro do destinatário.
+ */
+app.post('/notas/:id/enviar-email', async (c) => {
+  const tenant = c.get('tenant')
+  const id = c.req.param('id')
+  const body = await c.req.json<{ para?: string[] | string }>().catch(() => ({}) as { para?: string[] | string })
+  const now = new Date().toISOString()
+
+  const nota = await c.env.DB_SHARED
+    .prepare(
+      `SELECT nf.id, nf.tipo, nf.status, nf.numero, nf.serie, nf.chave_acesso, nf.protocolo_autorizacao,
+              nf.xml_path, nf.valor_total, nf.data_emissao, nf.data_autorizacao, nf.empresa_id,
+              p.nome AS dest_nome, p.email AS dest_email,
+              e.razao_social, e.nome_fantasia, e.email AS empresa_email
+       FROM notas_fiscais nf
+       LEFT JOIN pessoas p ON p.id = nf.destinatario_id
+       LEFT JOIN empresas e ON e.id = nf.empresa_id AND e.tenant_id = nf.tenant_id
+       WHERE nf.id = ? AND nf.tenant_id = ?`,
+    )
+    .bind(id, tenant.tenantId)
+    .first<{
+      id: string
+      tipo: string
+      status: string
+      numero: number | null
+      serie: string | null
+      chave_acesso: string | null
+      protocolo_autorizacao: string | null
+      xml_path: string | null
+      valor_total: number | null
+      data_emissao: string | null
+      data_autorizacao: string | null
+      empresa_id: string | null
+      dest_nome: string | null
+      dest_email: string | null
+      razao_social: string | null
+      nome_fantasia: string | null
+      empresa_email: string | null
+    }>()
+  if (!nota) return c.json({ error: 'Nota fiscal não encontrada.' }, 404)
+  if (nota.tipo !== 'nfe' && nota.tipo !== 'nfse') return c.json({ error: 'Envio disponível para NF-e e NFS-e.' }, 400)
+  if (!nota.protocolo_autorizacao) return c.json({ error: 'A nota ainda não foi autorizada no Fisco.' }, 400)
+  if (nota.status === 'cancelada') return c.json({ error: 'Nota cancelada — não envie o documento ao cliente.' }, 400)
+  if (!nota.xml_path || !c.env.R2_STORAGE) return c.json({ error: 'XML autorizado não disponível.' }, 404)
+
+  const pedidos = Array.isArray(body.para) ? body.para.join(';') : body.para
+  const para = parseEmailList(pedidos ?? nota.dest_email).slice(0, 5)
+  if (para.length === 0) {
+    return c.json(
+      { error: 'Destinatário sem e-mail válido. Informe o e-mail ou cadastre-o na pessoa.', code: 'EMAIL_DESTINATARIO_AUSENTE' },
+      400,
+    )
+  }
+
+  const xmlObj = await c.env.R2_STORAGE.get(nota.xml_path)
+  if (!xmlObj) return c.json({ error: 'Arquivo XML não encontrado.' }, 404)
+  const xml = await xmlObj.text()
+
+  const rotulo = nota.tipo === 'nfse' ? 'NFSe' : 'NFe'
+  const numero = String(Math.max(0, Number(nota.numero) || 0)).padStart(6, '0')
+  const base = nota.chave_acesso ? `${rotulo}-${nota.chave_acesso}` : `${rotulo}-${numero}`
+  const attachments: EmailAttachment[] = [
+    { content: utf8ToBase64(xml), filename: `${base}.xml`, type: 'application/xml', disposition: 'attachment' },
+  ]
+  const preview = await renderNotaPreviewHtml(c.env, tenant.tenantId, id)
+  if (preview.ok) {
+    attachments.push({
+      content: utf8ToBase64(preview.html),
+      filename: `${nota.tipo === 'nfse' ? 'DANFSe' : 'DANFE'}-${numero}.html`,
+      type: 'text/html',
+      disposition: 'attachment',
+    })
+  }
+
+  const emitenteNome = (nota.nome_fantasia || nota.razao_social || 'Emitente').trim()
+  try {
+    await sendNotaFiscalEmail(c.env, para, {
+      tenantId: tenant.tenantId,
+      tipo: nota.tipo as 'nfe' | 'nfse',
+      numero,
+      serie: nota.serie || '1',
+      chaveAcesso: nota.chave_acesso,
+      valorTotal: Number(nota.valor_total ?? 0),
+      dataEmissao: nota.data_autorizacao || nota.data_emissao,
+      emitenteNome,
+      emitenteEmail: nota.empresa_email,
+      destinatarioNome: nota.dest_nome,
+      attachments,
+    })
+  } catch (e) {
+    if (e instanceof EmailQuotaExceededError) return c.json({ error: e.message, code: e.code }, 403)
+    const msg = e instanceof Error ? e.message : 'Falha ao enviar o e-mail.'
+    return c.json({ error: `Falha ao enviar o e-mail: ${msg}` }, 502)
+  }
 
   await c.env.DB_SHARED
-    .prepare('UPDATE notas_fiscais SET status = ?, motivo_cancelamento = ?, updated_at = ?, updated_by = ? WHERE id = ? AND tenant_id = ?')
-    .bind('cancelada', motivo ?? null, new Date().toISOString(), auditUserId(c), c.req.param('id'), tenant.tenantId)
+    .prepare('UPDATE notas_fiscais SET email_enviado_em = ?, email_enviado_para = ?, updated_at = ? WHERE id = ? AND tenant_id = ?')
+    .bind(now, para.join(', '), now, id, tenant.tenantId)
     .run()
+  await appendNotaEventoLog(c.env.DB_SHARED, {
+    tenantId: tenant.tenantId,
+    notaId: id,
+    routePrefix: nota.tipo === 'nfse' ? '/faturamento/nfse' : '/faturamento/nf-venda',
+    friendlyMessage: `${nota.tipo === 'nfse' ? 'NFS-e' : 'NF-e'} enviada por e-mail para ${para.join(', ')}`,
+    technical: attachments.map((a) => a.filename).join(', '),
+    context: 'Envio ao destinatário',
+  })
 
-  return c.json({ message: 'Nota cancelada.' })
+  return c.json({ message: `E-mail enviado para ${para.join(', ')}.`, para, enviadoEm: now })
 })
 
 // ─── Faturar nota (rascunho → emitida + baixa de estoque + parcelas) ─────────
@@ -1022,7 +1545,16 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
       cnpjPrestador: onlyDigits(nota.empresa_cnpj || ''),
       cert: { pfxBytes: bundle.pfxBytes, password: bundle.password },
     }
-    let r = await adapter.transmitir(c.env, tenant.tenantId, transmitInput)
+    const certNfse = { pfxBytes: bundle.pfxBytes, password: bundle.password }
+    let r: NfseTransmitResult
+    try {
+      r = await adapter.transmitir(c.env, tenant.tenantId, transmitInput)
+    } catch (err) {
+      // Resposta perdida (timeout/ponte): a DPS pode ter sido processada mesmo assim.
+      const rec = await recuperarNfsePorDps(c.env, tenant.tenantId, adapter, xmlAssinado, tpAmb, certNfse)
+      if (!rec) throw err
+      r = rec
+    }
 
     // E0120: o município não tem registro complementar do prestador no CNC, então a IM é proibida.
     if (!r.autorizada && r.cStat === 'E0120' && /<(?:[\w.-]+:)?IM>/.test(xmlAssinado)) {
@@ -1035,6 +1567,12 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
       if (semIm) {
         r = await adapter.transmitir(c.env, tenant.tenantId, { ...transmitInput, xmlAssinado: await semIm.text() })
       }
+    }
+
+    // Rejeição pode ser "DPS já existe" de um envio anterior cuja resposta se perdeu.
+    if (!r.autorizada) {
+      const rec = await recuperarNfsePorDps(c.env, tenant.tenantId, adapter, xmlAssinado, tpAmb, certNfse)
+      if (rec) r = rec
     }
 
     let procPath: string | null = null
@@ -1352,13 +1890,35 @@ app.post('/notas/:id/transmitir', async (c) => {
       await certObj.arrayBuffer(),
     )
 
-    const r = await enviarNfeAutorizacao(c.env, tenant.tenantId, {
-      tpAmb,
-      ufEmitente,
-      xmlAssinado,
-      idLote: String(Date.now()).slice(-15),
-      cert: { pfxBytes: bundle.pfxBytes, password: bundle.password },
-    })
+    const certNfe = { pfxBytes: bundle.pfxBytes, password: bundle.password }
+    const recuperar = () =>
+      recuperarNfePorConsulta(c.env, tenant.tenantId, {
+        tpAmb,
+        ufEmitente,
+        chave: nota.chave_acesso!,
+        xmlAssinado,
+        cert: certNfe,
+      })
+    let r: AutorizacaoNfeResult
+    try {
+      r = await enviarNfeAutorizacao(c.env, tenant.tenantId, {
+        tpAmb,
+        ufEmitente,
+        xmlAssinado,
+        idLote: String(Date.now()).slice(-15),
+        cert: certNfe,
+      })
+    } catch (err) {
+      // Resposta perdida (timeout/ponte): a SEFAZ pode ter autorizado mesmo assim.
+      const rec = await recuperar()
+      if (!rec) throw err
+      r = rec
+    }
+    // 204 = duplicidade (já autorizada num envio anterior); 103/105 = lote ainda em processamento.
+    if (!r.autorizada && NFE_CSTAT_CONSULTAR.has(r.cStat)) {
+      const rec = await recuperar()
+      if (rec) r = rec
+    }
 
     let procPath: string | null = null
     if (r.procNfeXml && r.autorizada) {
@@ -1512,9 +2072,22 @@ app.get('/notas/:id/verificacao-assinatura', async (c) => {
 /** HTML imprimível — prévia estilo DANFE (NF-e) ou DANFSe (NFS-e). */
 app.get('/notas/:id/danfe-preview', async (c) => {
   const tenant = c.get('tenant')
-  const id = c.req.param('id')
+  const r = await renderNotaPreviewHtml(c.env, tenant.tenantId, c.req.param('id'))
+  if (!r.ok) return c.json({ error: r.error }, r.status)
+  return new Response(r.html, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'private, max-age=60',
+    },
+  })
+})
 
-  const nota = await c.env.DB_SHARED
+type NotaPreviewResult = { ok: true; html: string } | { ok: false; error: string; status: 400 | 404 }
+
+/** HTML da prévia DANFE (NF-e) / DANFSe (NFS-e) — usado na tela e como anexo do e-mail. */
+async function renderNotaPreviewHtml(env: Env, tenantId: string, id: string): Promise<NotaPreviewResult> {
+
+  const nota = await env.DB_SHARED
     .prepare(
       `SELECT nf.*,
         p.nome as destinatario_nome, p.cpf_cnpj as destinatario_doc,
@@ -1524,32 +2097,32 @@ app.get('/notas/:id/danfe-preview', async (c) => {
        LEFT JOIN pessoas p ON p.id = nf.destinatario_id
        WHERE nf.id = ? AND nf.tenant_id = ?`,
     )
-    .bind(id, tenant.tenantId)
+    .bind(id, tenantId)
     .first<Record<string, unknown>>()
 
-  if (!nota) return c.json({ error: 'Nota não encontrada.' }, 404)
+  if (!nota) return { ok: false, error: 'Nota não encontrada.', status: 404 }
 
   const tipo = String(nota.tipo || '')
   if (tipo !== 'nfe' && tipo !== 'nfse') {
-    return c.json({ error: 'Prévia disponível para NF-e e NFS-e.' }, 400)
+    return { ok: false, error: 'Prévia disponível para NF-e e NFS-e.', status: 400 }
   }
 
   const empresaId = nota.empresa_id == null ? '' : String(nota.empresa_id)
-  if (!empresaId) return c.json({ error: 'Nota sem empresa.' }, 400)
+  if (!empresaId) return { ok: false, error: 'Nota sem empresa.', status: 400 }
 
-  const empresa = await c.env.DB_SHARED
+  const empresa = await env.DB_SHARED
     .prepare('SELECT * FROM empresas WHERE id = ? AND tenant_id = ?')
-    .bind(empresaId, tenant.tenantId)
+    .bind(empresaId, tenantId)
     .first<Record<string, unknown>>()
 
-  if (!empresa) return c.json({ error: 'Empresa não encontrada.' }, 404)
+  if (!empresa) return { ok: false, error: 'Empresa não encontrada.', status: 404 }
 
   const filialId = nota.filial_id == null ? '' : String(nota.filial_id)
   let filial: Record<string, unknown> | null = null
   if (filialId) {
-    filial = await c.env.DB_SHARED
+    filial = await env.DB_SHARED
       .prepare('SELECT * FROM filiais WHERE id = ? AND tenant_id = ?')
-      .bind(filialId, tenant.tenantId)
+      .bind(filialId, tenantId)
       .first<Record<string, unknown>>()
   }
 
@@ -1573,7 +2146,7 @@ app.get('/notas/:id/danfe-preview', async (c) => {
 
   if (tipo === 'nfse') {
     if (!nota.xml_path) {
-      return c.json({ error: 'Gere o XML/DPS primeiro para abrir a prévia.' }, 400)
+      return { ok: false, error: 'Gere o XML/DPS primeiro para abrir a prévia.', status: 400 }
     }
     const im =
       (filial ? str(filial.inscricao_municipal) : '') || str(empresa.inscricao_municipal)
@@ -1604,18 +2177,13 @@ app.get('/notas/:id/danfe-preview', async (c) => {
           }
         : null,
     })
-    return new Response(html, {
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'private, max-age=60',
-      },
-    })
+    return { ok: true, html }
   }
 
   const chave = nota.chave_acesso == null ? '' : String(nota.chave_acesso)
-  if (!chave) return c.json({ error: 'Gere o XML primeiro para obter a chave de acesso.' }, 400)
+  if (!chave) return { ok: false, error: 'Gere o XML primeiro para obter a chave de acesso.', status: 400 }
 
-  const { results: itensRows } = await c.env.DB_SHARED
+  const { results: itensRows } = await env.DB_SHARED
     .prepare(
       `SELECT ni.*, pr.codigo as produto_codigo
        FROM nota_fiscal_itens ni
@@ -1667,13 +2235,8 @@ app.get('/notas/:id/danfe-preview', async (c) => {
     valorTotal: num(nota.valor_total, 0),
   })
 
-  return new Response(html, {
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'private, max-age=60',
-    },
-  })
-})
+  return { ok: true, html }
+}
 
 // ─── Tabela NCM (catálogo global DB_SHARED; leitura para utilizadores autenticados) ─
 

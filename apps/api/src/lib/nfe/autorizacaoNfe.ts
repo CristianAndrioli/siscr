@@ -6,7 +6,7 @@
  */
 
 import type { Env } from '../../index'
-import { DFE_CONEXAO_NOME } from '../dfe/distribuicaoDfe'
+import { DFE_CONEXAO_NOME } from '../dfe/constants'
 import { postSoapViaSefazBridge, type SefazBridgeCert } from './sefazBridgeTransport'
 
 /** URLs NFeAutorizacao4 por UF (homologação / produção). Expandir conforme necessidade. */

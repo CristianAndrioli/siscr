@@ -85,6 +85,24 @@ export type VerificacaoAssinaturaNfe = {
   digestMethod?: string
 }
 
+export interface CancelamentoNotaResult {
+  message: string;
+  fiscal: boolean;
+  jaCancelada?: boolean;
+  cStat?: string;
+  xMotivo?: string;
+  protocolo?: string | null;
+  estorno?: { contasCanceladas: number; movimentosEstornados: number; lancamentosEstornados: number };
+}
+
+export interface ConsultaSituacaoResult {
+  situacao: 'autorizada' | 'cancelada' | 'denegada' | 'nao_consta' | 'outra';
+  cStat: string;
+  mensagem: string;
+  alteracoes: string[];
+  atualizada: boolean;
+}
+
 export interface NotaFiscal {
   id: string;
   tipo: NFTipo;
@@ -114,6 +132,12 @@ export interface NotaFiscal {
   xmotivo_ultimo?: string | null;
   transmissao_erro?: string | null;
   ambiente?: number | null;
+  protocolo_cancelamento?: string | null;
+  data_cancelamento?: string | null;
+  email_enviado_em?: string | null;
+  email_enviado_para?: string | null;
+  /** E-mail do destinatário (cadastro da pessoa), vindo do GET /notas/:id. */
+  email?: string | null;
   created_at: string;
   updated_at?: string;
   itens?: NFItem[];
@@ -342,8 +366,23 @@ export const notasService = {
   update: async (id: string, data: Partial<NotaFiscal> & { itens?: NFItem[] }): Promise<void> => {
     await api.put(`${BASE}/notas/${id}`, data);
   },
-  cancelar: async (id: string, motivo?: string): Promise<void> => {
-    await api.post(`${BASE}/notas/${id}/cancelar`, { motivo });
+  /**
+   * Cancela no Fisco (NFS-e e101101 / NF-e 110111) quando autorizada e estorna o faturamento;
+   * sem autorização, só descarta no ERP. `motivo`: 15–255 caracteres (vai para o Fisco).
+   */
+  cancelar: async (id: string, motivo: string, cMotivo?: 1 | 2 | 9): Promise<CancelamentoNotaResult> => {
+    const res = await api.post(`${BASE}/notas/${id}/cancelar`, { motivo, cMotivo });
+    return res.data as CancelamentoNotaResult;
+  },
+  /** Consulta a situação no Fisco e sincroniza (recupera autorização perdida / cancelamento externo). */
+  consultarSituacao: async (id: string): Promise<ConsultaSituacaoResult> => {
+    const res = await api.post(`${BASE}/notas/${id}/consultar-situacao`, {});
+    return res.data as ConsultaSituacaoResult;
+  },
+  /** Envia XML + DANFE/DANFSe por e-mail (padrão: e-mail do destinatário). */
+  enviarEmail: async (id: string, para?: string[]): Promise<{ message: string; para: string[]; enviadoEm: string }> => {
+    const res = await api.post(`${BASE}/notas/${id}/enviar-email`, para?.length ? { para } : {});
+    return res.data;
   },
   faturar: async (
     id: string,

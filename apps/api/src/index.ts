@@ -251,8 +251,12 @@ export default {
           tenantSlug?: string
           stripeSubscriptionId?: string
           stripeCustomerId?: string
+          envioId?: string
         }
-        if (body.type === 'reconciliar_assinatura' || body.type === 'renovar_assinatura') {
+        if (body.type === 'regua_cobranca_envio' && body.envioId) {
+          const { processarEnvioRegua } = await import('./lib/cobranca/reguaCobranca')
+          await processarEnvioRegua(env, body.envioId)
+        } else if (body.type === 'reconciliar_assinatura' || body.type === 'renovar_assinatura') {
           const { reconcileTenantSubscription } = await import('./routes/cron')
           await reconcileTenantSubscription(env, {
             stripeSubscriptionId: body.stripeSubscriptionId,

@@ -18,7 +18,8 @@ import type { Env } from '../../index'
 import { decryptA1Bundle } from '../certBlob'
 import { postSoapViaSefazBridge } from '../nfe/sefazBridgeTransport'
 
-export const DFE_CONEXAO_NOME = 'sefaz-dfe'
+import { DFE_CONEXAO_NOME } from './constants'
+export { DFE_CONEXAO_NOME }
 
 const URL_PRODUCAO = 'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx'
 const URL_HOMOLOGACAO = 'https://hom1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx'

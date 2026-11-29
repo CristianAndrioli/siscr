@@ -7,6 +7,7 @@ import {
   type ContaForm,
   type ReguaCobrancaListItem,
   type PagamentoHistorico,
+  type CobrancaEnvio,
 } from '../../services/financeiro';
 import { pessoasService, type Pessoa } from '../../services/cadastros/pessoas';
 import { bancarioService, type ContaBancaria } from '../../services/bancario';
@@ -86,6 +87,7 @@ export function ContasReceberDetail() {
   const somaOk = parcelas.length > 0 && Math.abs(parcelas.reduce((s, p) => s + p.valor, 0) - (form.valor || 0)) < 0.02;
   const [contasBancarias, setContasBancarias] = useState<ContaBancaria[]>([]);
   const [reguas, setReguas] = useState<ReguaCobrancaListItem[]>([]);
+  const [cobrancas, setCobrancas] = useState<CobrancaEnvio[]>([]);
 
   useEffect(() => {
     reguaCobrancaService.list().then((r) => setReguas(r.reguas ?? [])).catch(() => {});
@@ -96,6 +98,7 @@ export function ContasReceberDetail() {
     bancarioService.listContas().then(setContasBancarias).catch(() => {});
     if (!isNew) {
       contasReceberService.listarPagamentos(id!).then(setPagamentos).catch(() => {});
+      contasReceberService.listarCobrancas(id!).then(setCobrancas).catch(() => {});
       contasReceberService.get(id!)
         .then(data => {
           setRecord(data);
@@ -385,6 +388,38 @@ export function ContasReceberDetail() {
             )}
           </div>
         </div>
+
+        {/* Régua de cobrança: etapas agendadas/enviadas */}
+        {cobrancas.length > 0 && (
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
+            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">Cobranças enviadas (régua)</p>
+            <div className="space-y-2">
+              {cobrancas.map((cb) => {
+                const st: Record<string, string> = {
+                  enviado: 'text-emerald-600 dark:text-emerald-400',
+                  pendente: 'text-amber-600 dark:text-amber-400',
+                  enviando: 'text-amber-600 dark:text-amber-400',
+                  ignorado: 'text-slate-500',
+                  erro: 'text-red-600 dark:text-red-400',
+                };
+                return (
+                  <div key={cb.id} className="flex items-start justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                    <div className="min-w-0">
+                      <p className="text-sm text-slate-800 dark:text-slate-100">
+                        {fmtDate(cb.data_prevista)} · {cb.canal}
+                        {cb.regua_nome ? <span className="text-slate-400"> · {cb.regua_nome}</span> : null}
+                      </p>
+                      {(cb.destinatario || cb.erro) && (
+                        <p className="text-xs text-slate-400 dark:text-slate-500 truncate">{cb.erro || cb.destinatario}</p>
+                      )}
+                    </div>
+                    <span className={`text-xs font-semibold capitalize flex-none ${st[cb.status] ?? 'text-slate-500'}`}>{cb.status}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Histórico de Recebimentos */}
         {pagamentos.length > 0 && (

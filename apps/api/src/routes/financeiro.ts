@@ -368,6 +368,24 @@ app.get('/receber/:id/pagamentos', async (c) => {
   return c.json({ pagamentos: results ?? [] })
 })
 
+// GET histórico da régua de cobrança de um título (e-mails agendados/enviados)
+app.get('/receber/:id/cobrancas', async (c) => {
+  const tenant = c.get('tenant')
+  const { results } = await c.env.DB_SHARED
+    .prepare(`
+      SELECT x.id, x.canal, x.data_prevista, x.status, x.destinatario, x.erro, x.enviado_em,
+             e.offset_dias, r.nome AS regua_nome
+      FROM regua_cobranca_envios x
+      LEFT JOIN regua_cobranca_etapa e ON e.id = x.etapa_id
+      LEFT JOIN regua_cobranca r ON r.id = x.regua_id
+      WHERE x.conta_receber_id = ? AND x.tenant_id = ?
+      ORDER BY x.data_prevista DESC, x.created_at DESC
+    `)
+    .bind(c.req.param('id'), tenant.tenantId)
+    .all()
+  return c.json({ cobrancas: results ?? [] })
+})
+
 // ─── Contas a Pagar ───────────────────────────────────────────────
 
 app.get('/pagar', async (c) => {

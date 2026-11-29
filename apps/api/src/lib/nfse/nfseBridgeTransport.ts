@@ -24,6 +24,8 @@ export async function postViaSefazBridge(
     contentType?: string
     accept?: string
     soapAction?: string
+    /** Método HTTP no destino (padrão POST). */
+    targetMethod?: 'POST' | 'GET' | 'HEAD'
   },
 ): Promise<{ ok: boolean; status: number; text: string }> {
   const ponte = await getSefazBridgeFetch(env, tenantId)
@@ -38,7 +40,9 @@ export async function postViaSefazBridge(
   }
   if (params.accept) headers.Accept = params.accept
   if (params.soapAction) headers.SOAPAction = params.soapAction
+  if (params.targetMethod && params.targetMethod !== 'POST') headers['X-Target-Method'] = params.targetMethod
 
+  // A ponte sempre recebe POST; o método no destino vai em X-Target-Method.
   const res = await ponte({
     method: 'POST',
     headers,
@@ -46,4 +50,22 @@ export async function postViaSefazBridge(
   })
   const text = await res.text()
   return { ok: res.ok, status: res.status, text }
+}
+
+/**
+ * GET no destino via ponte mTLS (consultas REST da Sefin Nacional).
+ * Requer a ponte com suporte a `X-Target-Method` (apps/sefaz-bridge ≥ esta versão).
+ */
+export async function getViaSefazBridge(
+  env: Env,
+  tenantId: string,
+  params: { targetUrl: string; cert: BridgeCert; accept?: string },
+): Promise<{ ok: boolean; status: number; text: string }> {
+  return postViaSefazBridge(env, tenantId, {
+    targetUrl: params.targetUrl,
+    body: '',
+    cert: params.cert,
+    accept: params.accept ?? 'application/json',
+    targetMethod: 'GET',
+  })
 }

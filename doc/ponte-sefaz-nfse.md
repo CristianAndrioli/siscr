@@ -203,8 +203,25 @@ Content-Type: application/soap+xml|application/json|…
 X-Sefaz-Url: https://…     (ou X-Target-Url)
 X-Pfx-Base64: <PKCS#12 base64>
 X-Pfx-Password: <senha>
-Body: SOAP (NF-e/DFe) ou JSON { "dpsXmlGZipB64": "…" } (NFS-e)
+X-Target-Method: GET | HEAD | POST   (opcional; padrão POST)
+Body: SOAP (NF-e/DFe) ou JSON { "dpsXmlGZipB64": "…" } (NFS-e); vazio em GET
 ```
+
+A API sempre chama a ponte com `POST /`; o método usado no destino vem em `X-Target-Method`.
+As consultas da Sefin Nacional usam `GET`. A ponte precisa estar na versão com esse header:
+uma ponte antiga repassa o GET como POST, a Sefin devolve 405 e a API mostra "Atualize apps/sefaz-bridge".
+
+Chamadas feitas pela API à Sefin Nacional (`{base}` = `https://sefin[.producaorestrita].nfse.gov.br/SefinNacional`):
+
+| Operação | Destino |
+|----------|---------|
+| Emissão | `POST {base}/nfse` com `{ dpsXmlGZipB64 }` |
+| Recuperar NFS-e de uma DPS (timeout / "DPS já existe") | `GET {base}/dps/{idDps}` → `chaveAcesso` |
+| XML da NFS-e | `GET {base}/nfse/{chave}` → `nfseXmlGZipB64` |
+| Cancelamento (e101101) | `POST {base}/nfse/{chave}/eventos` com `{ pedidoRegistroEventoXmlGZipB64 }` |
+| Confirmar cancelamento | `GET {base}/nfse/{chave}/eventos/101101/1` |
+
+NF-e (SP): `NFeRecepcaoEvento4` (cancelamento 110111) e `NFeConsultaProtocolo4` (consulta de situação).
 
 | Rota | Uso |
 |------|-----|
@@ -227,6 +244,9 @@ Código e imagem: `apps/sefaz-bridge/` (resumo em `apps/sefaz-bridge/README.md`)
 | E0116 | Falta IM com CNC complementar | Preencher IM da empresa/filial no município emissor |
 | E1235 / schema | Layout antigo sem NT 009 | Garantir deploy com `buildDpsXml` 1.01 (`finNFSe`, `indDest`) |
 | E0312 (ou similar) | `cTribNac` inválido no município | Ajustar código de 6 dígitos válido na tabela nacional |
+| 405 em "Consultar situação" | Ponte sem suporte a `X-Target-Method` | Redeploy de `apps/sefaz-bridge` no Render |
+| E0840 no cancelamento | Evento já vinculado à NFS-e | A API trata como já cancelada e sincroniza o ERP |
+| Transmissão com timeout | Resposta perdida (ponte acordando) | A API consulta a DPS/protocolo e recupera a autorização; senão use "Consultar situação" |
 
 ---
 

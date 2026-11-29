@@ -15,6 +15,7 @@ import {
   type NotaFinanceiroLancamento,
 } from '../../components/faturamento/NotaFinanceiroTab';
 import PageContainer from '../../components/common/PageContainer';
+import { CancelarNotaModal, EnviarEmailNotaModal } from '../../components/faturamento/NotaCicloModals';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
 
 const STATUS_STYLE: Record<NFStatus, string> = {
@@ -75,8 +76,8 @@ export default function NfeVendaDetail() {
   const [lancamentos, setLancamentos] = useState<NotaFinanceiroLancamento[]>([]);
   const [finLoading, setFinLoading] = useState(false);
 
-  const [modal, setModal] = useState<'faturar' | 'cancel' | null>(null);
-  const [motivoCancel, setMotivoCancel] = useState('');
+  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | null>(null);
+  const [busyConsulta, setBusyConsulta] = useState(false);
   const [saving, setSaving] = useState(false);
   const [faturarSteps, setFaturarSteps] = useState<FaturarStep[]>([]);
   const [faturarDone, setFaturarDone] = useState(false);
@@ -289,19 +290,79 @@ export default function NfeVendaDetail() {
     }
   };
 
-  const handleCancel = async () => {
+  const apiError = (err: unknown) =>
+    (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
+
+  const handleCancel = async (motivo: string) => {
     if (!nota) return;
     setSaving(true);
     try {
-      await notasService.cancelar(nota.id, motivoCancel);
+      const r = await notasService.cancelar(nota.id, motivo);
       setModal(null);
-      notify('NF-e cancelada.', 'success');
+      const e = r.estorno;
+      const estorno =
+        e && (e.contasCanceladas || e.movimentosEstornados || e.lancamentosEstornados)
+          ? ` Estornos: ${e.contasCanceladas} título(s), ${e.movimentosEstornados} movimentação(ões) de estoque, ${e.lancamentosEstornados} lançamento(s).`
+          : '';
+      notify(`${r.message}${estorno}`, 'success');
       await load();
+      void loadFinanceiro();
     } catch (err) {
-      reportError('Erro ao cancelar NF-e.', err, 'Faturamento NF-e');
-      void loadNotaLogs();
+      const msg = apiError(err);
+      if (msg) notify(msg, 'warning');
+      else reportError('Erro ao cancelar NF-e.', err, 'Faturamento NF-e');
     } finally {
       setSaving(false);
+      void loadNotaLogs();
+    }
+  };
+
+  const handleConsultar = async () => {
+    if (!nota) return;
+    setBusyConsulta(true);
+    try {
+      const r = await notasService.consultarSituacao(nota.id);
+      const situ: Record<string, string> = {
+        autorizada: 'autorizada',
+        cancelada: 'cancelada',
+        denegada: 'denegada',
+        nao_consta: 'não consta na SEFAZ',
+        outra: 'indefinida',
+      };
+      notify(
+        `Situação na SEFAZ: ${situ[r.situacao] ?? r.situacao} (${r.cStat}).` +
+          (r.atualizada ? ` ERP atualizado (${r.alteracoes.join(', ')}).` : ` ${r.mensagem}`),
+        r.atualizada ? 'success' : 'info',
+      );
+      if (r.atualizada) {
+        await load();
+        void loadFinanceiro();
+      }
+    } catch (err) {
+      const msg = apiError(err);
+      if (msg) notify(msg, 'warning');
+      else reportError('Erro ao consultar a NF-e.', err, 'Faturamento NF-e');
+    } finally {
+      setBusyConsulta(false);
+      void loadNotaLogs();
+    }
+  };
+
+  const handleEnviarEmail = async (para: string[]) => {
+    if (!nota) return;
+    setSaving(true);
+    try {
+      const r = await notasService.enviarEmail(nota.id, para);
+      setModal(null);
+      notify(r.message, 'success');
+      await load();
+    } catch (err) {
+      const msg = apiError(err);
+      if (msg) notify(msg, 'warning');
+      else reportError('Erro ao enviar a NF-e por e-mail.', err, 'Faturamento NF-e');
+    } finally {
+      setSaving(false);
+      void loadNotaLogs();
     }
   };
 
@@ -625,16 +686,33 @@ export default function NfeVendaDetail() {
               Faturar no ERP
             </button>
           )}
-          {nota.status !== 'cancelada' && nota.status !== 'emitida' && (
+          {nota.protocolo_autorizacao && nota.status !== 'cancelada' && (
             <button
               type="button"
-              onClick={() => {
-                setMotivoCancel('');
-                setModal('cancel');
-              }}
+              onClick={() => setModal('email')}
+              className="px-4 py-2.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl"
+            >
+              Enviar por e-mail
+            </button>
+          )}
+          {nota.chave_acesso && (
+            <button
+              type="button"
+              onClick={() => void handleConsultar()}
+              disabled={busyConsulta || busyTx}
+              title="Consulta a SEFAZ e sincroniza autorização ou cancelamento"
+              className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+            >
+              {busyConsulta ? 'Consultando…' : 'Consultar situação'}
+            </button>
+          )}
+          {nota.status !== 'cancelada' && (
+            <button
+              type="button"
+              onClick={() => setModal('cancel')}
               className="px-4 py-2.5 text-sm bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl"
             >
-              Cancelar
+              {nota.protocolo_autorizacao ? 'Cancelar NF-e' : 'Descartar'}
             </button>
           )}
         </div>
@@ -915,36 +993,26 @@ export default function NfeVendaDetail() {
         </div>
       )}
 
-      {modal === 'cancel' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-xl p-6 w-full max-w-sm space-y-4">
-            <h2 className="text-lg font-bold">Cancelar NF-e</h2>
-            <textarea
-              value={motivoCancel}
-              onChange={(e) => setMotivoCancel(e.target.value)}
-              rows={3}
-              placeholder="Motivo…"
-              className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
-            />
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="flex-1 border rounded-lg py-2 text-sm"
-              >
-                Voltar
-              </button>
-              <button
-                type="button"
-                onClick={handleCancel}
-                disabled={saving}
-                className="flex-1 bg-red-600 text-white rounded-lg py-2 text-sm font-medium"
-              >
-                Confirmar
-              </button>
-            </div>
-          </div>
-        </div>
+      {modal === 'cancel' && nota && (
+        <CancelarNotaModal
+          tipo="nfe"
+          autorizada={Boolean(nota.protocolo_autorizacao)}
+          faturada={nota.status === 'emitida'}
+          saving={saving}
+          onClose={() => setModal(null)}
+          onConfirm={(motivo) => void handleCancel(motivo)}
+        />
+      )}
+
+      {modal === 'email' && nota && (
+        <EnviarEmailNotaModal
+          tipo="nfe"
+          emailPadrao={nota.email}
+          ultimoEnvio={{ em: nota.email_enviado_em, para: nota.email_enviado_para }}
+          saving={saving}
+          onClose={() => setModal(null)}
+          onConfirm={(para) => void handleEnviarEmail(para)}
+        />
       )}
     </PageContainer>
   );
