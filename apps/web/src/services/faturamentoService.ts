@@ -85,6 +85,18 @@ export type VerificacaoAssinaturaNfe = {
   digestMethod?: string
 }
 
+/** Condição usada para gerar as parcelas no Contas a Receber ao autorizar. */
+export interface CondicaoPagamentoErp {
+  parcelas: number;
+  vencimento: string;
+  intervalo_dias: number;
+}
+
+/** Resultado do faturamento automático feito na própria transmissão. */
+export type FaturamentoAutomatico =
+  | { ok: true; parcelasCriadas: number; itensBaixados: number }
+  | { ok: false; erro: string };
+
 export interface CancelamentoNotaResult {
   message: string;
   fiscal: boolean;
@@ -444,6 +456,7 @@ export const notasService = {
   /** Envia XML assinado à SEFAZ (NFeAutorizacao4) via ponte sefaz-dfe. */
   transmitir: async (
     id: string,
+    condicao?: CondicaoPagamentoErp,
   ): Promise<{
     message: string
     autorizada: boolean
@@ -453,8 +466,9 @@ export const notasService = {
     dataAutorizacao?: string | null
     status?: string
     procNfePath?: string | null
+    faturamento?: FaturamentoAutomatico
   }> => {
-    const res = await api.post(`${BASE}/notas/${id}/transmitir`, {});
+    const res = await api.post(`${BASE}/notas/${id}/transmitir`, condicao ? { condicao } : {});
     return res.data;
   },
   /** Gera DPS/RPS assinado e grava no R2. */
@@ -479,6 +493,7 @@ export const notasService = {
   /** Transmite NFS-e ao Emissor Nacional. */
   transmitirNfse: async (
     id: string,
+    condicao?: CondicaoPagamentoErp,
   ): Promise<{
     message: string
     autorizada: boolean
@@ -489,8 +504,9 @@ export const notasService = {
     dataAutorizacao?: string | null
     status?: string
     adapter?: string
+    faturamento?: FaturamentoAutomatico
   }> => {
-    const res = await api.post(`${BASE}/notas/${id}/transmitir-nfse`, {});
+    const res = await api.post(`${BASE}/notas/${id}/transmitir-nfse`, condicao ? { condicao } : {});
     return res.data;
   },
 };

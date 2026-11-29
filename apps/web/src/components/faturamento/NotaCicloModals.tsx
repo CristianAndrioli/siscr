@@ -188,3 +188,132 @@ export function EnviarEmailNotaModal({
     </div>
   );
 }
+
+export type CondicaoPagamentoForm = { parcelas: number; vencimento: string; intervalo_dias: number };
+
+export function condicaoPadrao(): CondicaoPagamentoForm {
+  return {
+    parcelas: 1,
+    vencimento: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+    intervalo_dias: 30,
+  };
+}
+
+/**
+ * Transmissão ao Fisco já com a condição de pagamento: se autorizar, o ERP fatura na hora
+ * (títulos a receber, lançamento contábil e, na NF-e, baixa de estoque). Se rejeitar, nada é criado.
+ */
+export function TransmitirFaturarModal({
+  tipo,
+  valorTotal,
+  semDestinatario,
+  saving,
+  onClose,
+  onConfirm,
+}: {
+  tipo: 'nfe' | 'nfse';
+  valorTotal: number;
+  semDestinatario: boolean;
+  saving: boolean;
+  onClose: () => void;
+  onConfirm: (condicao: CondicaoPagamentoForm) => void;
+}) {
+  const [cond, setCond] = useState<CondicaoPagamentoForm>(condicaoPadrao);
+  const fisco = tipo === 'nfse' ? 'Emissor Nacional' : 'SEFAZ';
+  const parcela = cond.parcelas > 0 ? valorTotal / cond.parcelas : valorTotal;
+  const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-md space-y-5">
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">Transmitir ao {fisco} e faturar</h2>
+          <p className="text-xs text-slate-500">
+            Se a nota for autorizada, o ERP gera na hora as parcelas no Contas a Receber
+            {tipo === 'nfe' ? ', a baixa de estoque' : ''} e o lançamento contábil. Se for rejeitada, nada é criado.
+          </p>
+        </div>
+        {semDestinatario && (
+          <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+            A nota não tem destinatário/tomador: será faturada sem gerar títulos a receber.
+          </p>
+        )}
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Parcelas</label>
+            <select
+              value={cond.parcelas}
+              onChange={(e) => setCond((c) => ({ ...c, parcelas: Number(e.target.value) }))}
+              className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
+                <option key={n} value={n}>
+                  {n}x
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">1º Venc.</label>
+            <input
+              type="date"
+              value={cond.vencimento}
+              onChange={(e) => setCond((c) => ({ ...c, vencimento: e.target.value }))}
+              className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Intervalo</label>
+            <select
+              value={cond.intervalo_dias}
+              onChange={(e) => setCond((c) => ({ ...c, intervalo_dias: Number(e.target.value) }))}
+              className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+            >
+              <option value={7}>7 dias</option>
+              <option value={14}>14 dias</option>
+              <option value={30}>30 dias</option>
+              <option value={60}>60 dias</option>
+            </select>
+          </div>
+        </div>
+        {!semDestinatario && valorTotal > 0 && (
+          <p className="text-xs text-slate-500">
+            {cond.parcelas}x de {fmt(parcela)} — total {fmt(valorTotal)}
+          </p>
+        )}
+        <div className="flex gap-3">
+          <button type="button" onClick={onClose} disabled={saving} className="flex-1 px-4 py-2.5 text-sm border rounded-xl">
+            Voltar
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm(cond)}
+            disabled={saving || !/^\d{4}-\d{2}-\d{2}$/.test(cond.vencimento)}
+            className="flex-1 px-4 py-2.5 text-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl disabled:opacity-50"
+          >
+            {saving ? 'Transmitindo…' : 'Transmitir e faturar'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Aviso para notas autorizadas antes do faturamento automático (ou cujo faturamento falhou). */
+export function AvisoSemFinanceiro({ onFaturar }: { onFaturar: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3">
+      <span>
+        <strong>Autorizada sem financeiro.</strong> Esta nota foi autorizada no Fisco, mas não foi faturada no ERP
+        (sem títulos a receber nem lançamento contábil).
+      </span>
+      <button
+        type="button"
+        onClick={onFaturar}
+        className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+      >
+        Faturar no ERP agora
+      </button>
+    </div>
+  );
+}

@@ -41,6 +41,7 @@ import {
   ufEmitenteNota,
   type NotaFiscalCiclo,
 } from '../lib/notaFiscal/ciclo'
+import { faturarAposAutorizacao, faturarNotaNoErp, type CondicaoPagamento } from '../lib/notaFiscal/faturamento'
 import {
   EmailQuotaExceededError,
   parseEmailList,
@@ -55,6 +56,28 @@ import type {
 } from '../services/faturamento/CotacaoService'
 
 const app = new Hono<{ Bindings: Env }>()
+
+/** Registra na aba Logs da nota o resultado do faturamento automático pós-autorização. */
+async function logFaturamentoAutomatico(
+  env: Env,
+  tenantId: string,
+  notaId: string,
+  routePrefix: string,
+  rotulo: string,
+  fat: Awaited<ReturnType<typeof faturarAposAutorizacao>>,
+): Promise<void> {
+  await appendNotaEventoLog(env.DB_SHARED, {
+    tenantId,
+    notaId,
+    routePrefix,
+    friendlyMessage: fat.ok
+      ? `${rotulo} faturada no ERP automaticamente (${fat.resultado.parcelasCriadas} parcela(s)` +
+        (fat.resultado.itensBaixados ? `, ${fat.resultado.itensBaixados} item(ns) baixado(s)` : '') +
+        ').'
+      : `${rotulo} autorizada, mas o faturamento automático falhou: ${fat.erro}`,
+    context: 'Faturamento automático',
+  }).catch(() => {})
+}
 
 function respostaErroCiclo(c: Context<{ Bindings: Env }>, e: unknown) {
   if (e instanceof NotaCicloError) {
@@ -997,6 +1020,10 @@ app.post('/notas/:id/consultar-situacao', async (c) => {
             xMotivo: 'NFS-e localizada no Sistema Nacional (recuperada pela consulta).',
           })
           alteracoes.push('autorização recuperada')
+        if (situacao === 'autorizada') {
+          const fat = await faturarAposAutorizacao(c.env, { tenantId: tenant.tenantId, notaId: id, userId: uid })
+          alteracoes.push(fat.ok ? 'faturada no ERP' : `faturamento no ERP falhou: ${fat.erro}`)
+        }
           nota = await carregarNotaCiclo(c.env.DB_SHARED, tenant.tenantId, id)
         }
         if (situacao === 'cancelada' && nota.status !== 'cancelada') {
@@ -1040,6 +1067,10 @@ app.post('/notas/:id/consultar-situacao', async (c) => {
           xMotivo: 'Autorizada (recuperada pela consulta de protocolo).',
         })
         alteracoes.push('autorização recuperada')
+        if (situacao === 'autorizada') {
+          const fat = await faturarAposAutorizacao(c.env, { tenantId: tenant.tenantId, notaId: id, userId: uid })
+          alteracoes.push(fat.ok ? 'faturada no ERP' : `faturamento no ERP falhou: ${fat.erro}`)
+        }
         nota = await carregarNotaCiclo(c.env.DB_SHARED, tenant.tenantId, id)
       }
       if (situacao === 'cancelada' && nota.status !== 'cancelada') {
@@ -1191,172 +1222,28 @@ app.post('/notas/:id/enviar-email', async (c) => {
   return c.json({ message: `E-mail enviado para ${para.join(', ')}.`, para, enviadoEm: now })
 })
 
-// ─── Faturar nota (rascunho → emitida + baixa de estoque + parcelas) ─────────
+// ─── Faturar nota (autorizada → emitida + baixa de estoque + parcelas) ───────
+// Normalmente roda sozinho na autorização (transmitir); aqui fica o caminho manual
+// para notas autorizadas antes dessa automação ou quando o faturamento automático falhou.
 app.post('/notas/:id/faturar', async (c) => {
   const tenant = c.get('tenant')
-  const id = c.req.param('id')
-  const now = new Date().toISOString()
-  const uid = auditUserId(c)
-
-  // Condição de pagamento enviada pelo frontend
-  type BodyType = { parcelas?: number; vencimento?: string; intervalo_dias?: number }
-  const body: BodyType = await c.req.json<BodyType>().catch(() => ({}))
-
-  // Buscar a nota com todos os dados necessários
-  const nota = await c.env.DB_SHARED
-    .prepare(`SELECT id, tipo, status, empresa_id, destinatario_id,
-                     valor_total, natureza_operacao, descricao_servico, numero,
-                     protocolo_autorizacao, chave_acesso
-              FROM notas_fiscais WHERE id = ? AND tenant_id = ?`)
-    .bind(id, tenant.tenantId)
-    .first<{
-      id: string; tipo: string; status: string; empresa_id: string | null
-      destinatario_id: string | null; valor_total: number
-      natureza_operacao: string | null; descricao_servico: string | null
-      numero: number | null
-      protocolo_autorizacao: string | null
-      chave_acesso: string | null
-    }>()
-
-  if (!nota) return c.json({ error: 'Nota fiscal não encontrada.' }, 404)
-  if (nota.status === 'emitida') return c.json({ error: 'Nota já foi faturada.' }, 400)
-  if (nota.status === 'cancelada') return c.json({ error: 'Não é possível faturar uma nota cancelada.' }, 400)
-
-  // NF-e: estoque/financeiro só depois da autorização SEFAZ (evita faturar sem XML/protocolo)
-  if (nota.tipo === 'nfe' && !nota.protocolo_autorizacao) {
-    return c.json(
-      {
-        error:
-          'Para NF-e, autorize na SEFAZ antes de faturar no ERP. Ordem: Gerar XML → Validar → Transmitir à SEFAZ → Faturar no ERP.',
-        code: 'NFE_REQUIRES_SEFAZ',
-      },
-      400,
-    )
-  }
-
-  // NFS-e: financeiro só depois da autorização no Emissor Nacional
-  if (nota.tipo === 'nfse' && !nota.protocolo_autorizacao) {
-    return c.json(
-      {
-        error:
-          'Para NFS-e, autorize no Emissor Nacional antes de faturar no ERP. Ordem: Gerar → Transmitir → Faturar no ERP.',
-        code: 'NFSE_REQUIRES_EMISSOR_NACIONAL',
-      },
-      400,
-    )
-  }
-
-  const { results: itens } = await c.env.DB_SHARED
-    .prepare('SELECT produto_id, quantidade, descricao FROM nota_fiscal_itens WHERE nota_fiscal_id = ? AND produto_id IS NOT NULL')
-    .bind(id)
-    .all<{ produto_id: string; quantidade: number; descricao: string }>()
-
-  // Montar batch: atualizar nota + movimentações de saída (apenas NF-e com produto_id)
-  const stmts: ReturnType<typeof c.env.DB_SHARED.prepare>[] = []
-
-  stmts.push(
-    c.env.DB_SHARED
-      .prepare('UPDATE notas_fiscais SET status = ?, updated_at = ?, updated_by = ? WHERE id = ? AND tenant_id = ?')
-      .bind('emitida', now, uid, id, tenant.tenantId)
-  )
-
-  // Baixa de estoque apenas para NF-e com produtos vinculados
-  if (nota.tipo === 'nfe' && itens.length > 0) {
-    for (const item of itens) {
-      const movId = crypto.randomUUID()
-      stmts.push(
-        c.env.DB_SHARED
-          .prepare(`
-            INSERT INTO movimentacoes_estoque
-              (id, tenant_id, empresa_id, tipo, produto_id, quantidade, motivo, referencia_id, created_at, updated_at, created_by, updated_by)
-            SELECT ?, ?, empresa_id, 'saida', ?, ?, ?, ?, ?, ?, ?, ?
-            FROM notas_fiscais WHERE id = ?
-          `)
-          .bind(
-            movId, tenant.tenantId,
-            item.produto_id, item.quantidade,
-            `Faturamento NF-e — ${item.descricao}`,
-            id,
-            now, now, uid, uid,
-            id,
-          )
-      )
-    }
-  }
-
-  // Gerar parcelas em Contas a Receber (se houver destinatário e valor)
-  let parcelasCriadas = 0
-  if (nota.destinatario_id && (nota.valor_total ?? 0) > 0) {
-    const totalParcelas = Math.max(1, Math.min(body.parcelas ?? 1, 36))
-    const intervaloDias = Math.max(1, body.intervalo_dias ?? 30)
-    const primeiroVenc = body.vencimento
-      ?? new Date(Date.now() + intervaloDias * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-
-    const numeroFormatado = nota.numero ? String(nota.numero).padStart(6, '0') : 'S/N'
-    const descricaoBase = nota.tipo === 'nfse'
-      ? `NFS-e ${numeroFormatado} — ${nota.descricao_servico ?? 'Serviço prestado'}`
-      : `NF-e ${numeroFormatado} — ${nota.natureza_operacao ?? 'Venda de mercadorias'}`
-
-    const valorTotal = nota.valor_total ?? 0
-    // distribui o resto da divisão na última parcela
-    const valorParcela = Math.floor((valorTotal / totalParcelas) * 100) / 100
-    const valorUltima = Math.round((valorTotal - valorParcela * (totalParcelas - 1)) * 100) / 100
-
-    const [baseYear, baseMonth, baseDay] = primeiroVenc.split('-').map(Number)
-
-    for (let p = 1; p <= totalParcelas; p++) {
-      // calcular vencimento de cada parcela
-      const daysOffset = (p - 1) * intervaloDias
-      const vencDate = new Date(Date.UTC(baseYear, baseMonth - 1, baseDay + daysOffset))
-      const vencimento = vencDate.toISOString().slice(0, 10)
-      const valor = p === totalParcelas ? valorUltima : valorParcela
-      const descricao = totalParcelas > 1
-        ? `${descricaoBase} (${p}/${totalParcelas})`
-        : descricaoBase
-
-      // nota_fiscal_id + parcela garante unicidade (INSERT OR IGNORE evita duplicatas)
-      const crId = crypto.randomUUID()
-      stmts.push(
-        c.env.DB_SHARED.prepare(`
-          INSERT OR IGNORE INTO contas_receber
-            (id, tenant_id, empresa_id, pessoa_id, descricao, valor, vencimento,
-             status, categoria, nota_fiscal_id, parcela, total_parcelas,
-             created_at, updated_at, created_by, updated_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'pendente', 'Faturamento', ?, ?, ?, ?, ?, ?, ?)
-        `).bind(
-          crId, tenant.tenantId, nota.empresa_id ?? null,
-          nota.destinatario_id, descricao, valor, vencimento,
-          id, p, totalParcelas,
-          now, now, uid, uid,
-        )
-      )
-    }
-    parcelasCriadas = totalParcelas
-  }
-
-  await c.env.DB_SHARED.batch(stmts)
-
-  // ── Lançamento contábil automático ──────────────────────────────────────
+  const body = await c.req.json<CondicaoPagamento>().catch(() => ({}) as CondicaoPagamento)
   try {
-    const { lcNFeSaida } = await import('../lib/contabilidade/lancamentosAutomaticos')
-    await lcNFeSaida(c.env.DB_SHARED, {
+    const r = await faturarNotaNoErp(c.env, {
       tenantId: tenant.tenantId,
-      empresaId: nota.empresa_id ?? null,
-      nfeId: id,
-      dataEmissao: now.slice(0, 10),
-      valorTotal: nota.valor_total ?? 0,
-      tipo: nota.tipo as 'nfe' | 'nfse',
+      notaId: c.req.param('id'),
+      userId: auditUserId(c),
+      condicao: body,
+    })
+    return c.json({
+      message: 'Nota faturada com sucesso.',
+      itens_baixados: r.itensBaixados,
+      conta_receber_criada: r.parcelasCriadas > 0,
+      parcelas_criadas: r.parcelasCriadas,
     })
   } catch (e) {
-    console.warn('[contabilidade] Falha ao gerar lançamento automático (NF-e saída):', e)
+    return respostaErroCiclo(c, e)
   }
-
-  return c.json({
-    message: 'Nota faturada com sucesso.',
-    itens_baixados: nota.tipo === 'nfe' ? itens.length : 0,
-    conta_receber_criada: parcelasCriadas > 0,
-    parcelas_criadas: parcelasCriadas,
-  })
 })
 
 async function jsonPrepareNfeXml(c: Context<{ Bindings: Env }>) {
@@ -1435,6 +1322,7 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
   const tenant = c.get('tenant')
   const id = c.req.param('id')
   const now = new Date().toISOString()
+  const bodyTx = await c.req.json<{ condicao?: CondicaoPagamento }>().catch(() => ({}) as { condicao?: CondicaoPagamento })
 
   const nota = await c.env.DB_SHARED
     .prepare(
@@ -1643,17 +1531,31 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
 
     await incrementFiscalDocUsoMes(c.env.DB_SHARED, tenant.tenantId)
 
+    // Autorizada → fatura no ERP na mesma operação (nenhuma nota fica sem financeiro).
+    const fat = await faturarAposAutorizacao(c.env, {
+      tenantId: tenant.tenantId,
+      notaId: id,
+      userId: auditUserId(c),
+      condicao: bodyTx.condicao,
+    })
+    await logFaturamentoAutomatico(c.env, tenant.tenantId, id, '/faturamento/nfse', 'NFS-e', fat)
+
     return c.json({
-      message: 'NFS-e autorizada no Emissor Nacional.',
+      message: fat.ok
+        ? 'NFS-e autorizada no Emissor Nacional e faturada no ERP.'
+        : 'NFS-e autorizada no Emissor Nacional, mas o faturamento no ERP falhou — use "Faturar no ERP".',
       autorizada: true,
       cStat: r.cStat,
       xMotivo: r.xMotivo,
       protocolo: r.protocolo,
       chaveAcesso: r.chaveAcesso,
       dataAutorizacao: r.dhRecbto,
-      status: nextStatus,
+      status: fat.ok ? 'emitida' : nextStatus,
       adapter: adapter.kind,
       xmlPath: procPath,
+      faturamento: fat.ok
+        ? { ok: true, parcelasCriadas: fat.resultado.parcelasCriadas, itensBaixados: fat.resultado.itensBaixados }
+        : { ok: false, erro: fat.erro },
     })
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Erro ao transmitir NFS-e.'
@@ -1774,6 +1676,7 @@ app.post('/notas/:id/transmitir', async (c) => {
   const tenant = c.get('tenant')
   const id = c.req.param('id')
   const now = new Date().toISOString()
+  const bodyTx = await c.req.json<{ condicao?: CondicaoPagamento }>().catch(() => ({}) as { condicao?: CondicaoPagamento })
 
   const nota = await c.env.DB_SHARED
     .prepare(
@@ -1976,15 +1879,29 @@ app.post('/notas/:id/transmitir', async (c) => {
       )
     }
 
+    // Autorizada → fatura no ERP na mesma operação (estoque + financeiro + contábil).
+    const fat = await faturarAposAutorizacao(c.env, {
+      tenantId: tenant.tenantId,
+      notaId: id,
+      userId: auditUserId(c),
+      condicao: bodyTx.condicao,
+    })
+    await logFaturamentoAutomatico(c.env, tenant.tenantId, id, '/faturamento/nf-venda', 'NF-e', fat)
+
     return c.json({
-      message: 'NF-e autorizada pela SEFAZ.',
+      message: fat.ok
+        ? 'NF-e autorizada pela SEFAZ e faturada no ERP.'
+        : 'NF-e autorizada pela SEFAZ, mas o faturamento no ERP falhou — use "Faturar no ERP".',
       autorizada: true,
       cStat: r.cStat,
       xMotivo: r.xMotivo,
       protocolo: r.nProt,
       dataAutorizacao: r.dhRecbto,
-      status: nextStatus,
+      status: fat.ok ? 'emitida' : nextStatus,
       procNfePath: procPath,
+      faturamento: fat.ok
+        ? { ok: true, parcelasCriadas: fat.resultado.parcelasCriadas, itensBaixados: fat.resultado.itensBaixados }
+        : { ok: false, erro: fat.erro },
     })
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Erro ao transmitir à SEFAZ.'

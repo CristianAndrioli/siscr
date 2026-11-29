@@ -15,13 +15,19 @@ import {
   type NotaFinanceiroLancamento,
 } from '../../components/faturamento/NotaFinanceiroTab';
 import PageContainer from '../../components/common/PageContainer';
-import { CancelarNotaModal, EnviarEmailNotaModal } from '../../components/faturamento/NotaCicloModals';
+import {
+  AvisoSemFinanceiro,
+  CancelarNotaModal,
+  EnviarEmailNotaModal,
+  TransmitirFaturarModal,
+  type CondicaoPagamentoForm,
+} from '../../components/faturamento/NotaCicloModals';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
 
 const STATUS_STYLE: Record<NFStatus, string> = {
   rascunho: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
   pendente_emissao: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  autorizada: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+  autorizada: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   emitida: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   cancelada: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
   inutilizada: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
@@ -30,7 +36,7 @@ const STATUS_STYLE: Record<NFStatus, string> = {
 const STATUS_LABEL: Record<NFStatus, string> = {
   rascunho: 'Rascunho',
   pendente_emissao: 'XML gerado',
-  autorizada: 'Autorizada (SEFAZ)',
+  autorizada: 'Autorizada — sem financeiro',
   emitida: 'Faturada (ERP)',
   cancelada: 'Cancelada',
   inutilizada: 'Inutilizada',
@@ -76,7 +82,7 @@ export default function NfeVendaDetail() {
   const [lancamentos, setLancamentos] = useState<NotaFinanceiroLancamento[]>([]);
   const [finLoading, setFinLoading] = useState(false);
 
-  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | null>(null);
+  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | 'transmitir' | null>(null);
   const [busyConsulta, setBusyConsulta] = useState(false);
   const [saving, setSaving] = useState(false);
   const [faturarSteps, setFaturarSteps] = useState<FaturarStep[]>([]);
@@ -217,7 +223,7 @@ export default function NfeVendaDetail() {
     }
   };
 
-  const handleTransmitir = async () => {
+  const handleTransmitir = async (condicao: CondicaoPagamentoForm) => {
     if (!nota) return;
     setBusyTx(true);
     setXmlValidationErrors([]);
@@ -226,17 +232,28 @@ export default function NfeVendaDetail() {
       const pre = await notasService.validarXml(nota.id);
       setXmlValidationErrors(pre.errors);
       if (!pre.ok) {
+        setModal(null);
         notify('Confrontação do XML falhou — corrija antes de transmitir à SEFAZ.', 'warning');
         return;
       }
-      const r = await notasService.transmitir(nota.id);
-      notify(
-        `${r.message} Protocolo: ${r.protocolo ?? '—'}. Próximo passo: Faturar no ERP (estoque/CR).`,
-        'success',
-      );
+      const r = await notasService.transmitir(nota.id, condicao);
+      setModal(null);
+      const fat = r.faturamento;
+      if (fat && !fat.ok) {
+        notify(`${r.message} Motivo: ${fat.erro}`, 'warning');
+      } else {
+        notify(
+          `${r.message} Protocolo: ${r.protocolo ?? '—'}.` +
+            (fat?.ok && fat.parcelasCriadas ? ` ${fat.parcelasCriadas} parcela(s) no Contas a Receber.` : '') +
+            (fat?.ok && fat.itensBaixados ? ` ${fat.itensBaixados} item(ns) baixado(s) do estoque.` : ''),
+          'success',
+        );
+      }
       await load();
       void loadNotaLogs();
+      void loadFinanceiro();
     } catch (err: unknown) {
+      setModal(null);
       const ax = err as {
         response?: { data?: { error?: string; cStat?: string; code?: string } };
       };
@@ -629,6 +646,17 @@ export default function NfeVendaDetail() {
           </p>
         )}
 
+        {podeFaturarErp && (
+          <AvisoSemFinanceiro
+            onFaturar={() => {
+              setFaturarDone(false);
+              setFaturarConfirmando(false);
+              setFaturarError('');
+              setModal('faturar');
+            }}
+          />
+        )}
+
         <div className="flex flex-wrap gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
           <button
             type="button"
@@ -660,11 +688,11 @@ export default function NfeVendaDetail() {
           {podeTransmitir && (
             <button
               type="button"
-              onClick={() => handleTransmitir()}
+              onClick={() => setModal('transmitir')}
               disabled={busyTx}
               className="px-4 py-2.5 text-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl disabled:opacity-50"
             >
-              {busyTx ? 'Transmitindo…' : 'Transmitir à SEFAZ'}
+              {busyTx ? 'Transmitindo…' : 'Transmitir e faturar'}
             </button>
           )}
           {podeFaturarErp && (
@@ -991,6 +1019,17 @@ export default function NfeVendaDetail() {
             )}
           </div>
         </div>
+      )}
+
+      {modal === 'transmitir' && nota && (
+        <TransmitirFaturarModal
+          tipo="nfe"
+          valorTotal={Number(nota.valor_total ?? 0)}
+          semDestinatario={!nota.destinatario_id}
+          saving={busyTx}
+          onClose={() => setModal(null)}
+          onConfirm={(cond) => void handleTransmitir(cond)}
+        />
       )}
 
       {modal === 'cancel' && nota && (
