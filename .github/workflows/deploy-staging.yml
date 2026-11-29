@@ -29,6 +29,10 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      # Testes + metas mínimas de cobertura: falhou aqui, nada é migrado nem publicado.
+      - name: Test (unit + integração + cobertura)
+        run: pnpm run test:coverage
+
       # ─── Etapa 1: Aplicar migrations no D1 staging (remoto) ─────
       - name: Apply D1 Migrations (staging)
         uses: cloudflare/wrangler-action@v3

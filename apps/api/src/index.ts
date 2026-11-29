@@ -151,17 +151,26 @@ app.use('/api/tenant/*', tenantMiddleware)
 app.use('/api/tenant/*', authMiddleware)
 app.use('/api/tenant/*', requireEmpresaMatrizMiddleware)
 
-// Permissões por módulo (API) — após autenticação
-app.use('/api/tenant/frota', requireTenantModule('frota'))
-app.use('/api/tenant/cadastros', requireTenantModule('cadastros'))
-app.use('/api/tenant/estoque', requireTenantModule('estoque'))
-app.use('/api/tenant/financeiro', requireTenantModule('financeiro'))
-app.use('/api/tenant/bancario', requireTenantModule('financeiro'))
-app.use('/api/tenant/faturamento', requireTenantModule('faturamento'))
-app.use('/api/tenant/entrada', requireTenantModule('faturamento'))
-app.use('/api/tenant/vendas', requireTenantModule('faturamento'))
-app.use('/api/tenant/compras', requireTenantModule('faturamento'))
-app.use('/api/tenant/conexoes', requireTenantModule('configuracoes'))
+// Permissões por módulo (API) — após autenticação.
+// O prefixo precisa do `/*`: `app.use('/api/tenant/x', …)` só casa o caminho exato,
+// e as sub-rotas (/x/notas, /x/receber…) ficavam sem checagem de permissão.
+const MODULE_GUARDS: Array<[prefix: string, module: Parameters<typeof requireTenantModule>[0]]> = [
+  ['/api/tenant/frota', 'frota'],
+  ['/api/tenant/cadastros', 'cadastros'],
+  ['/api/tenant/estoque', 'estoque'],
+  ['/api/tenant/financeiro', 'financeiro'],
+  ['/api/tenant/bancario', 'financeiro'],
+  ['/api/tenant/faturamento', 'faturamento'],
+  ['/api/tenant/entrada', 'faturamento'],
+  ['/api/tenant/vendas', 'faturamento'],
+  ['/api/tenant/compras', 'faturamento'],
+  ['/api/tenant/conexoes', 'configuracoes'],
+]
+for (const [prefix, module] of MODULE_GUARDS) {
+  const guard = requireTenantModule(module)
+  app.use(prefix, guard)
+  app.use(`${prefix}/*`, guard)
+}
 
 // ─── Rotas do tenant (autenticadas + tenant identificado) ──────
 app.route('/api/tenant/info', tenantRoutes)

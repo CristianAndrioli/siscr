@@ -7,7 +7,12 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "deploy:staging": "wrangler deploy --env staging",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
+    "test": "vitest run",
+    "test:unit": "vitest run --project api-unit",
+    "test:integration": "vitest run --project api-integration",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "cf-typegen": "wrangler types",
     "db:migrate:shared": "wrangler d1 migrations apply siscr-shared-staging --local",
     "db:migrate:shared:remote": "wrangler d1 migrations apply siscr-shared-staging --remote",
@@ -27,10 +32,15 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.10.1",
     "@cloudflare/workers-types": "^4.20250317.0",
+    "@types/node": "^24",
     "@types/node-forge": "^1.3.14",
+    "@vitest/coverage-istanbul": "~5.1.2",
     "drizzle-kit": "^0.30.0",
     "typescript": "^5.8.0",
+    "vite": "^7",
+    "vitest": "~5.1.2",
     "wrangler": "^4.4.0"
   }
 }

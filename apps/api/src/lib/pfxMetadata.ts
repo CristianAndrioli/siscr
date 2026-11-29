@@ -1,4 +1,4 @@
-import * as forge from 'node-forge'
+import forge from 'node-forge'
 
 /** Campos seguros para exibir na API (não inclui chave privada nem senha). */
 export type A1CertPublicMeta = {

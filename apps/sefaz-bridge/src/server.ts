@@ -263,5 +263,10 @@ function postWithMtls(opts: {
   })
 }
 
-console.log(`[sefaz-bridge] listening on :${PORT}${BRIDGE_TOKEN ? ' (auth Bearer)' : ' (sem BRIDGE_TOKEN)'}`)
-serve({ fetch: app.fetch, port: PORT })
+// Exportado para os testes (app.request); o servidor só sobe fora do Vitest.
+export { app }
+
+if (process.env.VITEST !== 'true') {
+  console.log(`[sefaz-bridge] listening on :${PORT}${BRIDGE_TOKEN ? ' (auth Bearer)' : ' (sem BRIDGE_TOKEN)'}`)
+  serve({ fetch: app.fetch, port: PORT })
+}

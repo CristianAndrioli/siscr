@@ -8,7 +8,9 @@
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "deploy": "wrangler deploy",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "test": "vitest run",
+    "test:coverage": "vitest run"
   },
   "engines": {
     "node": ">=20"
@@ -22,6 +24,8 @@
     "@cloudflare/workers-types": "^4.20250317.0",
     "tsx": "^4.23.11",
     "typescript": "^5.8.0",
+    "vite": "^7",
+    "vitest": "~5.1.2",
     "wrangler": "^4.100.0"
   }
 }
