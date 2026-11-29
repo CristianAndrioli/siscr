@@ -124,7 +124,9 @@ app.use('*', async (c, next) => {
   })(c, next)
 })
 
-app.use('*', logger())
+// Log de cada request: útil no `wrangler tail`; nos testes (ENVIRONMENT=test) só polui a saída.
+const httpLogger = logger()
+app.use('*', (c, next) => (c.env.ENVIRONMENT === 'test' ? next() : httpLogger(c, next)))
 app.use('*', prettyJSON())
 
 // ─── Rota de health check (pública) ───────────────────────────
