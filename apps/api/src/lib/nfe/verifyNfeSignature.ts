@@ -59,7 +59,9 @@ export async function verificarAssinaturaNfeXml(xml: string): Promise<Verificaca
       digestMethod,
     }
   } catch (e) {
-    const det = e instanceof Error ? e.message : String(e)
+    // xmldsigjs às vezes lança objetos que não são Error (viravam "[object Object]").
+    const det =
+      e instanceof Error ? e.message : (e as { message?: string } | null)?.message ?? JSON.stringify(e)
     return {
       possuiAssinatura: true,
       valida: false,

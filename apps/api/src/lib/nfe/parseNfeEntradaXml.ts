@@ -258,9 +258,11 @@ export function parseNfeEntradaXml(xmlString: string): NfeEntradaParsed {
   const duplicatas: NfeEntradaDuplicata[] = []
   const cobr = firstByLocalFrom(infNFe, 'cobr')
   if (cobr) {
+    // Leiaute: cobr → fat?, dup* — <dup> é irmão de <fat>. Alguns emissores aninham dentro de <fat>:
+    // aceita os dois.
     const fat = firstByLocalFrom(cobr, 'fat')
-    const dupParent = fat || cobr
-    for (const dup of childrenByLocal(dupParent, 'dup')) {
+    const dups = [...childrenByLocal(cobr, 'dup'), ...(fat ? childrenByLocal(fat, 'dup') : [])]
+    for (const dup of dups) {
       const nDup = text(firstByLocalFrom(dup, 'nDup'))
       const dVenc = text(firstByLocalFrom(dup, 'dVenc'))
       const vDup = parseFloat(text(firstByLocalFrom(dup, 'vDup')).replace(',', '.')) || 0

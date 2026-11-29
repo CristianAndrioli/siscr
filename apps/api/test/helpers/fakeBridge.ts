@@ -32,12 +32,20 @@ export function fakeBridge(baseUrl: string) {
   const handlers: Array<{ match: RegExp; method?: string; handler: BridgeHandler }> = []
   const base = baseUrl.replace(/\/+$/, '')
   const original = globalThis.fetch
+  let healthPings = 0
 
   const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const req = input instanceof Request ? input : new Request(String(input), init)
     const url = req.url.replace(/\/+$/, '')
     if (!url.startsWith(base)) {
       throw new Error(`Saída de rede não esperada no teste: ${req.method} ${req.url}`)
+    }
+    // "Acordar" a ponte (Render Free) com GET /health antes de transmitir: não é chamada ao Fisco.
+    if (new URL(req.url).pathname === '/health') {
+      healthPings += 1
+      return new Response(JSON.stringify({ ok: true, service: 'siscr-sefaz-bridge' }), {
+        headers: { 'Content-Type': 'application/json' },
+      })
     }
     const h = req.headers
     const call: BridgeCall = {
@@ -66,6 +74,10 @@ export function fakeBridge(baseUrl: string) {
 
   return {
     calls,
+    /** Quantas vezes a API "acordou" a ponte com GET /health. */
+    get healthPings() {
+      return healthPings
+    },
     /** Registra resposta para destinos que casam com `match` (e opcionalmente o método). */
     on(match: RegExp, handler: BridgeHandler, method?: 'GET' | 'POST' | 'HEAD') {
       handlers.unshift({ match, handler, method })

@@ -35,6 +35,10 @@ Relatório HTML: `apps/<pacote>/coverage/index.html` (no CI, artefato `coverage`
 - `fakeEmail()`: binding `EMAIL` que guarda as mensagens; `failNext()` simula erro do provedor.
 - `makeTestPfx()`: A1 autoassinado gerado na hora. **Nunca** versione certificado no repositório.
 - `gzipB64` / `gunzipB64`: formato `*XmlGZipB64` da Sefin Nacional.
+- `fakeEnv()` (unitário, Node): `env` mínimo com R2 em memória, URL/token da ponte e um D1 "vazio" —
+  para testar funções que chamam a ponte (autorização NF-e, DFe, adapter NFS-e) sem o runtime do Worker.
+  O `fakeBridge` responde sozinho ao `GET /health` que acorda a ponte (`bridge.healthPings`).
+- `test/fixtures/`: XMLs reais anonimizados (ex.: `nfe-entrada-procNFe.xml`, NF-e de fornecedor com duplicatas).
 
 Atenção: o storage do D1 é compartilhado entre os testes de um mesmo arquivo — gere dados únicos
 (ex.: chave de acesso por teste) quando houver índice único.

@@ -184,7 +184,7 @@ export async function gerarEcd(
     '',               // pais
   )
 
-  out += reg('0990', String(out.split('\n').filter(l => l.trim()).length + 1))
+  out += reg('0990', String(linhasDoBloco(out, '0') + 1))
 
   // ── BLOCO I ──────────────────────────────────────────────────────────────
   out += reg('I001', '0')  // abertura bloco I
@@ -229,6 +229,11 @@ export async function gerarEcd(
   )
 
   // I050 / I100 / I150 — Lançamentos
+  // VL_LANC do I100 = total do lançamento (soma dos débitos), não a primeira partida.
+  const totalLancamento = new Map<string, number>()
+  for (const item of lancItens) {
+    totalLancamento.set(item.lancamento_id, (totalLancamento.get(item.lancamento_id) ?? 0) + (item.debito || 0))
+  }
   const lancamentosVistos = new Set<string>()
   for (const item of lancItens) {
     if (!lancamentosVistos.has(item.lancamento_id)) {
@@ -237,7 +242,7 @@ export async function gerarEcd(
       // I100 — cabeçalho do lançamento
       out += reg('I100',
         fmtData(item.data_lancamento),
-        fmtValor(Math.abs(item.debito || item.credito)),
+        fmtValor(totalLancamento.get(item.lancamento_id) ?? 0),
         item.historico.slice(0, 200),
         '',   // cod_hist (histórico padronizado)
       )
@@ -255,8 +260,7 @@ export async function gerarEcd(
     )
   }
 
-  const iQtd = out.split('\n').filter(l => l.trim()).length
-  out += reg('I990', String(iQtd + 1))
+  out += reg('I990', String(linhasDoBloco(out, 'I') + 1))
 
   // ── BLOCO J — Demonstrações ───────────────────────────────────────────────
   out += reg('J001', '0')
@@ -305,35 +309,39 @@ export async function gerarEcd(
     )
   }
 
-  const jQtd = out.split('\n').filter(l => l.trim()).length
-  out += reg('J990', String(jQtd + 1))
+  out += reg('J990', String(linhasDoBloco(out, 'J') + 1))
 
   // ── BLOCO 9 — Encerramento ────────────────────────────────────────────────
+  // 9900 é derivado das linhas efetivamente geradas (nenhum registro fica sem totalizador).
+  const contagem = new Map<string, number>()
+  for (const l of linhas(out)) {
+    const r = l.split('|')[1]!
+    contagem.set(r, (contagem.get(r) ?? 0) + 1)
+  }
+  // Registros do próprio bloco 9: 9001, um 9900 por tipo (incl. 9900, 9990, 9999), 9990 e 9999.
+  const tipos9 = ['9001', '9900', '9990', '9999']
+  const qtd9900 = contagem.size + tipos9.length
+  contagem.set('9001', 1)
+  contagem.set('9900', qtd9900)
+  contagem.set('9990', 1)
+  contagem.set('9999', 1)
+
   out += reg('9001', '0')
-
-  out += reg('9900', '0000', '1')
-  out += reg('9900', '0001', '1')
-  out += reg('9900', '0007', '1')
-  out += reg('9900', '0150', '1')
-  out += reg('9900', '0990', '1')
-  out += reg('9900', 'I001', '1')
-  out += reg('9900', 'I012', String(contas.length))
-  out += reg('9900', 'I030', '1')
-  out += reg('9900', 'I100', String(lancamentosVistos.size))
-  out += reg('9900', 'I150', String(lancItens.length))
-  out += reg('9900', 'I990', '1')
-  out += reg('9900', 'J001', '1')
-  out += reg('9900', 'J100', String(contasBP.length))
-  out += reg('9900', 'J150', String(contasDRE.length))
-  out += reg('9900', 'J990', '1')
-  out += reg('9900', '9001', '1')
-
-  const total9900 = out.split('\n').filter(l => l.trim() && l.startsWith('|9900')).length
-  out += reg('9900', '9900', String(total9900 + 1))
-
-  const totalFinal = out.split('\n').filter(l => l.trim()).length
-  out += reg('9990', String(totalFinal + 1))
-  out += reg('9999', String(totalFinal + 2))
+  for (const [registro, qtd] of contagem) {
+    out += reg('9900', registro, String(qtd))
+  }
+  // QTD_LIN_9: 9001 + 9900s + 9990 + 9999
+  out += reg('9990', String(1 + qtd9900 + 2))
+  out += reg('9999', String(linhas(out).length + 1))
 
   return out
+}
+
+function linhas(out: string): string[] {
+  return out.split('\n').filter((l) => l.trim())
+}
+
+/** Linhas já geradas de um bloco (registros cujo código começa pela letra/dígito do bloco). */
+function linhasDoBloco(out: string, bloco: string): number {
+  return linhas(out).filter((l) => l.startsWith(`|${bloco}`)).length
 }

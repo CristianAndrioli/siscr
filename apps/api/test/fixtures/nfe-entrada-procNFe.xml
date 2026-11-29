@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+    <infNFe versao="4.00" Id="NFe41261111222333000181550010000045671000045675">
+      <ide>
+        <cUF>41</cUF><cNF>00004567</cNF><natOp>VENDA DE MERCADORIA</natOp><mod>55</mod><serie>1</serie>
+        <nNF>4567</nNF><dhEmi>2026-11-20T09:15:00-03:00</dhEmi><tpNF>1</tpNF><idDest>2</idDest>
+      </ide>
+      <emit>
+        <CNPJ>11222333000181</CNPJ><xNome>FORNECEDOR DE PECAS LTDA</xNome><xFant>FORNECEDOR</xFant>
+        <enderEmit>
+          <xLgr>RUA DAS INDUSTRIAS</xLgr><nro>500</nro><xBairro>DISTRITO INDUSTRIAL</xBairro>
+          <cMun>4106902</cMun><xMun>CURITIBA</xMun><UF>pr</UF><CEP>81000-000</CEP><fone>(41) 3333-4444</fone>
+        </enderEmit>
+        <IE>9012345678</IE><CRT>3</CRT>
+      </emit>
+      <dest>
+        <CNPJ>14605209000193</CNPJ><xNome>EMPRESA TESTE LTDA</xNome>
+      </dest>
+      <det nItem="1">
+        <prod>
+          <cProd>ABC-01</cProd><cEAN>7891234567895</cEAN><xProd>PARAFUSO SEXTAVADO 10MM</xProd><NCM>73181500</NCM>
+          <CFOP>6102</CFOP><uCom>CX</uCom><qCom>10.0000</qCom><vUnCom>12.5000000000</vUnCom><vProd>125.00</vProd>
+          <cEANTrib>7891234567895</cEANTrib><xPed>PC-2026-0042</xPed><nItemPed>3</nItemPed>
+        </prod>
+      </det>
+      <det nItem="2">
+        <prod>
+          <cProd>XYZ</cProd><cEAN>SEM GTIN</cEAN><xProd>ARRUELA</xProd><NCM>73182200</NCM>
+          <CFOP>6102</CFOP><uCom>UN</uCom><qCom>4</qCom><vUnCom>0</vUnCom><vProd>10.00</vProd>
+          <cEANTrib>SEM GTIN</cEANTrib>
+        </prod>
+      </det>
+      <total><ICMSTot><vProd>135.00</vProd><vNF>140,50</vNF></ICMSTot></total>
+      <cobr>
+        <fat><nFat>4567</nFat><vOrig>140.50</vOrig><vLiq>140.50</vLiq></fat>
+        <dup><nDup>001</nDup><dVenc>2026-12-20</dVenc><vDup>70.25</vDup></dup>
+        <dup><nDup>002</nDup><dVenc>2027-01-19</dVenc><vDup>70.25</vDup></dup>
+        <dup><nDup>003</nDup><dVenc>2027-02-18</dVenc><vDup>0</vDup></dup>
+      </cobr>
+    </infNFe>
+  </NFe>
+  <protNFe versao="4.00"><infProt><chNFe>41261111222333000181550010000045671000045675</chNFe><cStat>100</cStat><nProt>141260000123456</nProt></infProt></protNFe>
+</nfeProc>

@@ -8,7 +8,8 @@ function walkHasLocalName(root: Node, local: string, maxDepth: number): boolean 
     const ln = e.localName || e.nodeName.replace(/^.*:/, '')
     if (ln === local) return true
   }
-  for (const c of Array.from(root.childNodes)) {
+  // Nós de texto (XML indentado) têm childNodes nulo no xmldom.
+  for (const c of Array.from(root.childNodes ?? [])) {
     if (walkHasLocalName(c, local, maxDepth - 1)) return true
   }
   return false

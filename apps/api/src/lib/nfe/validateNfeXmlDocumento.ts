@@ -33,6 +33,11 @@ function textContent(el: Element | null): string {
   return (el?.textContent ?? '').trim()
 }
 
+/** Texto sem trim: a regra TString precisa enxergar espaço no início/fim (rejeição 225). */
+function rawContent(el: Element | null): string {
+  return el?.textContent ?? ''
+}
+
 function firstChild(parent: Element, local: string): Element | null {
   for (let i = 0; i < parent.childNodes.length; i++) {
     const n = parent.childNodes[i]
@@ -167,8 +172,8 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
     if (tpAmb !== '1' && tpAmb !== '2') {
       push(errors, '/NFe/infNFe/ide/tpAmb', 'tpAmb deve ser 1 (produção) ou 2 (homologação).')
     }
-    checkTString(errors, '/NFe/infNFe/ide/natOp', textContent(firstChild(ide, 'natOp')), 60)
-    checkTString(errors, '/NFe/infNFe/ide/verProc', textContent(firstChild(ide, 'verProc')), 20)
+    checkTString(errors, '/NFe/infNFe/ide/natOp', rawContent(firstChild(ide, 'natOp')), 60)
+    checkTString(errors, '/NFe/infNFe/ide/verProc', rawContent(firstChild(ide, 'verProc')), 20)
   }
 
   const emit = firstChild(infNFe, 'emit')
@@ -180,9 +185,9 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
     if (!/^\d{14}$/.test(cnpj)) {
       push(errors, '/NFe/infNFe/emit/CNPJ', 'CNPJ do emitente deve ter 14 dígitos.')
     }
-    checkTString(errors, '/NFe/infNFe/emit/xNome', textContent(firstChild(emit, 'xNome')), 60)
+    checkTString(errors, '/NFe/infNFe/emit/xNome', rawContent(firstChild(emit, 'xNome')), 60)
     const xFant = firstChild(emit, 'xFant')
-    if (xFant) checkTString(errors, '/NFe/infNFe/emit/xFant', textContent(xFant), 60)
+    if (xFant) checkTString(errors, '/NFe/infNFe/emit/xFant', rawContent(xFant), 60)
     crt = textContent(firstChild(emit, 'CRT')) || '1'
     if (!/^[123]$/.test(crt)) {
       push(errors, '/NFe/infNFe/emit/CRT', 'CRT deve ser 1, 2 ou 3.')
@@ -191,12 +196,12 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
     if (!ender) {
       push(errors, '/NFe/infNFe/emit', 'enderEmit ausente.')
     } else {
-      checkTString(errors, '/NFe/infNFe/emit/enderEmit/xLgr', textContent(firstChild(ender, 'xLgr')), 60)
-      checkTString(errors, '/NFe/infNFe/emit/enderEmit/nro', textContent(firstChild(ender, 'nro')), 60)
+      checkTString(errors, '/NFe/infNFe/emit/enderEmit/xLgr', rawContent(firstChild(ender, 'xLgr')), 60)
+      checkTString(errors, '/NFe/infNFe/emit/enderEmit/nro', rawContent(firstChild(ender, 'nro')), 60)
       const xCpl = firstChild(ender, 'xCpl')
-      if (xCpl) checkTString(errors, '/NFe/infNFe/emit/enderEmit/xCpl', textContent(xCpl), 60)
-      checkTString(errors, '/NFe/infNFe/emit/enderEmit/xBairro', textContent(firstChild(ender, 'xBairro')), 60)
-      checkTString(errors, '/NFe/infNFe/emit/enderEmit/xMun', textContent(firstChild(ender, 'xMun')), 60)
+      if (xCpl) checkTString(errors, '/NFe/infNFe/emit/enderEmit/xCpl', rawContent(xCpl), 60)
+      checkTString(errors, '/NFe/infNFe/emit/enderEmit/xBairro', rawContent(firstChild(ender, 'xBairro')), 60)
+      checkTString(errors, '/NFe/infNFe/emit/enderEmit/xMun', rawContent(firstChild(ender, 'xMun')), 60)
       const cMun = textContent(firstChild(ender, 'cMun'))
       if (!/^\d{7}$/.test(cMun)) {
         push(errors, '/NFe/infNFe/emit/enderEmit/cMun', 'cMun (IBGE) deve ter 7 dígitos.')
@@ -210,15 +215,15 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
 
   const dest = firstChild(infNFe, 'dest')
   if (dest) {
-    checkTString(errors, '/NFe/infNFe/dest/xNome', textContent(firstChild(dest, 'xNome')), 60)
+    checkTString(errors, '/NFe/infNFe/dest/xNome', rawContent(firstChild(dest, 'xNome')), 60)
     const ender = firstChild(dest, 'enderDest')
     if (ender) {
-      checkTString(errors, '/NFe/infNFe/dest/enderDest/xLgr', textContent(firstChild(ender, 'xLgr')), 60)
-      checkTString(errors, '/NFe/infNFe/dest/enderDest/nro', textContent(firstChild(ender, 'nro')), 60)
+      checkTString(errors, '/NFe/infNFe/dest/enderDest/xLgr', rawContent(firstChild(ender, 'xLgr')), 60)
+      checkTString(errors, '/NFe/infNFe/dest/enderDest/nro', rawContent(firstChild(ender, 'nro')), 60)
       const xCpl = firstChild(ender, 'xCpl')
-      if (xCpl) checkTString(errors, '/NFe/infNFe/dest/enderDest/xCpl', textContent(xCpl), 60)
-      checkTString(errors, '/NFe/infNFe/dest/enderDest/xBairro', textContent(firstChild(ender, 'xBairro')), 60)
-      checkTString(errors, '/NFe/infNFe/dest/enderDest/xMun', textContent(firstChild(ender, 'xMun')), 60)
+      if (xCpl) checkTString(errors, '/NFe/infNFe/dest/enderDest/xCpl', rawContent(xCpl), 60)
+      checkTString(errors, '/NFe/infNFe/dest/enderDest/xBairro', rawContent(firstChild(ender, 'xBairro')), 60)
+      checkTString(errors, '/NFe/infNFe/dest/enderDest/xMun', rawContent(firstChild(ender, 'xMun')), 60)
       const cMun = textContent(firstChild(ender, 'cMun'))
       if (cMun && !/^\d{7}$/.test(cMun)) {
         push(errors, '/NFe/infNFe/dest/enderDest/cMun', 'cMun (IBGE) deve ter 7 dígitos.')
@@ -239,8 +244,8 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
       push(errors, base, 'prod ausente.')
       return
     }
-    checkTString(errors, `${base}/prod/cProd`, textContent(firstChild(prod, 'cProd')), 60)
-    checkTString(errors, `${base}/prod/xProd`, textContent(firstChild(prod, 'xProd')), 120)
+    checkTString(errors, `${base}/prod/cProd`, rawContent(firstChild(prod, 'cProd')), 60)
+    checkTString(errors, `${base}/prod/xProd`, rawContent(firstChild(prod, 'xProd')), 120)
     const ncm = textContent(firstChild(prod, 'NCM'))
     if (!/^\d{8}$/.test(ncm)) {
       push(errors, `${base}/prod/NCM`, 'NCM deve ter 8 dígitos.')
@@ -314,7 +319,7 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
     if (!/^\d{14}$/.test(cnpj)) {
       push(errors, '/NFe/infNFe/infRespTec/CNPJ', 'CNPJ do responsável técnico deve ter 14 dígitos.')
     }
-    checkTString(errors, '/NFe/infNFe/infRespTec/xContato', textContent(firstChild(resp, 'xContato')), 60)
+    checkTString(errors, '/NFe/infNFe/infRespTec/xContato', rawContent(firstChild(resp, 'xContato')), 60)
     const email = textContent(firstChild(resp, 'email'))
     if (!email || !email.includes('@')) {
       push(errors, '/NFe/infNFe/infRespTec/email', 'email do responsável técnico inválido.')

@@ -84,3 +84,15 @@ describe('assinatura XML-DSig com A1 (RSA-SHA1, enveloped, C14N)', () => {
     await expect(signXmlEnvelopedWithA1(xml, id, pfx.pfxBytes, 'senha-errada')).rejects.toThrow()
   })
 })
+
+describe('signXmlEnvelopedWithA1 — entradas inválidas', () => {
+  it('Id inexistente no documento', async () => {
+    await expect(signXmlEnvelopedWithA1('<a><b Id="X"/></a>', 'Y', pfx.pfxBytes, pfx.password)).rejects.toThrow(/Id="Y" não encontrado/)
+  })
+
+  it('aceita Id em minúsculas (id=) e elementos aninhados', async () => {
+    const xml = '<raiz xmlns="urn:x"><grupo><alvo id="A1"><v>1</v></alvo></grupo></raiz>'
+    const r = await verificar(await signXmlEnvelopedWithA1(xml, 'A1', pfx.pfxBytes, pfx.password))
+    expect(r.pai).toBe('raiz')
+  })
+})

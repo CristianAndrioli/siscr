@@ -64,10 +64,11 @@ export async function seedTenant(opts: SeedOpts = {}) {
     empresaId = uid()
     await db
       .prepare(
-        `INSERT INTO empresas (id, tenant_id, razao_social, nome_fantasia, cnpj, email, uf, cidade,
-           codigo_municipio, crt, regime_tributario, nfe_serie, nfe_ambiente, nfse_serie, nfse_ambiente,
+        `INSERT INTO empresas (id, tenant_id, razao_social, nome_fantasia, cnpj, email, logradouro, numero, bairro,
+           cep, uf, cidade, codigo_municipio, crt, regime_tributario, nfe_serie, nfe_ambiente, nfse_serie, nfse_ambiente,
            nfse_proximo_numero, nfse_codigo_servico_padrao, ativo, created_at)
          VALUES (?, ?, 'Empresa Teste LTDA', 'Empresa Teste', '14605209000193', 'financeiro@empresa.test',
+           'Rua das Flores', '100', 'Centro', '01310100',
            'SP', 'São Paulo', '3550308', '1', 'simples_nacional', '1', 2, '1', 2, 1, '010101', 1, ?)`,
       )
       .bind(empresaId, tenantId, now)
@@ -127,15 +128,18 @@ export async function seedTenant(opts: SeedOpts = {}) {
   }
 
   /** Pessoa (tomador/cliente) com e-mail, para notas e títulos. */
-  async function criarPessoa(p: { nome?: string; email?: string | null; cpfCnpj?: string } = {}): Promise<string> {
+  async function criarPessoa(
+    p: { nome?: string; email?: string | null; cpfCnpj?: string; uf?: string; codigoMunicipio?: string } = {},
+  ): Promise<string> {
     const id = uid()
     await db
       .prepare(
-        `INSERT INTO pessoas (id, tenant_id, empresa_id, tipo, tipo_cadastro, nome, cpf_cnpj, email, ativo, created_at)
-         VALUES (?, ?, ?, 'PJ', 'cliente', ?, ?, ?, 1, ?)`,
+        `INSERT INTO pessoas (id, tenant_id, empresa_id, tipo, tipo_cadastro, nome, cpf_cnpj, email,
+           logradouro, numero, bairro, cidade, uf, cep, codigo_municipio, ind_ie_dest, ativo, created_at)
+         VALUES (?, ?, ?, 'PJ', 'cliente', ?, ?, ?, 'Av. Paulista', '1000', 'Bela Vista', 'São Paulo', ?, '01310200', ?, '9', 1, ?)`,
       )
       .bind(id, tenantId, empresaId, p.nome ?? 'Cliente Teste SA', p.cpfCnpj ?? '11222333000181',
-        p.email === undefined ? 'cliente@cliente.test' : p.email, now)
+        p.email === undefined ? 'cliente@cliente.test' : p.email, p.uf ?? 'SP', p.codigoMunicipio ?? '3550308', now)
       .run()
     return id
   }
