@@ -27,10 +27,10 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url)
 
-    // Health e raiz públicos (teste de conexão do SISCR faz GET na base_url)
+    // Health, raiz e diagnóstico públicos (teste de conexão do SISCR faz GET na base_url)
     if (
       request.method === 'GET' &&
-      (url.pathname === '/health' || url.pathname === '/')
+      (url.pathname === '/health' || url.pathname === '/' || url.pathname === '/diag')
     ) {
       const container = getContainer(env.SEFAZ_BRIDGE, 'singleton')
       await container.startAndWaitForPorts()

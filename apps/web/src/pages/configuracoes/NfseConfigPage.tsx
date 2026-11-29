@@ -285,10 +285,11 @@ export function NfseConfigPage() {
                 value={codigoServico}
                 onChange={(e) => setCodigoServico(e.target.value)}
                 className={`${FIELD} font-mono`}
-                placeholder="Ex: 02800"
+                placeholder="Ex: 010101"
               />
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Use o código de serviço conforme seu cadastro fiscal no Emissor Nacional.
+                Código de Tributação Nacional com 6 dígitos (item + subitem + desdobro da LC 116, ex. 010101 =
+                análise e desenvolvimento de sistemas). Códigos municipais antigos (ex. 02800) não são aceitos.
               </p>
             </div>
 

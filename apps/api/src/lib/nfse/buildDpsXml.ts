@@ -4,52 +4,104 @@ function money(v: number): string {
   return (Math.round((Number.isFinite(v) ? v : 0) * 100) / 100).toFixed(2)
 }
 
+/** opSimpNac do leiaute DPS: 1 = não optante, 2 = MEI, 3 = ME/EPP. */
+export type OpSimpNac = 1 | 2 | 3
+
+export function opSimpNacFromRegime(regime: string | null | undefined, crt: string | null | undefined): OpSimpNac {
+  const r = String(regime ?? '').toLowerCase()
+  if (r === 'mei') return 2
+  if (r === 'simples_nacional' || String(crt ?? '') === '1') return 3
+  return 1
+}
+
+/**
+ * Código de Tributação Nacional (cTribNac): item(2) + subitem(2) + desdobro(2) da lista da LC 116.
+ * Aceita "010101" ou "01.01.01"; códigos municipais (ex. 5 dígitos da Paulistana) não servem.
+ */
+export function normalizeCTribNac(raw: string): string | null {
+  const d = onlyDigits(raw)
+  if (d.length !== 6 || d.startsWith('00')) return null
+  return d
+}
+
 export type BuildDpsInput = {
-  /** Identificador Id do infDPS (sem prefixo). */
-  idInfDps: string
+  tpAmb: 1 | 2
   serie: string
   nDps: number
   dhEmi: string
   cMun: string
   cnpjPrestador: string
   imPrestador: string
+  opSimpNac: OpSimpNac
   cpfCnpjTomador: string
   nomeTomador: string
-  codigoServico: string
+  cTribNac: string
   descricaoServico: string
   valorServico: number
   aliquotaIss: number
-  valorIss: number
+}
+
+/** Id do infDPS: "DPS" + cMun(7) + tpInsc(1: 1=CPF, 2=CNPJ) + inscrição(14) + série(5) + nDPS(15). */
+export function buildDpsId(cMun: string, cnpj: string, serie: string, nDps: number): string {
+  return (
+    'DPS' +
+    onlyDigits(cMun).slice(0, 7) +
+    '2' +
+    onlyDigits(cnpj).padStart(14, '0') +
+    normalizeSerie(serie).padStart(5, '0') +
+    String(Math.max(1, Math.floor(nDps))).padStart(15, '0')
+  )
+}
+
+function normalizeSerie(serie: string): string {
+  return String(serie || '1').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 5) || '1'
 }
 
 /**
- * Monta DPS (Declaração de Prestação de Serviço) no layout simplificado
- * do Sistema Nacional NFS-e (Sefin Nacional). Campos mínimos para ISS.
- *
- * Referência: Manual dos Contribuintes — API Sistema Nacional NFS-e.
+ * Monta a DPS (Declaração de Prestação de Serviço) do Sistema Nacional NFS-e, leiaute 1.00.
+ * A ordem dos elementos segue o XSD (xs:sequence).
  */
 export function buildDpsXml(input: BuildDpsInput): string {
   const cnpj = onlyDigits(input.cnpjPrestador)
   const tomDoc = onlyDigits(input.cpfCnpjTomador)
   const isCpf = tomDoc.length === 11
-  const serie = String(input.serie || '1').replace(/\D/g, '').slice(0, 5) || '1'
-  const nDps = String(Math.max(1, Math.floor(input.nDps))).padStart(15, '0')
+  const serie = normalizeSerie(input.serie)
+  const nDps = String(Math.max(1, Math.floor(input.nDps)))
   const cMun = onlyDigits(input.cMun).slice(0, 7)
-  const codServ = xmlEscape(String(input.codigoServico || '').trim() || '01.01')
-  const id = `DPS${input.idInfDps}`
+  const id = buildDpsId(cMun, cnpj, serie, input.nDps)
+  const simplesMeEpp = input.opSimpNac === 3
+
+  const regTrib =
+    `<regTrib>` +
+    `<opSimpNac>${input.opSimpNac}</opSimpNac>` +
+    (simplesMeEpp ? `<regApTribSN>1</regApTribSN>` : '') +
+    `<regEspTrib>0</regEspTrib>` +
+    `</regTrib>`
 
   const tomadorXml = tomDoc
-    ? `<toma>
-      ${isCpf ? `<CPF>${tomDoc}</CPF>` : `<CNPJ>${tomDoc}</CNPJ>`}
-      <xNome>${xmlEscape(input.nomeTomador || 'TOMADOR')}</xNome>
-    </toma>`
+    ? `<toma>` +
+      (isCpf ? `<CPF>${tomDoc}</CPF>` : `<CNPJ>${tomDoc}</CNPJ>`) +
+      `<xNome>${xmlEscape(input.nomeTomador || 'TOMADOR')}</xNome>` +
+      `</toma>`
     : ''
+
+  // ME/EPP recolhe ISS no DAS: alíquota vem da parametrização do município e indTotTrib é proibido (E0712).
+  const tribMun =
+    `<tribMun>` +
+    `<tribISSQN>1</tribISSQN>` +
+    `<tpRetISSQN>1</tpRetISSQN>` +
+    (!simplesMeEpp && input.aliquotaIss > 0 ? `<pAliq>${money(input.aliquotaIss)}</pAliq>` : '') +
+    `</tribMun>`
+
+  const totTrib = simplesMeEpp
+    ? `<totTrib><pTotTribSN>${money(input.aliquotaIss)}</pTotTribSN></totTrib>`
+    : `<totTrib><indTotTrib>0</indTotTrib></totTrib>`
 
   return (
     `<?xml version="1.0" encoding="UTF-8"?>` +
     `<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.00">` +
     `<infDPS Id="${id}">` +
-    `<tpAmb>${2}</tpAmb>` +
+    `<tpAmb>${input.tpAmb}</tpAmb>` +
     `<dhEmi>${xmlEscape(input.dhEmi)}</dhEmi>` +
     `<verAplic>SISCR1.0</verAplic>` +
     `<serie>${serie}</serie>` +
@@ -60,12 +112,14 @@ export function buildDpsXml(input: BuildDpsInput): string {
     `<prest>` +
     `<CNPJ>${cnpj}</CNPJ>` +
     `<IM>${xmlEscape(input.imPrestador)}</IM>` +
+    regTrib +
     `</prest>` +
     tomadorXml +
     `<serv>` +
+    `<locPrest><cLocPrestacao>${cMun}</cLocPrestacao></locPrest>` +
     `<cServ>` +
-    `<cTribNac>${codServ.replace(/\D/g, '').padStart(6, '0').slice(0, 6)}</cTribNac>` +
-    `<xDescServ>${xmlEscape(input.descricaoServico).slice(0, 2000)}</xDescServ>` +
+    `<cTribNac>${input.cTribNac}</cTribNac>` +
+    `<xDescServ>${xmlEscape(input.descricaoServico.slice(0, 2000))}</xDescServ>` +
     `</cServ>` +
     `</serv>` +
     `<valores>` +
@@ -73,11 +127,8 @@ export function buildDpsXml(input: BuildDpsInput): string {
     `<vServ>${money(input.valorServico)}</vServ>` +
     `</vServPrest>` +
     `<trib>` +
-    `<tribMun>` +
-    `<tribISSQN>1</tribISSQN>` +
-    `<pAliq>${money(input.aliquotaIss)}</pAliq>` +
-    `<vISSQN>${money(input.valorIss)}</vISSQN>` +
-    `</tribMun>` +
+    tribMun +
+    totTrib +
     `</trib>` +
     `</valores>` +
     `</infDPS>` +

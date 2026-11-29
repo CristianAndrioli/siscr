@@ -6,7 +6,7 @@ import type { Env } from '../../index'
 import { decryptA1Bundle } from '../certBlob'
 import { formatDhEmiSp } from '../nfe/formatDhEmi'
 import { onlyDigits } from '../nfe/xmlEscape'
-import { buildDpsXml } from './buildDpsXml'
+import { buildDpsId, buildDpsXml, normalizeCTribNac, opSimpNacFromRegime } from './buildDpsXml'
 import { getNfseAdapter, resolveNfseAdapterKind } from './index'
 import { signXmlEnvelopedWithA1 } from './signNfseXml'
 
@@ -133,16 +133,22 @@ export async function prepareNfseEnvio(
   const codigoServicoRaw =
     str(nota.codigo_servico).trim() ||
     str(empresa.nfse_codigo_servico_padrao).trim()
-  const codigoServico = codigoServicoRaw || '01.01'
+  const cTribNac = normalizeCTribNac(codigoServicoRaw)
+  if (!cTribNac) {
+    throw new Error(
+      `Código de serviço "${codigoServicoRaw || '—'}" inválido para o Emissor Nacional. ` +
+        'Use o Código de Tributação Nacional com 6 dígitos (item+subitem+desdobro da LC 116, ex. 010101 ' +
+        'para análise e desenvolvimento de sistemas) em Configurações → NFS-e ou na nota.',
+    )
+  }
   const valorServico = num(nota.valor_total, 0)
   if (valorServico <= 0) throw new Error('Valor do serviço deve ser maior que zero.')
   const aliquotaIss = num(nota.aliquota_iss, 0)
-  const valorIss = num(nota.valor_iss, (valorServico * aliquotaIss) / 100)
-  const dh = formatDhEmiSp()
+  // Margem contra relógio adiantado em relação à Sefin (E0008: dhEmi posterior ao processamento).
+  const dh = formatDhEmiSp(new Date(Date.now() - 60_000))
   const cnpj = onlyDigits(str(empresa.cnpj), 14)
   if (cnpj.length !== 14) throw new Error('CNPJ da empresa inválido.')
 
-  const idSeed = `${cMun}${cnpj}${serieCfg.padStart(5, '0')}${String(numero).padStart(15, '0')}`
   let unsigned: string
   let signIdAttr = ''
   const tomadorDoc = onlyDigits(str(pessoa?.cpf_cnpj))
@@ -173,22 +179,22 @@ export async function prepareNfseEnvio(
     )
   }
 
-  signIdAttr = `DPS${idSeed}`
+  signIdAttr = buildDpsId(cMun, cnpj, serieCfg, numero)
   unsigned = buildDpsXml({
-    idInfDps: idSeed,
+    tpAmb: ambiente,
     serie: serieCfg,
     nDps: numero,
     dhEmi: dh,
     cMun,
     cnpjPrestador: cnpj,
     imPrestador: im,
+    opSimpNac: opSimpNacFromRegime(str(empresa.regime_tributario), str(empresa.crt)),
     cpfCnpjTomador: tomadorDoc,
     nomeTomador: tomadorNome,
-    codigoServico,
+    cTribNac,
     descricaoServico: descricao,
     valorServico,
     aliquotaIss,
-    valorIss,
   })
 
   let signedXml = unsigned

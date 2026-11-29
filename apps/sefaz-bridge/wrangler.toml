@@ -12,6 +12,9 @@ class_name = "SefazBridgeContainer"
 image = "./Dockerfile"
 instance_type = "lite"
 max_instances = 2
+# Sefin Nacional (NFS-e) corta o handshake TLS de containers fora do Brasil; manter a saída na América do Sul.
+# Conferir com GET /diag (loc da saída + handshake por host).
+constraints = { regions = ["SAM"] }
 
 [[durable_objects.bindings]]
 name = "SEFAZ_BRIDGE"

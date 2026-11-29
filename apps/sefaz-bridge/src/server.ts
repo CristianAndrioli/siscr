@@ -62,6 +62,52 @@ app.get('/health', (c) => c.json({ ok: true, service: 'siscr-sefaz-bridge' }))
 // Teste de conexão do SISCR faz GET na URL base
 app.get('/', (c) => c.json({ ok: true, service: 'siscr-sefaz-bridge' }))
 
+/** Hosts fixos (sem parâmetro do cliente) para não virar proxy de varredura. */
+const DIAG_HOSTS = [
+  'sefin.producaorestrita.nfse.gov.br',
+  'sefin.nfse.gov.br',
+  'homologacao.nfe.fazenda.sp.gov.br',
+]
+
+function tlsHandshake(host: string): Promise<Record<string, unknown>> {
+  return new Promise((resolve) => {
+    const t0 = Date.now()
+    const socket = tls.connect({
+      host,
+      port: 443,
+      servername: host,
+      ca: TRUST_STORE,
+      minVersion: 'TLSv1.2',
+      ALPNProtocols: ['http/1.1'],
+    })
+    socket.setTimeout(15_000, () => socket.destroy(new Error('timeout')))
+    socket.once('secureConnect', () => {
+      resolve({ host, ok: true, protocol: socket.getProtocol(), ms: Date.now() - t0 })
+      socket.end()
+    })
+    socket.once('error', (e: Error & { code?: string }) => {
+      resolve({ host, ok: false, code: e.code, error: e.message, ms: Date.now() - t0 })
+    })
+  })
+}
+
+app.get('/diag', async (c) => {
+  let egress: Record<string, string> = {}
+  try {
+    const res = await fetch('https://www.cloudflare.com/cdn-cgi/trace')
+    egress = Object.fromEntries(
+      (await res.text())
+        .split('\n')
+        .map((l) => l.split('='))
+        .filter(([k]) => k === 'ip' || k === 'loc' || k === 'colo'),
+    )
+  } catch (e) {
+    egress = { error: e instanceof Error ? e.message : String(e) }
+  }
+  const handshakes = await Promise.all(DIAG_HOSTS.map(tlsHandshake))
+  return c.json({ egress, handshakes })
+})
+
 app.post('/', async (c) => {
   if (BRIDGE_TOKEN) {
     const auth = c.req.header('Authorization') || ''
@@ -143,7 +189,11 @@ app.post('/', async (c) => {
       },
     })
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'Falha no mTLS / destino'
+    const err = e as Error & { code?: string }
+    let msg = err instanceof Error ? err.message : 'Falha no mTLS / destino'
+    if (err?.code === 'ECONNRESET' && /before secure TLS connection/i.test(msg)) {
+      msg += ` — ${parsed.hostname} encerrou o handshake TLS antes de concluir (possível bloqueio do IP de saída da ponte; ver GET /diag).`
+    }
     console.error('[sefaz-bridge]', msg)
     return c.json({ error: msg }, 502)
   }
