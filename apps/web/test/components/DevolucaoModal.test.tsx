@@ -26,14 +26,14 @@ const SALDO = {
     },
   ],
   opcoesCfop: [
-    { cfop: '6202', rotulo: 'Revenda', descricao: 'Devolução de compra para comercialização' },
-    { cfop: '6411', rotulo: 'Revenda com ST', descricao: 'Devolução de compra para comercialização com ST' },
-    { cfop: '6201', rotulo: 'Industrialização', descricao: 'x' },
-    { cfop: '6410', rotulo: 'Industrialização com ST', descricao: 'x' },
-    { cfop: '6556', rotulo: 'Uso e consumo', descricao: 'Devolução de compra de material de uso ou consumo' },
-    { cfop: '6413', rotulo: 'Uso e consumo com ST', descricao: 'x' },
-    { cfop: '6553', rotulo: 'Ativo imobilizado', descricao: 'x' },
-    { cfop: '6412', rotulo: 'Ativo imobilizado com ST', descricao: 'x' },
+    { cfop: '6202', rotulo: 'Revenda', descricao: 'Devolução de compra para comercialização', st: false },
+    { cfop: '6411', rotulo: 'Revenda com ST', descricao: 'Devolução de compra para comercialização com ST', st: true },
+    { cfop: '6201', rotulo: 'Industrialização', descricao: 'x', st: false },
+    { cfop: '6410', rotulo: 'Industrialização com ST', descricao: 'x', st: true },
+    { cfop: '6556', rotulo: 'Uso e consumo', descricao: 'Devolução de compra de material de uso ou consumo', st: false },
+    { cfop: '6413', rotulo: 'Uso e consumo com ST', descricao: 'x', st: true },
+    { cfop: '6553', rotulo: 'Ativo imobilizado', descricao: 'x', st: false },
+    { cfop: '6412', rotulo: 'Ativo imobilizado com ST', descricao: 'x', st: true },
   ],
   finalidadeSugerida: 'revenda',
   mei: false,
@@ -74,6 +74,12 @@ describe('DevolucaoModal', () => {
     await userEvent.selectOptions(screen.getByLabelText(/esta compra foi para/i), 'uso_consumo')
     expect(screen.getByLabelText('CFOP do item 1')).toHaveValue('6556')
     expect(screen.getByLabelText('CFOP do item 2')).toHaveValue('6413')
+    // Cada item só oferece a família que combina com ele: sem ST (item 1) e com ST (item 2).
+    const item1 = within(screen.getByLabelText('CFOP do item 1'))
+    const item2 = within(screen.getByLabelText('CFOP do item 2'))
+    expect(item1.queryByRole('option', { name: '6411 — Revenda com ST' })).not.toBeInTheDocument()
+    expect(item2.queryByRole('option', { name: '6202 — Revenda' })).not.toBeInTheDocument()
+    expect(item2.getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['6411', '6410', '6413', '6412'])
     // Ainda dá para trocar item a item, só entre as opções válidas.
     await userEvent.selectOptions(screen.getByLabelText('CFOP do item 1'), '6553')
     expect(within(screen.getByLabelText('CFOP do item 1')).getByRole('option', { name: '6556 — Uso e consumo' })).toBeInTheDocument()

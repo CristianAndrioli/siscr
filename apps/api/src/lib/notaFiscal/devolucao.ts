@@ -18,6 +18,7 @@ import {
   finalidadeProvavel,
   itemDevolvido,
   opcoesCfopDevolucao,
+  opcoesDoItem,
   origemComSt,
   type FinalidadeCompra,
   type ItemOrigem,
@@ -327,7 +328,7 @@ export async function criarNotaDevolucao(env: Env, tenantId: string, userId: str
   const idDest = resolveIdDest({ ufEmitente: o.ufEmitente, ufDestinatario: o.ufDestinatario, codigoPaisDestinatario: o.paisDestinatario })
   const tipoOperacao = p.tipo === 'compra' ? 1 : 0
 
-  const permitidos = new Set(opcoesCfopDevolucao(p.tipo, idDest, o.crt).map((x) => x.cfop))
+  const opcoes = opcoesCfopDevolucao(p.tipo, idDest, o.crt)
   const pedidos = p.itens.filter((i) => i.quantidade > 0)
   if (!pedidos.length) throw new NotaCicloError('Informe a quantidade de pelo menos um item a devolver.')
   const vistos = new Set<number>()
@@ -343,10 +344,15 @@ export async function criarNotaDevolucao(env: Env, tenantId: string, userId: str
     }
     const sugerido = cfopDoItem(p.tipo, it, idDest, o.crt, p.finalidade ?? undefined)
     const cfop = (pedido.cfop ?? '').replace(/\D/g, '').slice(0, 4) || sugerido
-    if (!permitidos.has(cfop)) {
-      throw new NotaCicloError(
-        `Item ${it.nItem}: CFOP ${cfop} não serve para esta devolução. Use um destes: ${[...permitidos].join(', ')}.`,
-      )
+    const comSt = origemComSt(it)
+    const doItem = opcoesDoItem(opcoes, comSt)
+    if (!doItem.some((x) => x.cfop === cfop)) {
+      const motivo = !opcoes.some((x) => x.cfop === cfop)
+        ? 'não serve para esta devolução'
+        : comSt
+          ? 'é de operação sem ST, mas a compra deste item teve ICMS-ST'
+          : 'é de operação com ST, mas a compra deste item não teve ICMS-ST'
+      throw new NotaCicloError(`Item ${it.nItem}: CFOP ${cfop} ${motivo}. Use um destes: ${doItem.map((x) => x.cfop).join(', ')}.`)
     }
     itens.push({ ...itemDevolvido(it, pedido.quantidade, { crt: o.crt, cfop, tipoOperacao }), produto_id: o.produtos.get(it.nItem) ?? null })
   }

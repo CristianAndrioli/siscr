@@ -97,6 +97,10 @@ describe('devolução de compra (ao fornecedor)', () => {
     const errado = await t.api('POST', `${FAT}/devolucoes`, { tipo: 'compra', origemId: e.id, itens: [{ nItem: 2, quantidade: 1, cfop: '5202' }] })
     expect(errado.status).toBe(400)
     expect(errado.body.error).toMatch(/CFOP 5202 não serve/)
+    // CFOP com ST em item cuja compra não teve ST → 400.
+    const st = await t.api('POST', `${FAT}/devolucoes`, { tipo: 'compra', origemId: e.id, itens: [{ nItem: 2, quantidade: 1, cfop: '6411' }] })
+    expect(st.status).toBe(400)
+    expect(st.body.error).toMatch(/CFOP 6411 é de operação com ST, mas a compra deste item não teve ICMS-ST.*6202, 6201, 6556, 6553/)
     // Finalidade "uso e consumo" sem CFOP informado → 6556 no item.
     const uso = await t.api('POST', `${FAT}/devolucoes`, { tipo: 'compra', origemId: e.id, finalidade: 'uso_consumo', itens: [{ nItem: 2, quantidade: 1 }] })
     expect(uso.status, JSON.stringify(uso.body)).toBe(201)
@@ -126,6 +130,7 @@ describe('devolução de compra (ao fornecedor)', () => {
     expect(tag(xml, 'tpNF')).toBe('1')
     expect(xml).toContain(`<NFref><refNFe>${CHAVE_ENTRADA}</refNFe></NFref>`)
     expect(tag(xml, 'CFOP')).toBe('6202')
+    expect(xml).toContain('<indIEDest>1</indIEDest><IE>9012345678</IE></dest>')
     expect(xml).toContain('<tPag>90</tPag><vPag>0.00</vPag>')
     expect(xml).toContain(`Devolução referente à NF-e nº 4567, série 1 de 20/11/2026, chave ${CHAVE_ENTRADA}. Motivo: Peças com defeito`)
     expect(tx).toMatchObject({ status: 'emitida', faturamento: { ok: true, devolucao: { abatido: 50, credito: 0 } } })

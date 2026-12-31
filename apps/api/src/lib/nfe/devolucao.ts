@@ -65,7 +65,10 @@ const DESCRICAO_ENTRADA: [string, string, string][] = [
   ['553', 'Ativo imobilizado', 'Devolução de venda de bem do ativo imobilizado'],
 ]
 
-export type OpcaoCfop = { cfop: string; rotulo: string; descricao: string }
+/** st: é CFOP de operação com mercadoria sujeita a ST (x410–x413). */
+export type OpcaoCfop = { cfop: string; rotulo: string; descricao: string; st: boolean }
+
+const SUFIXOS_ST = new Set(['410', '411', '412', '413'])
 
 const valido = (d: string, sufixo: string) => SUFIXOS_DEVOLUCAO[d]!.includes(sufixo)
 
@@ -74,8 +77,17 @@ export function opcoesCfopDevolucao(tipo: 'compra' | 'venda', idDest: IdDest, cr
   const d = tipo === 'compra' ? digitoSaida(idDest) : digitoEntrada(idDest)
   const tabela = tipo === 'compra' ? DESCRICAO_SAIDA : DESCRICAO_ENTRADA
   return tabela
-    .map(([sufixo, rotulo, descricao]) => ({ cfop: `${d}${sufixo}`, rotulo, descricao }))
+    .map(([sufixo, rotulo, descricao]) => ({ cfop: `${d}${sufixo}`, rotulo, descricao, st: SUFIXOS_ST.has(sufixo) }))
     .filter((o) => valido(d, o.cfop.slice(1)) && (crt !== '4' || CFOP_DEVOLUCAO_MEI.has(o.cfop)))
+}
+
+/**
+ * Opções que combinam com o item: com ST na origem, só as variantes com ST; sem ST, só as sem ST.
+ * Se não existir opção da família certa (exterior, MEI), valem todas.
+ */
+export function opcoesDoItem(opcoes: OpcaoCfop[], comSt: boolean): OpcaoCfop[] {
+  const f = opcoes.filter((o) => o.st === comSt)
+  return f.length ? f : opcoes
 }
 
 /** O item de origem veio com ICMS-ST (pelo CFOP do emitente ou pelo grupo de ICMS do XML). */

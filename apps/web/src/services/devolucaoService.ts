@@ -16,6 +16,14 @@ export interface OpcaoCfop {
   cfop: string;
   rotulo: string;
   descricao: string;
+  /** CFOP de operação com mercadoria sujeita a ST (x410–x413). */
+  st: boolean;
+}
+
+/** Opções que combinam com o item: com ST na origem só as com ST; sem ST só as sem ST (se houver). */
+export function opcoesDoItem(opcoes: OpcaoCfop[], comSt: boolean): OpcaoCfop[] {
+  const f = opcoes.filter((o) => o.st === comSt);
+  return f.length ? f : opcoes;
 }
 
 export interface ItemSaldoDevolucao {

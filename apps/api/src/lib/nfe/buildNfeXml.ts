@@ -178,9 +178,12 @@ function destBlock(d: DestinatarioXml): string {
       ? `<CPF>${onlyDigits(d.cpfCnpj, 11).padStart(11, '0')}</CPF>`
       : `<CNPJ>${normalizarCnpj(d.cpfCnpj)}</CNPJ>`
   const indIe = d.indIeDest || '9'
+  // Contribuinte (indIEDest 1) leva a IE só com dígitos (TIeDestNaoIsento); sem ela, rejeição 232.
+  // Isento (2) não informa IE; não contribuinte (9) também não.
+  const ie = indIe === '1' ? onlyDigits(d.ie ?? '', 14) : ''
   return (
     `<dest>${doc}<xNome>${xmlEscape(lim(d.nome, 60))}</xNome>${enderDest(d)}` +
-    `<indIEDest>${indIe}</indIEDest></dest>`
+    `<indIEDest>${indIe}</indIEDest>${ie ? `<IE>${ie}</IE>` : ''}</dest>`
   )
 }
 

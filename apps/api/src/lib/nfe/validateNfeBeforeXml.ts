@@ -69,6 +69,13 @@ export function validateNfeBeforeXml(input: {
     if (pais === '1058' && puf !== 'EX' && pcod.length !== 7) {
       errors.push('Código IBGE do município do destinatário deve ter 7 dígitos (cadastro da pessoa).')
     }
+    // Contribuinte do ICMS (indIEDest 1) precisa da IE no XML (rejeição 232).
+    if (str(p.ind_ie_dest) === '1') {
+      const ie = onlyDigits(str(p.inscricao_estadual), 14)
+      if (ie.length < 2) {
+        errors.push('Destinatário marcado como contribuinte do ICMS sem Inscrição Estadual: informe a IE no cadastro da pessoa (ou marque como isento/não contribuinte).')
+      }
+    }
   }
 
   if (input.itens.length === 0) {

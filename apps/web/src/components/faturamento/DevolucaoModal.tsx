@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   criarDevolucao,
   FINALIDADES_COMPRA,
+  opcoesDoItem,
   saldoDevolucao,
   type FinalidadeCompra,
   type SaldoDevolucao,
@@ -61,8 +62,11 @@ export function DevolucaoModal({
     [dados, qtd],
   );
   const opcoes = dados?.opcoesCfop ?? [];
-  const permitido = (c: string | undefined) => opcoes.some((o) => o.cfop === c);
-  const invalido = escolhidos.some((x) => x.q > x.item.saldo + 1e-9) || escolhidos.some((x) => !permitido(cfop[x.item.nItem]));
+  // Cada item só oferece a família de CFOP que combina com ele (com ou sem ST na compra).
+  const opcoesItem = (comSt: boolean) => opcoesDoItem(opcoes, comSt);
+  const permitido = (c: string | undefined, comSt: boolean) => opcoesItem(comSt).some((o) => o.cfop === c);
+  const invalido =
+    escolhidos.some((x) => x.q > x.item.saldo + 1e-9) || escolhidos.some((x) => !permitido(cfop[x.item.nItem], x.item.comSt));
 
   /** Troca a finalidade da compra: recalcula o CFOP de todos os itens (com ST onde a origem tinha). */
   const trocarFinalidade = (f: FinalidadeCompra) => {
@@ -195,8 +199,8 @@ export function DevolucaoModal({
                             className="max-w-[210px] border rounded px-1.5 py-1 text-xs bg-white dark:bg-slate-800 dark:border-slate-600"
                             aria-label={`CFOP do item ${i.nItem}`}
                           >
-                            {!permitido(cfop[i.nItem]) && <option value={cfop[i.nItem] ?? ''}>{cfop[i.nItem] || 'Escolha'}</option>}
-                            {opcoes.map((o) => (
+                            {!permitido(cfop[i.nItem], i.comSt) && <option value={cfop[i.nItem] ?? ''}>{cfop[i.nItem] || 'Escolha'}</option>}
+                            {opcoesItem(i.comSt).map((o) => (
                               <option key={o.cfop} value={o.cfop} title={o.descricao}>
                                 {o.cfop} — {o.rotulo}
                               </option>

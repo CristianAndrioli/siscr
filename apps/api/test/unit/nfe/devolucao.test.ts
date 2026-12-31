@@ -7,6 +7,7 @@ import {
   finalidadeProvavel,
   itemDevolvido,
   opcoesCfopDevolucao,
+  opcoesDoItem,
   origemComSt,
   lerNfeOrigem,
   textoReferencia,
@@ -15,6 +16,7 @@ import {
 import { ajustarCfop } from '../../../src/lib/nfe/operacaoDestino'
 import { signNfeXmlWithA1 } from '../../../src/lib/nfe/signNfeXml'
 import { tributosDaLinha } from '../../../src/lib/nfe/tributosItem'
+import { validateNfeBeforeXml } from '../../../src/lib/nfe/validateNfeBeforeXml'
 import { validateNfeXmlDocumento } from '../../../src/lib/nfe/validateNfeXmlDocumento'
 import { CHAVE_NFE_TESTE, nfeInput } from '../../helpers/nfeInput'
 import { makeTestPfx, type TestPfx } from '../../helpers/pfx'
@@ -92,10 +94,16 @@ describe('CFOP sugerido', () => {
   it('opções da tela: só CFOPs válidos para o destino, com descrição; MEI só x202', () => {
     const interna = opcoesCfopDevolucao('compra', '1', '1')
     expect(interna.map((o) => o.cfop)).toEqual(['5202', '5411', '5201', '5410', '5556', '5413', '5553', '5412'])
-    expect(interna.find((o) => o.cfop === '5556')).toEqual({ cfop: '5556', rotulo: 'Uso e consumo', descricao: 'Devolução de compra de material de uso ou consumo' })
+    expect(interna.find((o) => o.cfop === '5556')).toEqual({ cfop: '5556', rotulo: 'Uso e consumo', descricao: 'Devolução de compra de material de uso ou consumo', st: false })
     expect(opcoesCfopDevolucao('compra', '3', '1').map((o) => o.cfop)).toEqual(['7202', '7201', '7556', '7553'])
     expect(opcoesCfopDevolucao('compra', '2', '4').map((o) => o.cfop)).toEqual(['6202'])
     expect(opcoesCfopDevolucao('venda', '2', '4').map((o) => o.cfop)).toEqual(['2202', '2553'])
+    // Cada item só vê a família que combina com ele (com ou sem ST na compra).
+    expect(opcoesDoItem(interna, true).map((o) => o.cfop)).toEqual(['5411', '5410', '5413', '5412'])
+    expect(opcoesDoItem(interna, false).map((o) => o.cfop)).toEqual(['5202', '5201', '5556', '5553'])
+    // Exterior e MEI não têm variante com ST: valem todas as opções.
+    expect(opcoesDoItem(opcoesCfopDevolucao('compra', '3', '1'), true).map((o) => o.cfop)).toEqual(['7202', '7201', '7556', '7553'])
+    expect(opcoesDoItem(opcoesCfopDevolucao('compra', '1', '4'), true).map((o) => o.cfop)).toEqual(['5202'])
     // Toda opção oferecida passa nas regras de devolução da Sefaz.
     for (const o of [...interna, ...opcoesCfopDevolucao('venda', '1', '1')]) {
       expect(errosRegrasDevolucao({ finalidade: 4, tipoOperacao: o.cfop.startsWith('5') ? 1 : 0, chaveReferenciada: CHAVE_ORIGEM, crt: '1', cfops: [o.cfop] })).toEqual([])
@@ -138,6 +146,28 @@ describe('nota de origem e item devolvido', () => {
   })
 })
 
+describe('IE do destinatário', () => {
+  const pessoa = { tipo: 'PJ', cpf_cnpj: '11222333000181', logradouro: 'Rua A', numero: '1', bairro: 'Centro', cidade: 'São Paulo', uf: 'SP', cep: '01001000', codigo_municipio: '3550308' }
+  const empresa = { cnpj: '14605209000193', logradouro: 'Rua A', numero: '1', bairro: 'Centro', cidade: 'São Paulo', uf: 'SP', cep: '01001000', codigo_municipio: '3550308' }
+  const itens = [{ cfop: '5102', ncm: '84713012', quantidade: 1, valor_unitario: 10, icms_csosn: '102', pis_cst: '49', cofins_cst: '49' }]
+
+  it('contribuinte (indIEDest 1) leva a IE só com dígitos; isento e não contribuinte não levam', () => {
+    const base = nfeInput()
+    const xml = (indIeDest: string, ie: string | null) => buildNfeXmlUnsigned({ ...base, dest: { ...base.dest!, indIeDest, ie } })
+    expect(xml('1', '110.042.490.114')).toContain('<indIEDest>1</indIEDest><IE>110042490114</IE></dest>')
+    expect(xml('2', null)).toContain('<indIEDest>2</indIEDest></dest>')
+    expect(xml('9', '123')).toContain('<indIEDest>9</indIEDest></dest>')
+  })
+
+  it('contribuinte sem IE no cadastro é recusado antes de gerar o XML', () => {
+    const r = validateNfeBeforeXml({ empresa, filial: null, pessoa: { ...pessoa, ind_ie_dest: '1', inscricao_estadual: '' }, itens })
+    expect(r.ok).toBe(false)
+    expect(r.ok ? [] : r.errors.join(' ')).toMatch(/contribuinte do ICMS sem Inscrição Estadual/)
+    const ok = validateNfeBeforeXml({ empresa, filial: null, pessoa: { ...pessoa, ind_ie_dest: '1', inscricao_estadual: '110.042.490.114' }, itens })
+    expect(ok.ok ? [] : ok.errors.filter((e) => /Inscrição Estadual/.test(e))).toEqual([])
+  })
+})
+
 describe('XML da devolução × XSD oficial (PL 010i)', () => {
   let pfx: TestPfx
   beforeAll(() => {
@@ -170,6 +200,8 @@ describe('XML da devolução × XSD oficial (PL 010i)', () => {
     })
     expect(xml).toContain(`<verProc>SISCR1.0</verProc><NFref><refNFe>${CHAVE_ORIGEM}</refNFe></NFref></ide>`)
     expect(xml).toContain('<finNFe>4</finNFe>')
+    // Fornecedor contribuinte leva a IE (sem ela, rejeição 232).
+    expect(xml).toContain('<indIEDest>1</indIEDest><IE>110042490114</IE></dest>')
     expect(xml).toContain('<ICMSSN900><orig>0</orig><CSOSN>900</CSOSN><modBC>3</modBC><vBC>48.00</vBC><pICMS>18.00</pICMS><vICMS>8.64</vICMS><modBCST>4</modBCST><pMVAST>40.00</pMVAST><vBCST>67.20</vBCST><pICMSST>18.00</pICMSST><vICMSST>3.46</vICMSST></ICMSSN900>')
     expect(xml).toContain('<impostoDevol><pDevol>40.00</pDevol><IPI><vIPIDevol>2.40</vIPIDevol></IPI></impostoDevol>')
     expect(xml).toContain('<vBCST>67.20</vBCST><vST>3.46</vST>')
