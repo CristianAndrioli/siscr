@@ -26,6 +26,7 @@ import {
   type IdDest,
 } from './operacaoDestino'
 import { normalizarCnpj, tipoDocumento } from '../documento'
+import { tributosDaLinha } from './tributosItem'
 
 export type PrepareNfeResult = {
   chaveAcesso: string
@@ -141,7 +142,7 @@ export async function prepareNfeEnvio(
 
   const { results: itensRows } = await db
     .prepare(
-      `SELECT ni.*, pr.codigo as produto_codigo
+      `SELECT ni.*, pr.codigo as produto_codigo, pr.cest as produto_cest
        FROM nota_fiscal_itens ni
        LEFT JOIN produtos pr ON pr.id = ni.produto_id
        WHERE ni.nota_fiscal_id = ? ORDER BY ni.created_at`,
@@ -271,11 +272,9 @@ export async function prepareNfeEnvio(
       quantidade: q,
       valorUnitario: vu,
       desconto: desc,
-      valorTotal: vt,
       origem: num(ni.origem, 0),
-      icmsCsosn: str(ni.icms_csosn) || null,
-      pisCst: str(ni.pis_cst) || null,
-      cofinsCst: str(ni.cofins_cst) || null,
+      cest: str(ni.produto_cest) || null,
+      ...tributosDaLinha(ni, vt),
     })
   }
 
@@ -327,6 +326,7 @@ export async function prepareNfeEnvio(
     formaPagamento: str(nota.forma_pagamento) || '99',
     valorTotalNota,
     valorDescontoGlobal: vDescGlobal,
+    informacoesComplementares: str(nota.observacoes) || null,
   }
 
   let xml = buildNfeXmlUnsigned(input)

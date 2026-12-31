@@ -14,7 +14,7 @@ import { validateNfeXmlDocumento } from '../../../src/lib/nfe/validateNfeXmlDocu
 import { fakeBridge, type FakeBridge } from '../../helpers/fakeBridge'
 import { fakeEnv } from '../../helpers/fakeEnv'
 import { makeTestPfx, type TestPfx } from '../../helpers/pfx'
-import { nfeInput } from './buildNfeXml.test'
+import { nfeInput } from '../../helpers/nfeInput'
 
 const CHAVE = '35261114605209000193550010000000121000000123'
 let pfx: TestPfx

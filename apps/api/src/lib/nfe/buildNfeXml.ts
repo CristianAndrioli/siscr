@@ -1,5 +1,6 @@
 import { xmlEscape, onlyDigits } from './xmlEscape'
 import { normalizarCnpj } from '../documento'
+import { montarTributosItem, textoSimplesNacional, type TributosItem, type TributosItemInput } from './tributosItem'
 
 const NS = 'http://www.portalfiscal.inf.br/nfe'
 
@@ -62,10 +63,9 @@ export type ItemXml = {
   desconto: number
   valorTotal: number
   origem: number
-  icmsCsosn?: string | null
-  pisCst?: string | null
-  cofinsCst?: string | null
-}
+  /** CEST (7 dígitos), do cadastro do produto. */
+  cest?: string | null
+} & Omit<TributosItemInput, 'valorTotal'>
 
 export type IdeXml = {
   cUF: string
@@ -157,27 +157,19 @@ function destBlock(d: DestinatarioXml): string {
   )
 }
 
-function detItemFixed(it: ItemXml, crt: string): string {
+function detItemFixed(it: ItemXml, trib: TributosItem): string {
   const q = it.quantidade.toFixed(4)
   const vu = it.valorUnitario.toFixed(2)
   const vd = it.desconto.toFixed(2)
   const vp = it.valorTotal.toFixed(2)
   const ncm = onlyDigits(it.ncm || '99999999', 8).padStart(8, '0')
   const cfop = onlyDigits(it.cfop || '5102', 4).padStart(4, '0')
-  const orig = String(it.origem ?? 0)
-  const allowedCsosn = new Set(['101', '102', '103', '201', '202', '203', '300', '400', '500', '900'])
-  let csosn = (it.icmsCsosn || '102').replace(/\D/g, '').padStart(3, '0').slice(-3)
-  if (!allowedCsosn.has(csosn)) csosn = '102'
-  const pisCst = (it.pisCst || '07').replace(/\D/g, '').padStart(2, '0').slice(-2)
-  const cofCst = (it.cofinsCst || '07').replace(/\D/g, '').padStart(2, '0').slice(-2)
-
-  // CRT 1/2 (Simples): grupos ICMSSN*; CRT 3: ICMS00/10/...
-  const isSimples = crt === '1' || crt === '2'
-  const icmsTag = isSimples ? `ICMSSN${csosn}` : `ICMS00`
+  const cest = onlyDigits(it.cest ?? '', 7)
+  const cestXml = cest.length === 7 ? `<CEST>${cest}</CEST>` : ''
 
   // Ordem prod (leiaute 4.00): … vProd → cEANTrib → uTrib → qTrib → vUnTrib → vDesc? → indTot
   const vDescXml = parseFloat(vd) > 0 ? `<vDesc>${vd}</vDesc>` : ''
-  return `<det nItem="${it.nItem}"><prod><cProd>${xmlEscape(lim(it.cProd, 60))}</cProd><cEAN>SEM GTIN</cEAN><xProd>${xmlEscape(lim(it.descricao, 120))}</xProd><NCM>${ncm}</NCM><CFOP>${cfop}</CFOP><uCom>${xmlEscape(lim(it.unidade || 'UN', 6))}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${vp}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>${xmlEscape(lim(it.unidade || 'UN', 6))}</uTrib><qTrib>${q}</qTrib><vUnTrib>${vu}</vUnTrib>${vDescXml}<indTot>1</indTot></prod><imposto><ICMS><${icmsTag}><orig>${orig}</orig>${isSimples ? `<CSOSN>${csosn}</CSOSN>` : `<CST>00</CST><modBC>3</modBC><vBC>0.00</vBC><pICMS>0.00</pICMS><vICMS>0.00</vICMS>`}</${icmsTag}></ICMS><PIS><PISNT><CST>${pisCst}</CST></PISNT></PIS><COFINS><COFINSNT><CST>${cofCst}</CST></COFINSNT></COFINS></imposto></det>`
+  return `<det nItem="${it.nItem}"><prod><cProd>${xmlEscape(lim(it.cProd, 60))}</cProd><cEAN>SEM GTIN</cEAN><xProd>${xmlEscape(lim(it.descricao, 120))}</xProd><NCM>${ncm}</NCM>${cestXml}<CFOP>${cfop}</CFOP><uCom>${xmlEscape(lim(it.unidade || 'UN', 6))}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${vp}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>${xmlEscape(lim(it.unidade || 'UN', 6))}</uTrib><qTrib>${q}</qTrib><vUnTrib>${vu}</vUnTrib>${vDescXml}<indTot>1</indTot></prod><imposto>${trib.icmsXml}${trib.pisXml}${trib.cofinsXml}</imposto></det>`
 }
 
 function ideBlock(i: IdeXml): string {
@@ -206,9 +198,11 @@ function ideBlock(i: IdeXml): string {
   )
 }
 
-function totalBlock(vProd: string, vNF: string, vDesc: string): string {
+type TotaisTrib = { vBC: number; vICMS: number; vPIS: number; vCOFINS: number }
+
+function totalBlock(vProd: string, vNF: string, vDesc: string, t: TotaisTrib): string {
   const z = '0.00'
-  return `<total><ICMSTot><vBC>${z}</vBC><vICMS>${z}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${z}</vBCST><vST>${z}</vST><vFCPST>${z}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${z}</vIPIDevol><vPIS>${z}</vPIS><vCOFINS>${z}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot></total>`
+  return `<total><ICMSTot><vBC>${t.vBC.toFixed(2)}</vBC><vICMS>${t.vICMS.toFixed(2)}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${z}</vBCST><vST>${z}</vST><vFCPST>${z}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${z}</vIPIDevol><vPIS>${t.vPIS.toFixed(2)}</vPIS><vCOFINS>${t.vCOFINS.toFixed(2)}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot></total>`
 }
 
 function transpBlock(modFrete: number): string {
@@ -233,6 +227,8 @@ export type BuildNfeXmlInput = {
   valorTotalNota: number
   /** Desconto global da nota (ICMSTot/vDesc). */
   valorDescontoGlobal: number
+  /** Observações da nota (vão para infAdic/infCpl, junto do texto do Simples). */
+  informacoesComplementares?: string | null
 }
 
 function respTecBlock(emitCnpj: string): string {
@@ -257,13 +253,23 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const vNF = input.valorTotalNota.toFixed(2)
   const vDesc = input.valorDescontoGlobal.toFixed(2)
   const crt = (input.emit.crt || '1').replace(/\D/g, '').slice(0, 1) || '1'
-  const dets = input.itens.map((it) => detItemFixed(it, crt)).join('')
+  const tribs = input.itens.map((it) => montarTributosItem(it, String(it.origem ?? 0), crt))
+  const dets = input.itens.map((it, i) => detItemFixed(it, tribs[i]!)).join('')
+  const soma = (k: keyof TotaisTrib) => Math.round(tribs.reduce((s, t) => s + t[k], 0) * 100) / 100
+  const totais: TotaisTrib = { vBC: soma('vBC'), vICMS: soma('vICMS'), vPIS: soma('vPIS'), vCOFINS: soma('vCOFINS') }
+  const infCpl = [textoSimplesNacional(crt, tribs), (input.informacoesComplementares ?? '').trim()]
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .slice(0, 5000)
+  const infAdicXml = infCpl ? `<infAdic><infCpl>${xmlEscape(infCpl)}</infCpl></infAdic>` : ''
   const destXml = input.dest ? destBlock(input.dest) : ''
 
   const infNFe =
     `<infNFe versao="4.00" Id="${idAttr}">` +
     `${ideBlock(input.ide)}${emitBlock(input.emit)}${destXml}${dets}` +
-    `${totalBlock(vProd, vNF, vDesc)}${transpBlock(input.modFrete)}${pagBlock(input.formaPagamento, vNF)}` +
+    `${totalBlock(vProd, vNF, vDesc, totais)}${transpBlock(input.modFrete)}${pagBlock(input.formaPagamento, vNF)}` +
+    infAdicXml +
     `${respTecBlock(input.emit.cnpj)}` +
     `</infNFe>`
 

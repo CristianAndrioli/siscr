@@ -1,5 +1,6 @@
 import { onlyDigits } from './xmlEscape'
 import { tipoDocumento } from '../documento'
+import { errosTributosItem, tributosDaLinha } from './tributosItem'
 
 function str(v: unknown): string {
   return v == null ? '' : String(v)
@@ -18,6 +19,7 @@ export function validateNfeBeforeXml(input: {
   const errors: string[] = []
   const emp = input.empresa
   const fil = input.filial
+  const crt = str(emp.crt).replace(/\D/g, '').slice(0, 1) || '1'
 
   const logr = str(fil?.logradouro) || str(emp.logradouro)
   const num = str(fil?.numero) || str(emp.numero)
@@ -85,6 +87,10 @@ export function validateNfeBeforeXml(input: {
     }
     if (!Number.isFinite(q) || q <= 0) {
       errors.push(`Item ${i + 1}: quantidade deve ser maior que zero.`)
+    }
+    const vt = Number(ni.valor_total)
+    for (const e of errosTributosItem(tributosDaLinha(ni, Number.isFinite(vt) ? vt : 0), crt)) {
+      errors.push(`Item ${i + 1}: ${e}`)
     }
   }
 

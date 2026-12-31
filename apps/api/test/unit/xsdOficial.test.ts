@@ -13,7 +13,7 @@ import { buildPedRegEventoCancelamento } from '../../src/lib/nfse/buildPedRegEve
 import { signXmlEnvelopedWithA1 } from '../../src/lib/nfse/signNfseXml'
 import { makeTestPfx, type TestPfx } from '../helpers/pfx'
 import { validarXsd } from '../helpers/xsd'
-import { nfeInput } from './nfe/buildNfeXml.test'
+import { nfeInput } from '../helpers/nfeInput'
 
 const CNPJ_ALFA = '12ABC34501DE35'
 const CLIENTE_ALFA = 'AB12CD34EF56' + calcularDvCnpj('AB12CD34EF56')

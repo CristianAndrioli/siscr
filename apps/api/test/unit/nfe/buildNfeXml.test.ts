@@ -1,42 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { buildNfeXmlUnsigned, type BuildNfeXmlInput } from '../../../src/lib/nfe/buildNfeXml'
+import { buildNfeXmlUnsigned } from '../../../src/lib/nfe/buildNfeXml'
+import { CHAVE_NFE_TESTE, nfeInput } from '../../helpers/nfeInput'
 import {
   formatNfeXmlValidationErrors,
   validateNfeXmlDocumento,
 } from '../../../src/lib/nfe/validateNfeXmlDocumento'
 
-const CHAVE = '35261114605209000193550010000000121000000123'
+const CHAVE = CHAVE_NFE_TESTE
 
-export function nfeInput(over: Partial<BuildNfeXmlInput> = {}): BuildNfeXmlInput {
-  return {
-    chave44: CHAVE,
-    ide: {
-      cUF: '35', cNF: '00000012', natOp: 'Venda de mercadorias', mod: '55', serie: '1', nNF: '12',
-      dhEmi: '2026-11-29T10:00:00-03:00', tpNF: '1', idDest: '1', cMunFG: '3550308', tpImp: '1',
-      tpEmis: '1', cDV: '3', tpAmb: '2', finNFe: '1', indFinal: '1', indPres: '1', verProc: 'SISCR1.0',
-    },
-    emit: {
-      cnpj: '14.605.209/0001-93', razaoSocial: 'Empresa Teste LTDA', nomeFantasia: 'Empresa Teste', ie: '123.456.789.110',
-      crt: '1', logradouro: 'Rua A', numero: '10', bairro: 'Centro', codigoMunicipio: '3550308',
-      cidade: 'São Paulo', uf: 'sp', cep: '01310-100',
-    },
-    dest: {
-      tipo: 'PJ', nome: 'Cliente & Cia', cpfCnpj: '11.222.333/0001-81', indIeDest: '9', logradouro: 'Av B',
-      numero: '200', bairro: 'Bela Vista', codigoMunicipio: '3550308', cidade: 'São Paulo', uf: 'SP', cep: '01310200',
-    },
-    itens: [
-      { nItem: 1, cProd: 'P1', descricao: 'Produto 1', ncm: '8471.30.12', cfop: '5102', unidade: 'UN', quantidade: 2,
-        valorUnitario: 50, desconto: 0, valorTotal: 100, origem: 0, icmsCsosn: '102', pisCst: '07', cofinsCst: '07' },
-      { nItem: 2, cProd: 'P2', descricao: 'Produto 2', ncm: '84713012', cfop: '5102', unidade: 'CX', quantidade: 1,
-        valorUnitario: 30, desconto: 5, valorTotal: 25, origem: 1 },
-    ],
-    modFrete: 9,
-    formaPagamento: '1',
-    valorTotalNota: 125,
-    valorDescontoGlobal: 0,
-    ...over,
-  }
-}
+/** Itens de regime normal (CRT 3) com ICMS 18% e PIS/COFINS cumulativos. */
+const itensRegimeNormal = () =>
+  nfeInput().itens.map((i) => ({ ...i, icmsCst: '00', icmsAliquota: 18, pisCst: '01', pisAliquota: 0.65, cofinsCst: '01', cofinsAliquota: 3 }))
 
 const tag = (xml: string, name: string) => xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1]
 
@@ -87,12 +61,11 @@ describe('buildNfeXmlUnsigned', () => {
     expect(det2).toContain('<orig>1</orig>')
   })
 
-  it('CSOSN fora da tabela cai para 102; CRT 3 usa ICMS00', () => {
+  it('CSOSN fora da tabela é recusado (não vira 102 em silêncio); CRT 3 usa o CST do item', () => {
     const it0 = nfeInput().itens[0]!
-    const x = buildNfeXmlUnsigned(nfeInput({ itens: [{ ...it0, icmsCsosn: '999' }] }))
-    expect(x).toContain('<ICMSSN102>')
-    const normal = buildNfeXmlUnsigned(nfeInput({ emit: { ...nfeInput().emit, crt: '3' } }))
-    expect(normal).toContain('<ICMS00><orig>0</orig><CST>00</CST>')
+    expect(() => buildNfeXmlUnsigned(nfeInput({ itens: [{ ...it0, icmsCsosn: '999' }] }))).toThrow(/CSOSN 999/)
+    const normal = buildNfeXmlUnsigned(nfeInput({ emit: { ...nfeInput().emit, crt: '3' }, itens: itensRegimeNormal() }))
+    expect(normal).toContain('<ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC><vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS00>')
     expect(validateNfeXmlDocumento(normal).ok).toBe(true)
   })
 
@@ -170,7 +143,7 @@ describe('validateNfeXmlDocumento — rejeições locais', () => {
   })
 
   it('regime normal rejeita grupo desconhecido', () => {
-    const normal = buildNfeXmlUnsigned(nfeInput({ emit: { ...nfeInput().emit, crt: '3' } }))
+    const normal = buildNfeXmlUnsigned(nfeInput({ emit: { ...nfeInput().emit, crt: '3' }, itens: itensRegimeNormal() }))
     expect(erros(normal.replace(/ICMS00/g, 'ICMS99'))).toContain('/NFe/infNFe/det[1]/imposto/ICMS/ICMS99')
   })
 

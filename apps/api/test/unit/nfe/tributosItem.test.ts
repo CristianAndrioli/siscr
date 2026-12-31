@@ -1,0 +1,169 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { buildNfeXmlUnsigned, type BuildNfeXmlInput, type ItemXml } from '../../../src/lib/nfe/buildNfeXml'
+import { signNfeXmlWithA1 } from '../../../src/lib/nfe/signNfeXml'
+import {
+  errosTributosItem,
+  montarTributosItem,
+  textoSimplesNacional,
+  tributosDaLinha,
+} from '../../../src/lib/nfe/tributosItem'
+import { validateNfeBeforeXml } from '../../../src/lib/nfe/validateNfeBeforeXml'
+import { validateNfeXmlDocumento } from '../../../src/lib/nfe/validateNfeXmlDocumento'
+import { CHAVE_NFE_TESTE, nfeInput } from '../../helpers/nfeInput'
+import { makeTestPfx, type TestPfx } from '../../helpers/pfx'
+import { validarXsd } from '../../helpers/xsd'
+
+let pfx: TestPfx
+beforeAll(() => {
+  pfx = makeTestPfx()
+})
+
+const item0 = (): ItemXml => nfeInput().itens[0]! // vProd 100,00
+
+/** NF-e assinada com um item e CRT dados, validada no XSD oficial (PL 010i). */
+async function xsdComItem(over: Partial<ItemXml>, crt = '1', extra: Partial<BuildNfeXmlInput> = {}) {
+  const base = nfeInput()
+  const xml = buildNfeXmlUnsigned({
+    ...base,
+    emit: { ...base.emit, crt },
+    itens: [{ ...item0(), ...over }],
+    valorTotalNota: 100,
+    ...extra,
+  })
+  const assinado = await signNfeXmlWithA1(xml, CHAVE_NFE_TESTE, pfx.pfxBytes, pfx.password)
+  return { xml, erros: await validarXsd(assinado, 'nfe', 'nfe_v4.00.xsd'), local: validateNfeXmlDocumento(xml) }
+}
+
+const tag = (xml: string, name: string) => xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1]
+
+describe('Simples Nacional (CSOSN) × XSD oficial', () => {
+  it.each(['102', '103', '300', '400'])('CSOSN %s usa o grupo ICMSSN102', async (csosn) => {
+    const r = await xsdComItem({ icmsCsosn: csosn })
+    expect(r.xml).toContain(`<ICMSSN102><orig>0</orig><CSOSN>${csosn}</CSOSN></ICMSSN102>`)
+    expect(r.erros).toEqual([])
+    expect(r.local.errors).toEqual([])
+  })
+
+  it('CSOSN 101: crédito de ICMS no item e no infCpl', async () => {
+    const r = await xsdComItem({ icmsCsosn: '101', icmsCreditoAliquota: 2.56 })
+    expect(r.xml).toContain('<ICMSSN101><orig>0</orig><CSOSN>101</CSOSN><pCredSN>2.56</pCredSN><vCredICMSSN>2.56</vCredICMSSN></ICMSSN101>')
+    expect(r.xml).toContain('CREDITO DE ICMS NO VALOR DE R$ 2,56; CORRESPONDENTE A ALIQUOTA DE 2,56%')
+    expect(r.erros).toEqual([])
+  })
+
+  it('CSOSN 500 e 900 (com e sem operação própria)', async () => {
+    expect((await xsdComItem({ icmsCsosn: '500' })).erros).toEqual([])
+    expect((await xsdComItem({ icmsCsosn: '900' })).erros).toEqual([])
+    const r = await xsdComItem({ icmsCsosn: '900', icmsAliquota: 12, icmsCreditoAliquota: 1.5 })
+    expect(r.xml).toContain('<vBC>100.00</vBC><pICMS>12.00</pICMS><vICMS>12.00</vICMS><pCredSN>1.50</pCredSN><vCredICMSSN>1.50</vCredICMSSN>')
+    expect(tag(r.xml.match(/<ICMSTot>.*<\/ICMSTot>/)![0], 'vICMS')).toBe('12.00')
+    expect(r.erros).toEqual([])
+  })
+
+  it('texto do Simples sempre no infCpl, junto das observações da nota', async () => {
+    const r = await xsdComItem({}, '1', { informacoesComplementares: 'Pedido 123 & entrega <rápida>' })
+    expect(r.xml).toContain('<infAdic><infCpl>DOCUMENTO EMITIDO POR ME OU EPP OPTANTE PELO SIMPLES NACIONAL.')
+    expect(r.xml).toContain('Pedido 123 &amp; entrega &lt;rápida&gt;</infCpl></infAdic>')
+    expect(r.erros).toEqual([])
+  })
+
+  it('CSOSN com ST, fora da tabela e 101 sem crédito são recusados com mensagem', () => {
+    expect(errosTributosItem({ valorTotal: 100, icmsCsosn: '201' }, '1')[0]).toMatch(/substituição tributária/)
+    expect(errosTributosItem({ valorTotal: 100, icmsCsosn: '999' }, '1')[0]).toMatch(/inválido/)
+    expect(errosTributosItem({ valorTotal: 100, icmsCsosn: '101' }, '1')[0]).toMatch(/pCredSN/)
+    expect(() => montarTributosItem({ valorTotal: 100, icmsCsosn: '202' }, '0', '4')).toThrow(/202/)
+  })
+})
+
+describe('regime normal (CST) × XSD oficial', () => {
+  it('CST 00 com alíquota: base = valor do item, ICMS calculado e somado no total', async () => {
+    const r = await xsdComItem({ icmsCst: '00', icmsAliquota: 18 }, '3')
+    expect(r.xml).toContain('<ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC><vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS00>')
+    const tot = r.xml.match(/<ICMSTot>.*<\/ICMSTot>/)![0]
+    expect([tag(tot, 'vBC'), tag(tot, 'vICMS')]).toEqual(['100.00', '18.00'])
+    expect(r.xml).not.toContain('SIMPLES NACIONAL')
+    expect(r.erros).toEqual([])
+  })
+
+  it('base e valor informados no item prevalecem sobre o cálculo', async () => {
+    const r = await xsdComItem({ icmsCst: '00', icmsAliquota: 12, icmsBaseCalculo: 80, icmsValor: 9.6 }, '3')
+    expect(r.xml).toContain('<vBC>80.00</vBC><pICMS>12.00</pICMS><vICMS>9.60</vICMS>')
+    expect(r.erros).toEqual([])
+  })
+
+  it.each(['40', '41', '50', '51', '60', '90'])('CST %s', async (cst) => {
+    const r = await xsdComItem({ icmsCst: cst }, '3')
+    expect(r.xml).toContain(`<CST>${cst}</CST>`)
+    expect(r.erros).toEqual([])
+  })
+
+  it('CST 90 com alíquota informa a operação própria', async () => {
+    const r = await xsdComItem({ icmsCst: '90', icmsAliquota: 7 }, '3')
+    expect(r.xml).toContain('<ICMS90><orig>0</orig><CST>90</CST><modBC>3</modBC><vBC>100.00</vBC><pICMS>7.00</pICMS><vICMS>7.00</vICMS></ICMS90>')
+    expect(r.erros).toEqual([])
+  })
+
+  it('ST, redução de base e CST 00 sem alíquota são recusados', () => {
+    expect(errosTributosItem({ valorTotal: 1, icmsCst: '10' }, '3')[0]).toMatch(/substituição/)
+    expect(errosTributosItem({ valorTotal: 1, icmsCst: '20' }, '3')[0]).toMatch(/redução/)
+    expect(errosTributosItem({ valorTotal: 1, icmsCst: '00' }, '3')[0]).toMatch(/alíquota/)
+    expect(errosTributosItem({ valorTotal: 1, icmsCst: '0' + '00' }, '3')[0]).toMatch(/alíquota/) // "000" = origem + CST
+  })
+})
+
+describe('PIS/COFINS no grupo certo pelo CST × XSD oficial', () => {
+  it('CST 01 → PISAliq/COFINSAliq, valores somados no total', async () => {
+    const r = await xsdComItem({ pisCst: '01', pisAliquota: 0.65, cofinsCst: '01', cofinsAliquota: 3 })
+    expect(r.xml).toContain('<PIS><PISAliq><CST>01</CST><vBC>100.00</vBC><pPIS>0.65</pPIS><vPIS>0.65</vPIS></PISAliq></PIS>')
+    expect(r.xml).toContain('<COFINS><COFINSAliq><CST>01</CST><vBC>100.00</vBC><pCOFINS>3.00</pCOFINS><vCOFINS>3.00</vCOFINS></COFINSAliq></COFINS>')
+    const tot = r.xml.match(/<ICMSTot>.*<\/ICMSTot>/)![0]
+    expect([tag(tot, 'vPIS'), tag(tot, 'vCOFINS'), tag(tot, 'vNF')]).toEqual(['0.65', '3.00', '100.00'])
+    expect(r.erros).toEqual([])
+  })
+
+  it('CST 49/99 → PISOutr zerado (o comum no Simples); com alíquota, calcula', async () => {
+    const r = await xsdComItem({ pisCst: '49', cofinsCst: '99' })
+    expect(r.xml).toContain('<PISOutr><CST>49</CST><vBC>0.00</vBC><pPIS>0.00</pPIS><vPIS>0.00</vPIS></PISOutr>')
+    expect(r.erros).toEqual([])
+    const c = await xsdComItem({ pisCst: '99', pisAliquota: 1.65, cofinsCst: '99', cofinsAliquota: 7.6 }, '3', {
+      itens: [{ ...item0(), icmsCst: '41', pisCst: '99', pisAliquota: 1.65, cofinsCst: '99', cofinsAliquota: 7.6 }],
+    })
+    expect(c.xml).toContain('<vPIS>1.65</vPIS>')
+    expect(c.xml).toContain('<vCOFINS>7.60</vCOFINS>')
+    expect(c.erros).toEqual([])
+  })
+
+  it('CST 04 a 09 → PISNT; CST 03 e inválidos são recusados', async () => {
+    expect((await xsdComItem({ pisCst: '06', cofinsCst: '08' })).xml).toContain('<PISNT><CST>06</CST></PISNT>')
+    expect(errosTributosItem({ valorTotal: 1, pisCst: '03' }, '1')[0]).toMatch(/quantidade/)
+    expect(errosTributosItem({ valorTotal: 1, cofinsCst: '33' }, '1')[0]).toMatch(/COFINS CST 33/)
+  })
+})
+
+describe('CEST e leitura do item gravado', () => {
+  it('CEST do produto vai logo após o NCM; inválido é omitido', async () => {
+    const r = await xsdComItem({ cest: '28.038.00' })
+    expect(r.xml).toContain('<NCM>84713012</NCM><CEST>2803800</CEST><CFOP>')
+    expect(r.erros).toEqual([])
+    expect((await xsdComItem({ cest: '123' })).xml).not.toContain('<CEST>')
+  })
+
+  it('tributosDaLinha lê as colunas de nota_fiscal_itens (vazio = não informado)', () => {
+    const t = tributosDaLinha({ icms_csosn: '101', icms_credito_aliquota: '3.1', pis_cst: '', pis_aliquota: null, cofins_valor: 'x' }, 50)
+    expect(t).toMatchObject({ valorTotal: 50, icmsCsosn: '101', icmsCreditoAliquota: 3.1, pisCst: null, pisAliquota: null, cofinsValor: null })
+  })
+
+  it('validateNfeBeforeXml aponta o item com tributação não suportada', () => {
+    const empresa = { cnpj: '14605209000193', crt: '3', logradouro: 'R', numero: '1', bairro: 'B', cidade: 'C', uf: 'SP', cep: '01310100', codigo_municipio: '3550308' }
+    const pessoa = { cpf_cnpj: '11222333000181', logradouro: 'R', numero: '1', bairro: 'B', cidade: 'C', uf: 'SP', cep: '01310100', codigo_municipio: '3550308' }
+    const itens = [{ cfop: '5102', ncm: '84713012', quantidade: 1, valor_total: 10, icms_cst: '10' }]
+    const r = validateNfeBeforeXml({ empresa, filial: null, pessoa, itens })
+    expect(r.errors).toEqual(['Item 1: CST ICMS 10 (com substituição tributária) ainda não é suportado na emissão.'])
+  })
+
+  it('texto do Simples só para CRT 1, 2 e 4', () => {
+    expect(textoSimplesNacional('3', [])).toBe('')
+    expect(textoSimplesNacional('4', [])).toMatch(/^DOCUMENTO EMITIDO/)
+    expect(textoSimplesNacional('1', [{ vCredSN: 1, pCredSN: 2 }, { vCredSN: 1, pCredSN: 3 }])).toMatch(/R\$ 2,00; CORRESPONDENTE A ALIQUOTA DE indicada em cada item/)
+  })
+})
