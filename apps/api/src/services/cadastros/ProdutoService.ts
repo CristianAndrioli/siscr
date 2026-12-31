@@ -68,6 +68,8 @@ export class ProdutoService {
       icmsAliquota: input.icmsAliquota ?? null,
       pisAliquota: input.pisAliquota ?? null,
       cofinsAliquota: input.cofinsAliquota ?? null,
+      ibsCbsCst: input.ibsCbsCst ?? null,
+      cClassTrib: input.cClassTrib ?? null,
       ativo: input.ativo === false ? 0 : 1,
       createdAt: now,
       auditUserId,
@@ -108,6 +110,8 @@ export class ProdutoService {
       icmsAliquota: input.icmsAliquota,
       pisAliquota: input.pisAliquota,
       cofinsAliquota: input.cofinsAliquota,
+      ibsCbsCst: input.ibsCbsCst,
+      cClassTrib: input.cClassTrib,
       empresaId: input.empresaId,
     }
     if (input.ativo !== undefined) {
@@ -144,6 +148,8 @@ export type ProdutoCreateInput = {
   icmsAliquota?: number | null
   pisAliquota?: number | null
   cofinsAliquota?: number | null
+  ibsCbsCst?: string | null
+  cClassTrib?: string | null
   ativo?: boolean
   empresaId?: string
 }

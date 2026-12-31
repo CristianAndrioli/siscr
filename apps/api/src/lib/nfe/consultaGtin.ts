@@ -1,0 +1,122 @@
+/**
+ * Consulta ao Cadastro Centralizado de GTIN (CCG), NT 2022.001 — serviço ccgConsGTIN do SVRS.
+ *
+ * Devolve a descrição, o NCM e o(s) CEST que o dono da marca cadastrou na GS1 para o código de barras.
+ * Exige mTLS com certificado de contribuinte emitente de NF-e/NFC-e (vai pela ponte, com o A1 da empresa).
+ * Só existe em produção; o resultado fica em cache no KV (é cadastro público e muda pouco).
+ */
+import type { Env } from '../../index'
+import { decryptA1Bundle } from '../certBlob'
+import { gtinValido, normalizarGtin } from '../documento'
+import { postSoapViaSefazBridge, type SefazBridgeCert } from './sefazBridgeTransport'
+
+export const URL_CCG_CONS_GTIN = 'https://dfe-servico.svrs.rs.gov.br/ws/ccgConsGTIN/ccgConsGTIN.asmx'
+const NS_NFE = 'http://www.portalfiscal.inf.br/nfe'
+const NS_WSDL = 'http://www.portalfiscal.inf.br/nfe/wsdl/ccgConsGtin'
+const CACHE_TTL_S = 30 * 24 * 3600
+
+export type ResultadoGtin = {
+  cStat: string
+  xMotivo: string
+  encontrado: boolean
+  gtin: string
+  tpGTIN: string | null
+  descricao: string | null
+  ncm: string | null
+  cest: string[]
+  /** Veio do cache (não consultou a SEFAZ agora). */
+  cache?: boolean
+}
+
+/** cStat de sucesso e os que ainda trazem os dados do CCG (NCM não cadastrado/inválido). */
+const COM_DADOS = new Set(['9490', '9497', '9498'])
+
+export function montarConsGtin(gtin: string): string {
+  return `<consGTIN versao="1.00" xmlns="${NS_NFE}"><GTIN>${normalizarGtin(gtin)}</GTIN></consGTIN>`
+}
+
+export function envelopeConsGtin(gtin: string): string {
+  return (
+    `<?xml version="1.0" encoding="utf-8"?>` +
+    `<soap12:Envelope xmlns:soap12="http://www.w3.org/2003/05/soap-envelope"><soap12:Body>` +
+    `<nfeDadosMsg xmlns="${NS_WSDL}">${montarConsGtin(gtin)}</nfeDadosMsg>` +
+    `</soap12:Body></soap12:Envelope>`
+  )
+}
+
+function tag(xml: string, nome: string): string | null {
+  const m = xml.match(new RegExp(`<(?:[\\w.-]+:)?${nome}\\b[^>]*>([\\s\\S]*?)</(?:[\\w.-]+:)?${nome}>`, 'i'))
+  return m ? decodificar(m[1]!.trim()) : null
+}
+
+function decodificar(s: string): string {
+  return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+}
+
+export function parseRetConsGtin(xml: string, gtinConsultado: string): ResultadoGtin {
+  const ret = xml.match(/<(?:[\w.-]+:)?retConsGTIN\b[\s\S]*?<\/(?:[\w.-]+:)?retConsGTIN>/i)?.[0] ?? xml
+  const cStat = tag(ret, 'cStat') ?? ''
+  const cest = [...ret.matchAll(/<(?:[\w.-]+:)?CEST>\s*(\d{7})\s*<\//gi)].map((m) => m[1]!)
+  const ncm = tag(ret, 'NCM')
+  return {
+    cStat,
+    xMotivo: tag(ret, 'xMotivo') ?? (cStat ? '' : 'Resposta sem retConsGTIN.'),
+    encontrado: COM_DADOS.has(cStat),
+    gtin: tag(ret, 'GTIN') ?? normalizarGtin(gtinConsultado),
+    tpGTIN: tag(ret, 'tpGTIN'),
+    descricao: tag(ret, 'xProd'),
+    ncm: ncm && /^\d{8}$/.test(ncm) ? ncm : null,
+    cest,
+  }
+}
+
+/** A1 da empresa informada, ou da primeira empresa ativa do tenant que tenha certificado. */
+export async function carregarCertA1Empresa(
+  env: Env,
+  tenantId: string,
+  empresaId?: string | null,
+): Promise<SefazBridgeCert> {
+  if (!env.CERT_BLOB_SECRET?.trim()) throw new Error('CERT_BLOB_SECRET não configurado — impossível usar o certificado A1.')
+  const emp = await env.DB_SHARED.prepare(
+    `SELECT id, a1_r2_object_key FROM empresas
+     WHERE tenant_id = ? AND a1_r2_object_key IS NOT NULL AND COALESCE(ativo, 1) = 1 ${empresaId ? 'AND id = ?' : ''}
+     ORDER BY created_at LIMIT 1`,
+  )
+    .bind(...(empresaId ? [tenantId, empresaId] : [tenantId]))
+    .first<{ id: string; a1_r2_object_key: string }>()
+  if (!emp) throw new Error('Envie o certificado A1 da empresa (Configurações → Empresa) para consultar o GTIN na SEFAZ.')
+  if (!env.R2_STORAGE) throw new Error('R2_STORAGE não configurado.')
+  const obj = await env.R2_STORAGE.get(emp.a1_r2_object_key)
+  if (!obj) throw new Error('Arquivo do certificado A1 não encontrado no armazenamento.')
+  const b = await decryptA1Bundle(env.CERT_BLOB_SECRET, tenantId, emp.id, await obj.arrayBuffer())
+  return { pfxBytes: b.pfxBytes, password: b.password }
+}
+
+export async function consultarGtin(
+  env: Env,
+  tenantId: string,
+  params: { gtin: string; empresaId?: string | null },
+): Promise<ResultadoGtin> {
+  const gtin = normalizarGtin(params.gtin)
+  if (!gtinValido(gtin)) throw new Error('GTIN inválido (confira o dígito verificador).')
+  const chaveCache = `gtin:ccg:${gtin}`
+  const emCache = await env.KV_TENANT_CACHE.get(chaveCache, 'json').catch(() => null)
+  if (emCache) return { ...(emCache as ResultadoGtin), cache: true }
+
+  const cert = await carregarCertA1Empresa(env, tenantId, params.empresaId)
+  const res = await postSoapViaSefazBridge(env, tenantId, {
+    sefazUrl: URL_CCG_CONS_GTIN,
+    soapBody: envelopeConsGtin(gtin),
+    cert,
+    contentType: `application/soap+xml; charset=utf-8; action="${NS_WSDL}/ccgConsGTIN"`,
+  })
+  if (!/<(?:[\w.-]+:)?cStat\b/.test(res.text)) {
+    throw new Error(`Falha na consulta de GTIN: HTTP ${res.status}. ${res.text.slice(0, 240)}`)
+  }
+  const r = parseRetConsGtin(res.text, gtin)
+  // Só guarda respostas definitivas sobre o GTIN (não erros de certificado/serviço).
+  if (r.encontrado || r.cStat === '9494') {
+    await env.KV_TENANT_CACHE.put(chaveCache, JSON.stringify(r), { expirationTtl: CACHE_TTL_S }).catch(() => undefined)
+  }
+  return r
+}

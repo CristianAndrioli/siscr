@@ -22,6 +22,7 @@ import type {
   ServicoUpdateInput,
 } from '../services/cadastros/ServicoService'
 import { gtinValido, normalizarDocumento, normalizarGtin, tipoDocumento } from '../lib/documento'
+import { classTrib, cstIbsCbs } from '../lib/fiscal/sugestoes'
 
 /**
  * Rotas de cadastros básicos — Pessoas, Produtos e Serviços.
@@ -176,11 +177,20 @@ const produtoBase = z.object({
   icmsAliquota: numeroOpcional(aliquotaPct),
   pisAliquota: numeroOpcional(aliquotaPct),
   cofinsAliquota: numeroOpcional(aliquotaPct),
+  // IBS/CBS (LC 214/2025): códigos da tabela oficial; o cClassTrib precisa pertencer ao CST.
+  ibsCbsCst: z.preprocess((v) => (v === '' || v == null ? null : String(v).replace(/\D/g, '').padStart(3, '0')), z.string().regex(/^\d{3}$/).nullable().optional()),
+  cClassTrib: z.preprocess((v) => (v === '' || v == null ? null : String(v).replace(/\D/g, '').padStart(6, '0')), z.string().regex(/^\d{6}$/).nullable().optional()),
   ativo: z.boolean().default(true),
   empresaId: z.string().uuid().optional(),
 })
 
-function validarClassificacao(p: { ncm?: string; cest?: string }, ctx: z.RefinementCtx) {
+function validarClassificacao(p: { ncm?: string; cest?: string; ibsCbsCst?: string | null; cClassTrib?: string | null }, ctx: z.RefinementCtx) {
+  if (p.ibsCbsCst && !cstIbsCbs(p.ibsCbsCst)) ctx.addIssue({ code: 'custom', path: ['ibsCbsCst'], message: `CST do IBS/CBS ${p.ibsCbsCst} não existe na tabela oficial.` })
+  if (p.cClassTrib) {
+    const c = classTrib(p.cClassTrib)
+    if (!c) ctx.addIssue({ code: 'custom', path: ['cClassTrib'], message: `cClassTrib ${p.cClassTrib} não existe na tabela oficial.` })
+    else if (p.ibsCbsCst && c.cst !== p.ibsCbsCst) ctx.addIssue({ code: 'custom', path: ['cClassTrib'], message: `cClassTrib ${p.cClassTrib} é do CST ${c.cst}, não do ${p.ibsCbsCst}.` })
+  }
   const ncm = (p.ncm ?? '').replace(/\D/g, '')
   if (p.ncm && ncm.length !== 8) ctx.addIssue({ code: 'custom', path: ['ncm'], message: 'NCM deve ter 8 dígitos.' })
   const cest = (p.cest ?? '').replace(/\D/g, '')

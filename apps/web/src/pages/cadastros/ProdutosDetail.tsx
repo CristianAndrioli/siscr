@@ -8,6 +8,12 @@ import { formatApiError } from '../../utils/helpers';
 import { FieldHelp } from '../../components/cadastros/FieldHelp';
 import { NcmSearchInput } from '../../components/cadastros/NcmSearchInput';
 import {
+  CamposIbsCbs,
+  ConsultaGtin,
+  SugestaoNcmPorDescricao,
+  SugestoesCest,
+} from '../../components/cadastros/BuscasFiscaisProduto';
+import {
   ORIGEM_MERCADORIA,
   ICMS_CST_SUGESTOES,
   ICMS_CSOSN_SUGESTOES,
@@ -25,6 +31,7 @@ const STEPS = [
   { id: 1, title: 'Classificação fiscal', subtitle: 'NCM e origem da mercadoria' },
   { id: 2, title: 'ICMS', subtitle: 'CST e CSOSN conforme o regime tributário' },
   { id: 3, title: 'PIS, COFINS e CEST', subtitle: 'Contribuições e substituição tributária' },
+  { id: 4, title: 'IBS e CBS', subtitle: 'Reforma tributária (LC 214/2025)' },
 ] as const;
 
 const KNOWN_ICMS_CST = new Set(ICMS_CST_SUGESTOES.map((o) => o.value).filter(Boolean));
@@ -63,6 +70,8 @@ const EMPTY: ProdutoForm = {
   icmsAliquota: '',
   pisAliquota: '',
   cofinsAliquota: '',
+  ibsCbsCst: '',
+  cClassTrib: '',
   ativo: true,
 };
 
@@ -141,6 +150,8 @@ export function ProdutosDetail() {
           icmsAliquota: txtNum(data.icms_aliquota),
           pisAliquota: txtNum(data.pis_aliquota),
           cofinsAliquota: txtNum(data.cofins_aliquota),
+          ibsCbsCst: data.ibs_cbs_cst ?? '',
+          cClassTrib: data.c_class_trib ?? '',
           ativo: data.ativo === 1,
         });
       })
@@ -288,6 +299,7 @@ export function ProdutosDetail() {
               { label: 'Alíquotas ICMS / PIS / COFINS', value: [record.icms_aliquota, record.pis_aliquota, record.cofins_aliquota].map((a) => (a == null ? '—' : `${txtNum(a)}%`)).join(' / ') },
               { label: 'Pesos líquido / bruto (kg)', value: `${txtNum(record.peso_liquido) || '—'} / ${txtNum(record.peso_bruto) || '—'}` },
               { label: 'cBenef', value: record.c_benef || '—' },
+              { label: 'IBS/CBS (CST · cClassTrib)', value: record.c_class_trib ? `${record.ibs_cbs_cst ?? '—'} · ${record.c_class_trib}` : '—' },
               { label: 'Preço de Venda', value: record.preco_venda != null ? fmtBRL(record.preco_venda) : '—' },
               { label: 'Preço de Custo', value: record.preco_custo != null ? fmtBRL(record.preco_custo) : '—' },
               { label: 'Situação', value: record.ativo === 1 ? 'Ativo' : 'Inativo' },
@@ -358,6 +370,19 @@ export function ProdutosDetail() {
                     inputMode="numeric"
                     mono
                   />
+                  <div className="flex items-end">
+                    <ConsultaGtin
+                      gtin={form.gtin ?? ''}
+                      onAplicar={(d) =>
+                        setForm((f) => ({
+                          ...f,
+                          descricao: d.descricao ?? f.descricao,
+                          ncm: d.ncm ?? f.ncm,
+                          cest: d.cest ?? f.cest,
+                        }))
+                      }
+                    />
+                  </div>
                   <div>
                     <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Unidade <span className="text-red-500">*</span>
@@ -434,6 +459,7 @@ export function ProdutosDetail() {
                     <FieldHelp text="Nomenclatura Comum do Mercosul. Use a pesquisa à direita para localizar pelo texto oficial da tabela — o sistema grava só os 8 dígitos." />
                   </label>
                   <NcmSearchInput value={form.ncm ?? ''} onChange={(ncm) => set('ncm', ncm)} />
+                  <SugestaoNcmPorDescricao descricao={form.descricao} onAplicar={(ncm) => set('ncm', ncm)} />
                 </div>
                 <div>
                   <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -654,8 +680,29 @@ export function ProdutosDetail() {
                       placeholder="7 dígitos (se aplicável)"
                       className={`${INPUT_CLS} font-mono`}
                     />
+                    <div className="mt-2">
+                      <SugestoesCest ncm={form.ncm ?? ''} atual={form.cest ?? ''} onAplicar={(cest) => set('cest', cest)} />
+                    </div>
                   </div>
                 </div>
+              </>
+            )}
+
+            {step === 4 && (
+              <>
+                <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">IBS e CBS</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  Na reforma tributária, o IBS e a CBS substituem gradualmente ICMS, ISS, PIS e COFINS. O CST e o
+                  cClassTrib dizem se o produto tem tributação integral, redução de alíquota (30%, 60%, 100%) ou outro
+                  tratamento da LC 214/2025. As sugestões vêm do NCM; confirme se o produto atende à condição do anexo.
+                </p>
+                <CamposIbsCbs
+                  ncm={form.ncm ?? ''}
+                  cst={form.ibsCbsCst ?? ''}
+                  cClassTrib={form.cClassTrib ?? ''}
+                  inputCls={INPUT_CLS}
+                  onChange={(v) => setForm((f) => ({ ...f, ibsCbsCst: v.cst, cClassTrib: v.cClassTrib }))}
+                />
               </>
             )}
 

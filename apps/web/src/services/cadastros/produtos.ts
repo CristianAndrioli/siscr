@@ -25,6 +25,8 @@ export interface Produto {
   icms_aliquota?: number | null;
   pis_aliquota?: number | null;
   cofins_aliquota?: number | null;
+  ibs_cbs_cst?: string | null;
+  c_class_trib?: string | null;
   ativo: number;
 }
 
@@ -52,10 +54,13 @@ export interface ProdutoForm {
   icmsAliquota?: string;
   pisAliquota?: string;
   cofinsAliquota?: string;
+  /** IBS/CBS (LC 214/2025): CST e cClassTrib da tabela oficial. */
+  ibsCbsCst?: string;
+  cClassTrib?: string;
   ativo: boolean;
 }
 
-const CAMPOS_FISCAIS_TEXTO = ['gtin', 'gtinTributavel', 'unidadeTributavel', 'cBenef'] as const;
+const CAMPOS_FISCAIS_TEXTO = ['gtin', 'gtinTributavel', 'unidadeTributavel', 'cBenef', 'ibsCbsCst', 'cClassTrib'] as const;
 const CAMPOS_FISCAIS_NUMERO = ['fatorTributavel', 'pesoLiquido', 'pesoBruto', 'icmsAliquota', 'pisAliquota', 'cofinsAliquota'] as const;
 
 /** Número digitado (aceita vírgula) → number; vazio → null (limpa o campo no servidor). */

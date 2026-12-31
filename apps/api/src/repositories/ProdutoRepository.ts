@@ -40,6 +40,8 @@ export type ProdutoInsertRow = {
   icmsAliquota: number | null
   pisAliquota: number | null
   cofinsAliquota: number | null
+  ibsCbsCst: string | null
+  cClassTrib: string | null
   ativo: number
   createdAt: string
   auditUserId: string | null
@@ -69,6 +71,8 @@ export type ProdutoUpdateFields = {
   icmsAliquota?: number | null
   pisAliquota?: number | null
   cofinsAliquota?: number | null
+  ibsCbsCst?: string | null
+  cClassTrib?: string | null
   ativo?: number
   empresaId?: string | null
 }
@@ -96,6 +100,8 @@ const PRODUTO_COLUMN_MAP: Record<keyof ProdutoUpdateFields, string> = {
   icmsAliquota: 'icms_aliquota',
   pisAliquota: 'pis_aliquota',
   cofinsAliquota: 'cofins_aliquota',
+  ibsCbsCst: 'ibs_cbs_cst',
+  cClassTrib: 'c_class_trib',
   ativo: 'ativo',
   empresaId: 'empresa_id',
 }
@@ -161,9 +167,9 @@ export class ProdutoRepository extends BaseTenantRepository {
       .prepare(
         `INSERT INTO produtos (id, tenant_id, empresa_id, codigo, sku, descricao, unidade, preco_venda, preco_custo, ncm,
            origem, cest, icms_cst, icms_csosn, pis_cst, cofins_cst,
-           gtin, gtin_tributavel, unidade_tributavel, fator_tributavel, peso_liquido, peso_bruto, c_benef, icms_aliquota, pis_aliquota, cofins_aliquota,
+           gtin, gtin_tributavel, unidade_tributavel, fator_tributavel, peso_liquido, peso_bruto, c_benef, icms_aliquota, pis_aliquota, cofins_aliquota, ibs_cbs_cst, c_class_trib,
            ativo, created_at, updated_at, created_by, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         row.id, this.tenantId,
@@ -173,7 +179,7 @@ export class ProdutoRepository extends BaseTenantRepository {
         row.ncm, row.origem,
         row.cest, row.icmsCst, row.icmsCsosn,
         row.pisCst, row.cofinsCst,
-        row.gtin, row.gtinTributavel, row.unidadeTributavel, row.fatorTributavel, row.pesoLiquido, row.pesoBruto, row.cBenef, row.icmsAliquota, row.pisAliquota, row.cofinsAliquota,
+        row.gtin, row.gtinTributavel, row.unidadeTributavel, row.fatorTributavel, row.pesoLiquido, row.pesoBruto, row.cBenef, row.icmsAliquota, row.pisAliquota, row.cofinsAliquota, row.ibsCbsCst, row.cClassTrib,
         row.ativo,
         row.createdAt, row.createdAt, row.auditUserId, row.auditUserId,
       )

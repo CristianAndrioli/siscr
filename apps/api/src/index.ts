@@ -38,6 +38,7 @@ import contabilidadeRoutes from './routes/contabilidade'
 import conexoesRoutes from './routes/conexoes'
 import cadastrosFinanceiroRoutes from './routes/cadastrosFinanceiro'
 import cadastrosProdutosAuxRoutes from './routes/cadastrosProdutosAux'
+import cadastrosFiscalRoutes from './routes/cadastrosFiscal'
 import relatoriosRoutes from './routes/relatorios'
 import supportRoutes from './routes/support'
 import deskRoutes from './routes/desk'
@@ -180,6 +181,7 @@ app.route('/api/tenant/permissoes', permissoesRoutes)
 app.route('/api/tenant/cadastros', cadastrosRoutes)
 app.route('/api/tenant/cadastros', cadastrosFinanceiroRoutes)
 app.route('/api/tenant/cadastros', cadastrosProdutosAuxRoutes)
+app.route('/api/tenant/cadastros', cadastrosFiscalRoutes)
 app.route('/api/tenant/estoque', estoqueRoutes)
 app.route('/api/tenant/estoque', estoqueInventarioRoutes)
 app.route('/api/tenant/financeiro', financeiroRoutes)
