@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { notasService, type NotaFiscal, type NFStatus } from '../../services/faturamentoService';
 import { fmtBRL, fmtDate } from '../../utils/format';
 import PageContainer from '../../components/common/PageContainer';
+import { InutilizacaoNumeracaoModal } from '../../components/faturamento/NfeEventosModals';
+import { mensagemErro, nfeEventosService, type SituacaoNumeracao } from '../../services/nfeEventosService';
+import { useErrorNotification } from '../../context/ErrorNotificationContext';
 
 const STATUS_STYLE: Record<NFStatus, string> = {
   rascunho: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
@@ -28,6 +31,39 @@ export function NFVendaPage() {
   const [error, setError] = useState('');
   const [busca, setBusca] = useState('');
   const [statusFiltro, setStatusFiltro] = useState('');
+  const [numeracao, setNumeracao] = useState<SituacaoNumeracao | null>(null);
+  const [inutAberto, setInutAberto] = useState(false);
+  const [inutBusy, setInutBusy] = useState(false);
+  const [inutErro, setInutErro] = useState('');
+  const { notify } = useErrorNotification();
+
+  // Números pulados na sequência da NF-e (precisam ser inutilizados na Sefaz).
+  const carregarNumeracao = useCallback(async () => {
+    try {
+      setNumeracao(await nfeEventosService.situacaoNumeracao());
+    } catch {
+      setNumeracao(null);
+    }
+  }, []);
+  useEffect(() => {
+    void carregarNumeracao();
+  }, [carregarNumeracao]);
+
+  const inutilizar = async (faixa: { inicio: number; fim: number }, justificativa: string) => {
+    if (!numeracao) return;
+    setInutBusy(true);
+    setInutErro('');
+    try {
+      const r = await nfeEventosService.inutilizarFaixa({ empresaId: numeracao.empresaId, serie: numeracao.serie, ...faixa, justificativa });
+      notify(r.message, 'success');
+      await carregarNumeracao();
+    } catch (e) {
+      setInutErro(await mensagemErro(e, 'Erro ao inutilizar a numeração.'));
+    } finally {
+      setInutBusy(false);
+    }
+  };
+  const pulados = (numeracao?.faixas ?? []).reduce((t, f) => t + f.fim - f.inicio + 1, 0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,6 +116,42 @@ export function NFVendaPage() {
           Nova NF-e
         </Link>
       </div>
+
+      {numeracao && pulados > 0 && (
+        <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-amber-900 dark:text-amber-200">
+            <strong>{pulados} número(s) pulado(s)</strong> na numeração da NF-e (série {numeracao.serie}). Inutilize na Sefaz até o dia 10 do mês
+            seguinte.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setInutErro('');
+              setInutAberto(true);
+            }}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 hover:bg-amber-700 text-white"
+          >
+            Inutilizar numeração
+          </button>
+        </div>
+      )}
+      {numeracao && pulados === 0 && numeracao.inutilizacoes.length > 0 && (
+        <div className="flex justify-end -mt-3">
+          <button type="button" onClick={() => setInutAberto(true)} className="text-xs text-slate-500 hover:underline">
+            Inutilizações de numeração ({numeracao.inutilizacoes.length})
+          </button>
+        </div>
+      )}
+      {inutAberto && numeracao && (
+        <InutilizacaoNumeracaoModal
+          situacao={numeracao}
+          saving={inutBusy}
+          erro={inutErro}
+          onClose={() => setInutAberto(false)}
+          onInutilizar={(f, j) => void inutilizar(f, j)}
+          onBaixarXml={(id) => void nfeEventosService.baixarXmlInutilizacao(id).catch(async (e) => setInutErro(await mensagemErro(e, 'Erro ao baixar o XML.')))}
+        />
+      )}
 
       <div className="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-800 rounded-xl px-4 py-3 flex gap-3 items-start">
         <svg

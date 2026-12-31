@@ -26,6 +26,8 @@ import {
 import { DevolucaoModal } from '../../components/faturamento/DevolucaoModal';
 import { DevolucoesTab } from '../../components/faturamento/DevolucoesTab';
 import { resumoDevolucoes, type ResumoDevolucoes } from '../../services/devolucaoService';
+import { CartaCorrecaoModal, CartasCorrecaoLista, InutilizarNumeroModal } from '../../components/faturamento/NfeEventosModals';
+import { mensagemErro, nfeEventosService, type CartaCorrecao } from '../../services/nfeEventosService';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
 import { baixarBlob } from '../../utils/arquivo';
 
@@ -87,8 +89,11 @@ export default function NfeVendaDetail() {
   const [lancamentos, setLancamentos] = useState<NotaFinanceiroLancamento[]>([]);
   const [finLoading, setFinLoading] = useState(false);
 
-  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | 'transmitir' | 'devolucao' | null>(null);
+  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | 'transmitir' | 'devolucao' | 'cce' | 'inutilizar' | null>(null);
   const [resumoDev, setResumoDev] = useState<ResumoDevolucoes | null>(null);
+  const [cartas, setCartas] = useState<CartaCorrecao[]>([]);
+  const [eventoBusy, setEventoBusy] = useState(false);
+  const [eventoErro, setEventoErro] = useState('');
   const [busyConsulta, setBusyConsulta] = useState(false);
   const [saving, setSaving] = useState(false);
   const [faturarSteps, setFaturarSteps] = useState<FaturarStep[]>([]);
@@ -494,6 +499,10 @@ export default function NfeVendaDetail() {
       nota.status !== 'cancelada' &&
       Boolean(nota.protocolo_autorizacao);
     const ehDevolucao = Number(nota.finalidade ?? 1) === 4;
+    // CC-e: só na NF-e autorizada e não cancelada; inutilizar: número de nota nunca autorizada.
+    const podeCartaCorrecao = Boolean(nota.protocolo_autorizacao) && (nota.status === 'autorizada' || nota.status === 'emitida');
+    const podeInutilizarNumero =
+      !nota.protocolo_autorizacao && (nota.status === 'rascunho' || nota.status === 'pendente_emissao') && Boolean(nota.numero);
     // Devolução de venda: só de NF-e de venda autorizada (o cliente sem IE devolveu a mercadoria).
     const podeDevolver =
       !ehDevolucao &&
@@ -678,6 +687,15 @@ export default function NfeVendaDetail() {
           </div>
         )}
 
+        <CartasCorrecaoLista
+          cartas={cartas}
+          onBaixar={(seq) =>
+            void nfeEventosService
+              .baixarXmlCartaCorrecao(nota.id, seq)
+              .catch(async (e) => reportError(await mensagemErro(e, 'Erro ao baixar o XML da carta de correção.'), e, 'Faturamento NF-e'))
+          }
+        />
+
         {ehDevolucao && (
           <div className="text-xs rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 px-3 py-2 space-y-0.5">
             <p className="font-semibold">
@@ -785,6 +803,30 @@ export default function NfeVendaDetail() {
               className="px-4 py-2.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl"
             >
               Enviar por e-mail
+            </button>
+          )}
+          {podeCartaCorrecao && (
+            <button
+              type="button"
+              onClick={() => {
+                setEventoErro('');
+                setModal('cce');
+              }}
+              className="px-4 py-2.5 text-sm border border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 font-medium rounded-xl"
+            >
+              Carta de correção
+            </button>
+          )}
+          {podeInutilizarNumero && (
+            <button
+              type="button"
+              onClick={() => {
+                setEventoErro('');
+                setModal('inutilizar');
+              }}
+              className="px-4 py-2.5 text-sm border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 font-medium rounded-xl"
+            >
+              Inutilizar número
             </button>
           )}
           {podeDevolver && (
@@ -932,6 +974,58 @@ export default function NfeVendaDetail() {
   useEffect(() => {
     if (nota?.id) void loadFinanceiro();
   }, [nota?.id, loadFinanceiro]);
+
+  // Cartas de correção registradas (só existem em NF-e autorizada).
+  const carregarCartas = useCallback(async () => {
+    if (!nota?.id || !nota.protocolo_autorizacao) {
+      setCartas([]);
+      return;
+    }
+    try {
+      setCartas(await nfeEventosService.cartasCorrecao(nota.id));
+    } catch {
+      setCartas([]);
+    }
+  }, [nota?.id, nota?.protocolo_autorizacao]);
+  useEffect(() => {
+    void carregarCartas();
+  }, [carregarCartas]);
+
+  const handleCartaCorrecao = async (texto: string) => {
+    if (!nota) return;
+    setEventoBusy(true);
+    setEventoErro('');
+    try {
+      const r = await nfeEventosService.registrarCartaCorrecao(nota.id, texto);
+      setModal(null);
+      notify(r.message, 'success');
+      await carregarCartas();
+      void loadNotaLogs();
+    } catch (e) {
+      setEventoErro(await mensagemErro(e, 'Erro ao registrar a carta de correção.'));
+      void loadNotaLogs();
+    } finally {
+      setEventoBusy(false);
+    }
+  };
+
+  const handleInutilizarNumero = async (justificativa: string) => {
+    if (!nota) return;
+    setEventoBusy(true);
+    setEventoErro('');
+    try {
+      const r = await nfeEventosService.inutilizarNumeroDaNota(nota.id, justificativa);
+      setModal(null);
+      notify(r.message, 'success');
+      await load();
+      void loadNotaLogs();
+    } catch (e) {
+      setEventoErro(await mensagemErro(e, 'Erro ao inutilizar o número.'));
+      void loadNotaLogs();
+    } finally {
+      setEventoBusy(false);
+    }
+  };
 
   // Devoluções desta venda (a aba só aparece quando existe ao menos uma).
   const ehVendaAutorizada = Boolean(nota?.protocolo_autorizacao) && Number(nota?.finalidade ?? 1) !== 4;
@@ -1129,6 +1223,27 @@ export default function NfeVendaDetail() {
           saving={busyTx}
           onClose={() => setModal(null)}
           onConfirm={(cond) => void handleTransmitir(cond)}
+        />
+      )}
+
+      {modal === 'cce' && nota && (
+        <CartaCorrecaoModal
+          cartas={cartas}
+          saving={eventoBusy}
+          erro={eventoErro}
+          onClose={() => setModal(null)}
+          onConfirm={(t) => void handleCartaCorrecao(t)}
+        />
+      )}
+
+      {modal === 'inutilizar' && nota && (
+        <InutilizarNumeroModal
+          numero={Number(nota.numero)}
+          serie={nota.serie || '1'}
+          saving={eventoBusy}
+          erro={eventoErro}
+          onClose={() => setModal(null)}
+          onConfirm={(j) => void handleInutilizarNumero(j)}
         />
       )}
 

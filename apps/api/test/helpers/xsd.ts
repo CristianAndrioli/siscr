@@ -5,6 +5,9 @@
  *  - nfe/          NF-e 4.00 — Pacote de Liberação 010i v1.03 (NT 2025.002 v1.60 / NT 2026.011), portal nfe.fazenda.gov.br
  *  - nfe-evento/   Eventos NF-e (envEvento 1.00) do pacote CNPJ alfanumérico NT 2026.004 v1.01
  *  - nfe-gtin/     Consulta GTIN (consGTIN 1.00), NT 2022.001
+ *  - nfe-cce/      Carta de Correção (envEvento/e110110 1.00) — Pacote de Liberação Evento CCe v1.01
+ *  - nfe-inut/     Inutilização (inutNFe 4.00): leiaute e tipos do PL 010d v1.03 (CNPJ alfanumérico) +
+ *                  inutNFe_v4.00.xsd (elemento raiz) do PL 009p, que o 010d não repete
  *  - nfse-1.01/    NFS-e Nacional, leiaute 1.01 (esquemas-xsd-v1.01-20260209), gov.br/nfse
  *  - nfse-1.02/    NFS-e Nacional, leiaute 1.02 / NT 009 (esquemas-xsd-v1.02-20261208), gov.br/nfse
  */
@@ -12,7 +15,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { validateXML } from 'xmllint-wasm'
 
-export type PacoteXsd = 'nfe' | 'nfe-evento' | 'nfe-gtin' | 'nfse-1.01' | 'nfse-1.02'
+export type PacoteXsd = 'nfe' | 'nfe-evento' | 'nfe-cce' | 'nfe-inut' | 'nfe-gtin' | 'nfse-1.01' | 'nfse-1.02'
 
 /**
  * Em XSD, "^" e "$" num xs:pattern são caracteres literais (a expressão já é ancorada), e o libxml2

@@ -1,6 +1,6 @@
 /**
- * NF-e 4.00 — evento de cancelamento (NFeRecepcaoEvento4, tpEvento 110111) e
- * consulta de situação (NFeConsultaProtocolo4 / consSitNFe).
+ * NF-e 4.00 — eventos de cancelamento (110111) e carta de correção (110110) pelo NFeRecepcaoEvento4,
+ * e consulta de situação (NFeConsultaProtocolo4 / consSitNFe).
  *
  * Transporte: mesma ponte mTLS da autorização (headers X-Pfx-*).
  */
@@ -166,27 +166,119 @@ export async function enviarCancelamentoNfe(
     xJust: params.xJust,
     dhEvento: formatDhEmiSp(),
   })
-  const eventoAssinado = stripXmlDecl(
-    await signXmlEnvelopedWithA1(xml, id, params.cert.pfxBytes, params.cert.password),
-  )
-  const idLote = String(Date.now()).slice(-15)
-  const envEvento =
-    `<envEvento xmlns="${NFE_NS}" versao="1.00">` +
-    `<idLote>${idLote}</idLote>` +
-    eventoAssinado +
-    `</envEvento>`
+  const { eventoAssinado, rawSoap } = await enviarEvento(env, tenantId, { ...params, xml, id }, 'cancelamento')
+  return parseRetEnvEvento(rawSoap, eventoAssinado)
+}
 
+/** Assina o evento e envia num envEvento de um evento só; devolve o evento assinado e a resposta. */
+async function enviarEvento(
+  env: Env,
+  tenantId: string,
+  p: { tpAmb: 1 | 2; ufEmitente: string; xml: string; id: string; cert: SefazBridgeCert },
+  rotulo: string,
+): Promise<{ eventoAssinado: string; rawSoap: string }> {
+  const eventoAssinado = stripXmlDecl(await signXmlEnvelopedWithA1(p.xml, p.id, p.cert.pfxBytes, p.cert.password))
+  const idLote = String(Date.now()).slice(-15)
+  const envEvento = `<envEvento xmlns="${NFE_NS}" versao="1.00"><idLote>${idLote}</idLote>${eventoAssinado}</envEvento>`
   const res = await postSoapViaSefazBridge(env, tenantId, {
-    sefazUrl: resolveUrl(URLS_EVENTO, params.ufEmitente, params.tpAmb, 'recepção de evento'),
+    sefazUrl: resolveUrl(URLS_EVENTO, p.ufEmitente, p.tpAmb, 'recepção de evento'),
     soapBody: soap12('NFeRecepcaoEvento4', envEvento),
-    cert: params.cert,
+    cert: p.cert,
     contentType:
       'application/soap+xml; charset=utf-8; action="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4/nfeRecepcaoEvento"',
   })
   if (!res.ok && !/<(?:[\w.-]+:)?cStat\b/.test(res.text)) {
-    throw new Error(`Falha no evento de cancelamento NF-e: HTTP ${res.status}. ${res.text.slice(0, 240)}`)
+    throw new Error(`Falha no evento de ${rotulo} NF-e: HTTP ${res.status}. ${res.text.slice(0, 240)}`)
   }
-  return parseRetEnvEvento(res.text, eventoAssinado)
+  return { eventoAssinado, rawSoap: res.text }
+}
+
+// ─── Carta de correção (CC-e, tpEvento 110110) ───────────────────────────────
+
+/** Condição de uso fixa da CC-e (texto exato do e110110_v1.00.xsd, versão sem acentos). */
+export const XCONDUSO_CCE =
+  'A Carta de Correcao e disciplinada pelo paragrafo 1o-A do art. 7o do Convenio S/N, de 15 de dezembro de 1970 e pode ser utilizada para regularizacao de erro ocorrido na emissao de documento fiscal, desde que o erro nao esteja relacionado com: I - as variaveis que determinam o valor do imposto tais como: base de calculo, aliquota, diferenca de preco, quantidade, valor da operacao ou da prestacao; II - a correcao de dados cadastrais que implique mudanca do remetente ou do destinatario; III - a data de emissao ou de saida.'
+
+export const CCE_TEXTO_MIN = 15
+export const CCE_TEXTO_MAX = 1000
+/** A Sefaz aceita até 20 cartas de correção por NF-e (a mais recente substitui as anteriores). */
+export const CCE_MAX_SEQUENCIA = 20
+
+/** Texto da correção numa linha (o leiaute não aceita quebras), sem espaços nas pontas. */
+export function normalizarTextoCce(texto: string): string {
+  return String(texto ?? '').replace(/\s+/g, ' ').trim()
+}
+
+export function buildEventoCartaCorrecaoNfe(input: {
+  chave: string
+  cnpj: string
+  tpAmb: 1 | 2
+  xCorrecao: string
+  dhEvento: string
+  nSeqEvento: number
+}): { xml: string; id: string } {
+  const chave = normalizarChave(input.chave)
+  if (!chaveDfeFormatoValido(chave)) throw new Error('Chave de acesso NF-e inválida (44 posições).')
+  const texto = normalizarTextoCce(input.xCorrecao)
+  if (texto.length < CCE_TEXTO_MIN || texto.length > CCE_TEXTO_MAX) {
+    throw new Error(`O texto da carta de correção deve ter de ${CCE_TEXTO_MIN} a ${CCE_TEXTO_MAX} caracteres.`)
+  }
+  const seq = Math.floor(input.nSeqEvento)
+  if (!(seq >= 1 && seq <= CCE_MAX_SEQUENCIA)) throw new Error(`A NF-e já tem o máximo de ${CCE_MAX_SEQUENCIA} cartas de correção.`)
+  const id = `ID110110${chave}${String(seq).padStart(2, '0')}`
+  const doc = normalizarDocumento(input.cnpj)
+  const autor = /^\d{11}$/.test(doc) ? `<CPF>${doc}</CPF>` : `<CNPJ>${normalizarCnpj(doc)}</CNPJ>`
+  const xml =
+    `<evento xmlns="${NFE_NS}" versao="1.00">` +
+    `<infEvento Id="${id}">` +
+    `<cOrgao>${chave.slice(0, 2)}</cOrgao>` +
+    `<tpAmb>${input.tpAmb}</tpAmb>` +
+    autor +
+    `<chNFe>${chave}</chNFe>` +
+    `<dhEvento>${xmlEscape(input.dhEvento)}</dhEvento>` +
+    `<tpEvento>110110</tpEvento>` +
+    `<nSeqEvento>${seq}</nSeqEvento>` +
+    `<verEvento>1.00</verEvento>` +
+    `<detEvento versao="1.00">` +
+    `<descEvento>Carta de Correcao</descEvento>` +
+    `<xCorrecao>${xmlEscape(texto)}</xCorrecao>` +
+    `<xCondUso>${XCONDUSO_CCE}</xCondUso>` +
+    `</detEvento>` +
+    `</infEvento>` +
+    `</evento>`
+  return { xml, id }
+}
+
+export type CartaCorrecaoNfeResult = {
+  /** 135 (registrado e vinculado) ou 136 (registrado, sem vínculo à NF-e). */
+  registrada: boolean
+  cStat: string
+  xMotivo: string
+  nProt: string | null
+  dhRegEvento: string | null
+  procEventoXml: string | null
+  rawSoap: string
+}
+
+export async function enviarCartaCorrecaoNfe(
+  env: Env,
+  tenantId: string,
+  params: { tpAmb: 1 | 2; ufEmitente: string; chave: string; cnpj: string; xCorrecao: string; nSeqEvento: number; cert: SefazBridgeCert },
+): Promise<CartaCorrecaoNfeResult> {
+  const { xml, id } = buildEventoCartaCorrecaoNfe({ ...params, dhEvento: formatDhEmiSp() })
+  const { eventoAssinado, rawSoap } = await enviarEvento(env, tenantId, { ...params, xml, id }, 'carta de correção')
+  const r = parseRetEnvEvento(rawSoap, eventoAssinado)
+  // Na CC-e, 573 (duplicidade) quer dizer que a sequência já foi usada: não é um registro novo.
+  const registrada = r.cStat === '135' || r.cStat === '136'
+  return {
+    registrada,
+    cStat: r.cStat,
+    xMotivo: r.xMotivo,
+    nProt: r.nProt,
+    dhRegEvento: r.dhRegEvento,
+    procEventoXml: registrada ? r.procEventoXml : null,
+    rawSoap,
+  }
 }
 
 // ─── Consulta de situação ────────────────────────────────────────────────────
