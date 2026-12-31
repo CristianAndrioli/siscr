@@ -2,7 +2,7 @@
 import type { Env } from '../../index'
 import { gerarDanfePdf } from './danfe'
 import { gerarDanfsePdf } from './danfse'
-import { el, lerXml, tx } from './xml'
+import { el, lerXml, tx } from '../xmlLeitura'
 
 export type PdfNota =
   | { ok: true; pdf: Uint8Array; filename: string }

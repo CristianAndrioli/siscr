@@ -20,6 +20,7 @@ import estoqueInventarioRoutes from './routes/estoqueInventario'
 import financeiroRoutes from './routes/financeiro'
 import bancarioRoutes from './routes/bancario'
 import faturamentoRoutes from './routes/faturamento'
+import devolucaoRoutes from './routes/devolucao'
 import entradaRoutes from './routes/entrada'
 import vendasRoutes from './routes/vendas'
 import metasVendasRoutes from './routes/metasVendas'
@@ -194,6 +195,7 @@ app.route('/api/tenant/estoque', estoqueInventarioRoutes)
 app.route('/api/tenant/financeiro', financeiroRoutes)
 app.route('/api/tenant/bancario', bancarioRoutes)
 app.route('/api/tenant/faturamento', faturamentoRoutes)
+app.route('/api/tenant/faturamento', devolucaoRoutes)
 app.route('/api/tenant/entrada', entradaRoutes)
 app.route('/api/tenant/vendas', vendasRoutes)
 app.route('/api/tenant/vendas', metasVendasRoutes)

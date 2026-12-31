@@ -1,0 +1,41 @@
+import api from './api';
+
+export type TipoDevolucao = 'compra' | 'venda';
+
+export interface ItemSaldoDevolucao {
+  nItem: number;
+  descricao: string;
+  unidade: string;
+  quantidade: number;
+  valorUnitario: number;
+  jaDevolvido: number;
+  saldo: number;
+  cfopSugerido: string;
+  produtoId: string | null;
+}
+
+export interface SaldoDevolucao {
+  tipo: TipoDevolucao;
+  origem: { chave: string; numero: string; serie: string; dataEmissao: string; destinatario: string | null };
+  itens: ItemSaldoDevolucao[];
+  devolucoes: { id: string; numero: number; serie: string; status: string; valor_total: number; created_at: string }[];
+}
+
+const BASE = '/tenant/faturamento';
+
+/** Nota de origem com o saldo devolvível por item (compra: id da entrada; venda: id da NF-e). */
+export async function saldoDevolucao(tipo: TipoDevolucao, origemId: string): Promise<SaldoDevolucao> {
+  const res = await api.get(`${BASE}/devolucoes/${tipo}/${origemId}`);
+  return res.data as SaldoDevolucao;
+}
+
+/** Cria a NF-e de devolução em rascunho; o ciclo segue na tela da NF-e (gerar XML → transmitir). */
+export async function criarDevolucao(payload: {
+  tipo: TipoDevolucao;
+  origemId: string;
+  itens: { nItem: number; quantidade: number; cfop?: string }[];
+  motivo?: string;
+}): Promise<{ id: string; numero: number }> {
+  const res = await api.post(`${BASE}/devolucoes`, payload);
+  return res.data as { id: string; numero: number };
+}

@@ -49,6 +49,19 @@ export function ajustarCfopSaida(
   return `${digitoCfopSaida(idDest)}${suffix}`
 }
 
+/** 1º dígito do CFOP de entrada conforme idDest (1 / 2 / 3). */
+export function digitoCfopEntrada(idDest: IdDest): '1' | '2' | '3' {
+  if (idDest === '2') return '2'
+  if (idDest === '3') return '3'
+  return '1'
+}
+
+/** Ajusta o 1º dígito do CFOP pela direção da nota (tpNF 0 entrada · 1 saída) e pelo destino. */
+export function ajustarCfop(cfop: string | null | undefined, idDest: IdDest, tpNF: '0' | '1'): string {
+  const saida = ajustarCfopSaida(cfop, idDest)
+  return tpNF === '0' ? `${digitoCfopEntrada(idDest)}${saida.slice(1)}` : saida
+}
+
 /** CFOP padrão de venda de mercadoria para o destino. */
 export function cfopPadraoSaida(idDest: IdDest): string {
   return `${digitoCfopSaida(idDest)}102`

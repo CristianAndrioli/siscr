@@ -8,6 +8,7 @@ import { decryptA1Bundle } from '../certBlob'
 import { estornarLancamentoContabil } from '../contabilidade/lancamentosAutomaticos'
 import { incrementFiscalDocUsoMes } from '../fiscalDocQuota'
 import { cnpjDaChaveDfe, inscricaoDaChaveNfse, normalizarCnpj } from '../documento'
+import { estornarDevolucao } from './devolucao'
 
 export class NotaCicloError extends Error {
   constructor(
@@ -165,6 +166,13 @@ export async function estornarFaturamentoNota(
     .bind(`[Cancelado com a ${rotulo}: ${params.motivo.slice(0, 200)}]`, now, userId, tenantId, notaId)
     .run()
   const contasCanceladas = Number(cr.meta?.changes ?? 0)
+
+  // Devolução: desfaz o estoque nos dois sentidos e os abatimentos nos títulos da nota de origem.
+  const fin = await db.prepare('SELECT finalidade FROM notas_fiscais WHERE id = ? AND tenant_id = ?').bind(notaId, tenantId).first<{ finalidade: number | null }>()
+  if (Number(fin?.finalidade ?? 1) === 4) {
+    const r = await estornarDevolucao(db, { tenantId, notaId, userId })
+    return { contasCanceladas, movimentosEstornados: r.movimentos, lancamentosEstornados: 0 }
+  }
 
   // Espelha as saídas gravadas no faturamento (mesma referência), uma única vez.
   const jaEstornado = await db

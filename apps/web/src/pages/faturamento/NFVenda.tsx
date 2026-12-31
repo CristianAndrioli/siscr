@@ -54,8 +54,9 @@ export function NFVendaPage() {
     return matchBusca && matchStatus;
   });
 
+  // Devoluções (finalidade 4) não somam como venda emitida.
   const totalEmitido = notas
-    .filter((n) => n.status === 'emitida')
+    .filter((n) => n.status === 'emitida' && Number(n.finalidade ?? 1) !== 4)
     .reduce((s, n) => s + (n.valor_total ?? 0), 0);
 
   return (
@@ -207,6 +208,11 @@ export function NFVendaPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs max-w-[180px] truncate">
+                      {Number(n.finalidade ?? 1) === 4 && (
+                        <span className="mr-1.5 inline-flex px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] font-semibold">
+                          {Number(n.tipo_operacao ?? 1) === 0 ? 'Devolução · entrada' : 'Devolução'}
+                        </span>
+                      )}
                       {n.natureza_operacao || '—'}
                     </td>
                     <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-100 tabular-nums">

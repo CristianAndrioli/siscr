@@ -18,8 +18,9 @@ import {
   formatNfeXmlValidationErrors,
   validateNfeXmlDocumento,
 } from './validateNfeXmlDocumento'
+import { errosRegrasDevolucao } from './devolucao'
 import {
-  ajustarCfopSaida,
+  ajustarCfop,
   naturezaOperacaoParaDestino,
   resolveIdDest,
   rotuloIdDest,
@@ -232,7 +233,13 @@ export async function prepareNfeEnvio(
   const indFinal = resolverIndFinal(nota.ind_final, indIeDestinatario)
   const indPres = resolverIndPres(nota.ind_pres, idDestUf)
   const idDest: IdDest = idDestComPresenca(idDestUf, indPres, indFinal, indIeDestinatario)
-  const natOp = naturezaOperacaoParaDestino(idDest, str(nota.natureza_operacao) || 'Venda')
+  // Devolução (finNFe 4): tpNF da nota (0 entrada na devolução de venda), natureza como gravada.
+  const finalidade = num(nota.finalidade, 1)
+  const tpNF: '0' | '1' = num(nota.tipo_operacao, 1) === 0 ? '0' : '1'
+  const natOp =
+    finalidade === 4
+      ? str(nota.natureza_operacao) || 'Devolução de mercadoria'
+      : naturezaOperacaoParaDestino(idDest, str(nota.natureza_operacao) || 'Venda')
 
   let dest: DestinatarioXml | null = null
   if (pessoa) {
@@ -266,7 +273,7 @@ export async function prepareNfeEnvio(
     const desc = num(ni.desconto, 0)
     const vt = num(ni.valor_total, q * vu - desc)
     const cfopInformado = str(ni.cfop)
-    const cfop = ajustarCfopSaida(cfopInformado || null, idDest)
+    const cfop = ajustarCfop(cfopInformado || null, idDest, tpNF)
     const itemId = str(ni.id)
     if (itemId && cfop !== onlyDigits(cfopInformado, 4)) {
       cfopUpdates.push({ itemId, cfop })
@@ -292,9 +299,22 @@ export async function prepareNfeEnvio(
       pesoBruto: ni.produto_peso_bruto == null ? null : num(ni.produto_peso_bruto, 0),
       ibsCbsCst: str(ni.ibs_cbs_cst) || null,
       cClassTrib: str(ni.c_class_trib) || null,
+      ipiDevolvido:
+        num(ni.ipi_devolvido_valor, 0) > 0
+          ? { pDevol: num(ni.devolucao_percentual, 100), vIPIDevol: num(ni.ipi_devolvido_valor, 0) }
+          : null,
       ...tributosDaLinha(ni, vt),
     })
   }
+
+  const errosDevolucao = errosRegrasDevolucao({
+    finalidade,
+    tipoOperacao: Number(tpNF),
+    chaveReferenciada: str(nota.chave_referenciada) || null,
+    crt: str(empresa.crt) || '1',
+    cfops: itens.map((i) => i.cfop),
+  })
+  if (errosDevolucao.length) throw new Error(errosDevolucao.join(' '))
 
   // Persiste CFOP corrigido (e natureza) como ERPs fazem na emissão
   for (const u of cfopUpdates) {
@@ -321,18 +341,19 @@ export async function prepareNfeEnvio(
     serie: String(parseInt(onlyDigits(serie, 3) || '1', 10)),
     nNF,
     dhEmi: dh,
-    tpNF: '1',
+    tpNF,
     idDest,
     cMunFG,
     tpImp: '1',
     tpEmis,
     cDV,
     tpAmb: String(num(nota.ambiente, 2)),
-    finNFe: '1',
+    finNFe: String(finalidade),
     indFinal,
     indPres,
     indIntermed: indIntermedPara(indPres),
     verProc: 'SISCR-api',
+    refNFe: finalidade === 4 ? str(nota.chave_referenciada) || null : null,
   }
 
   const input: BuildNfeXmlInput = {

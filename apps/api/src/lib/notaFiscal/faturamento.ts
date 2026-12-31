@@ -9,6 +9,7 @@
 import type { Env } from '../../index'
 import { lcNFeSaida } from '../contabilidade/lancamentosAutomaticos'
 import { NotaCicloError } from './ciclo'
+import { aplicarEfeitosDevolucao } from './devolucao'
 
 export type CondicaoPagamento = {
   parcelas?: number
@@ -20,6 +21,8 @@ export type CondicaoPagamento = {
 export type FaturamentoResult = {
   itensBaixados: number
   parcelasCriadas: number
+  /** Só na devolução: quanto foi abatido dos títulos da origem e o crédito/reembolso que sobrou. */
+  devolucao?: { abatido: number; credito: number }
 }
 
 export async function faturarNotaNoErp(
@@ -35,7 +38,7 @@ export async function faturarNotaNoErp(
     .prepare(
       `SELECT id, tipo, status, empresa_id, destinatario_id,
               valor_total, natureza_operacao, descricao_servico, numero,
-              protocolo_autorizacao
+              protocolo_autorizacao, finalidade
        FROM notas_fiscais WHERE id = ? AND tenant_id = ?`,
     )
     .bind(id, tenantId)
@@ -50,6 +53,7 @@ export async function faturarNotaNoErp(
       descricao_servico: string | null
       numero: number | null
       protocolo_autorizacao: string | null
+      finalidade: number | null
     }>()
 
   if (!nota) throw new NotaCicloError('Nota fiscal não encontrada.', 404)
@@ -68,6 +72,12 @@ export async function faturarNotaNoErp(
       400,
       'NFSE_REQUIRES_EMISSOR_NACIONAL',
     )
+  }
+
+  // Devolução: estoque no sentido da devolução e abatimento dos títulos da nota de origem (sem venda nova).
+  if (Number(nota.finalidade ?? 1) === 4) {
+    const r = await aplicarEfeitosDevolucao(db, { tenantId, notaId: id, userId: uid })
+    return { itensBaixados: r.itensBaixados, parcelasCriadas: r.parcelasCriadas, devolucao: { abatido: r.abatido, credito: r.credito } }
   }
 
   const { results: itens } = await db

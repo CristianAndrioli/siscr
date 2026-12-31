@@ -6,7 +6,7 @@
 import { Folha, novoDocumento } from './base'
 import { marcaDagua } from './danfse'
 import * as F from './formato'
-import { el, lerXml, primeiroFilho, todos, tx } from './xml'
+import { el, lerXml, primeiroFilho, todos, tx } from '../xmlLeitura'
 
 export type OpcoesDanfe = { cancelada?: boolean }
 

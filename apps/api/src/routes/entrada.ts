@@ -166,6 +166,10 @@ async function garantirFornecedorDoEmitente(
   const now = new Date().toISOString()
   const nome = (parsed.emitenteNome || `Fornecedor ${parsed.emitenteCnpj}`).slice(0, 500)
   const doc = normalizarCnpj(parsed.emitenteCnpj)
+  // Fornecedor com IE é contribuinte (indIEDest 1); "ISENTO" é 2; sem IE, 9.
+  const ie = (parsed.emitIe ?? '').trim()
+  const isento = /^isento$/i.test(ie)
+  const indIeDest = !ie ? '9' : isento ? '2' : '1'
 
   await db
     .prepare(
@@ -173,7 +177,7 @@ async function garantirFornecedorDoEmitente(
          cep, logradouro, numero, complemento, bairro, cidade, uf,
          inscricao_estadual, ind_ie_dest, codigo_municipio, codigo_pais,
          ativo, created_at, updated_at, created_by, updated_by)
-       VALUES (?, ?, ?, ?, 'PJ', 'fornecedor', ?, ?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?, ?, '9', ?, '1058', 1, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, 'PJ', 'fornecedor', ?, ?, NULL, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, '1058', 1, ?, ?, ?, ?)`,
     )
     .bind(
       id,
@@ -189,7 +193,8 @@ async function garantirFornecedorDoEmitente(
       parsed.emitBairro ?? null,
       parsed.emitCidade ?? null,
       parsed.emitUf ?? null,
-      parsed.emitIe ?? null,
+      ie && !isento ? ie : null,
+      indIeDest,
       parsed.emitCodigoMunicipio ?? null,
       now,
       now,

@@ -1,4 +1,4 @@
-/** Leitura simples de XML fiscal (ignora namespaces) para montar os documentos auxiliares. */
+/** Leitura simples de XML fiscal (ignora namespaces): documentos auxiliares em PDF e devolução de NF-e. */
 import { DOMParser } from '@xmldom/xmldom'
 
 export type No = Element | null | undefined

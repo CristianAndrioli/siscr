@@ -20,8 +20,10 @@ import {
   CancelarNotaModal,
   EnviarEmailNotaModal,
   TransmitirFaturarModal,
+  condicaoPadrao,
   type CondicaoPagamentoForm,
 } from '../../components/faturamento/NotaCicloModals';
+import { DevolucaoModal } from '../../components/faturamento/DevolucaoModal';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
 import { baixarBlob } from '../../utils/arquivo';
 
@@ -83,7 +85,7 @@ export default function NfeVendaDetail() {
   const [lancamentos, setLancamentos] = useState<NotaFinanceiroLancamento[]>([]);
   const [finLoading, setFinLoading] = useState(false);
 
-  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | 'transmitir' | null>(null);
+  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | 'transmitir' | 'devolucao' | null>(null);
   const [busyConsulta, setBusyConsulta] = useState(false);
   const [saving, setSaving] = useState(false);
   const [faturarSteps, setFaturarSteps] = useState<FaturarStep[]>([]);
@@ -243,10 +245,15 @@ export default function NfeVendaDetail() {
       if (fat && !fat.ok) {
         notify(`${r.message} Motivo: ${fat.erro}`, 'warning');
       } else {
+        const dev = fat?.ok ? fat.devolucao : undefined;
         notify(
           `${r.message} Protocolo: ${r.protocolo ?? '—'}.` +
-            (fat?.ok && fat.parcelasCriadas ? ` ${fat.parcelasCriadas} parcela(s) no Contas a Receber.` : '') +
-            (fat?.ok && fat.itensBaixados ? ` ${fat.itensBaixados} item(ns) baixado(s) do estoque.` : ''),
+            (dev
+              ? (dev.abatido ? ` ${fmtBRL(dev.abatido)} abatidos dos títulos da nota de origem.` : '') +
+                (dev.credito ? ` ${fmtBRL(dev.credito)} lançados como ${nota.devolucao_origem_tipo === 'compra' ? 'crédito a receber do fornecedor' : 'reembolso a pagar ao cliente'}.` : '') +
+                (fat?.ok && fat.itensBaixados ? ` Estoque atualizado em ${fat.itensBaixados} item(ns).` : '')
+              : (fat?.ok && fat.parcelasCriadas ? ` ${fat.parcelasCriadas} parcela(s) no Contas a Receber.` : '') +
+                (fat?.ok && fat.itensBaixados ? ` ${fat.itensBaixados} item(ns) baixado(s) do estoque.` : '')),
           'success',
         );
       }
@@ -483,6 +490,13 @@ export default function NfeVendaDetail() {
       nota.status !== 'emitida' &&
       nota.status !== 'cancelada' &&
       Boolean(nota.protocolo_autorizacao);
+    const ehDevolucao = Number(nota.finalidade ?? 1) === 4;
+    // Devolução de venda: só de NF-e de venda autorizada (o cliente sem IE devolveu a mercadoria).
+    const podeDevolver =
+      !ehDevolucao &&
+      Number(nota.tipo_operacao ?? 1) === 1 &&
+      Boolean(nota.protocolo_autorizacao) &&
+      (nota.status === 'autorizada' || nota.status === 'emitida');
 
     const detalhes = (
       <div className="space-y-6">
@@ -661,6 +675,31 @@ export default function NfeVendaDetail() {
           </div>
         )}
 
+        {ehDevolucao && (
+          <div className="text-xs rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 px-3 py-2 space-y-0.5">
+            <p className="font-semibold">
+              NF-e de devolução de {nota.devolucao_origem_tipo === 'compra' ? 'compra (saída ao fornecedor)' : 'venda (entrada do cliente)'}
+            </p>
+            {nota.chave_referenciada && (
+              <p>
+                Referente à NF-e <span className="font-mono">{nota.chave_referenciada}</span>
+                {nota.devolucao_origem_id && (
+                  <>
+                    {' '}·{' '}
+                    <Link
+                      to={nota.devolucao_origem_tipo === 'compra' ? `/entrada/notas/${nota.devolucao_origem_id}` : `/faturamento/nf-venda/${nota.devolucao_origem_id}`}
+                      className="underline"
+                    >
+                      abrir nota de origem
+                    </Link>
+                  </>
+                )}
+              </p>
+            )}
+            <p>Sem pagamento (tPag 90). Depois de autorizada, atualiza o estoque e abate os títulos da nota de origem.</p>
+          </div>
+        )}
+
         {nota.observacoes && (
           <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-lg px-3 py-2">
             <span className="font-semibold">Obs: </span>
@@ -710,11 +749,11 @@ export default function NfeVendaDetail() {
           {podeTransmitir && (
             <button
               type="button"
-              onClick={() => setModal('transmitir')}
+              onClick={() => (ehDevolucao ? void handleTransmitir(condicaoPadrao()) : setModal('transmitir'))}
               disabled={busyTx}
               className="px-4 py-2.5 text-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl disabled:opacity-50"
             >
-              {busyTx ? 'Transmitindo…' : 'Transmitir e faturar'}
+              {busyTx ? 'Transmitindo…' : ehDevolucao ? 'Transmitir devolução' : 'Transmitir e faturar'}
             </button>
           )}
           {podeFaturarErp && (
@@ -743,6 +782,15 @@ export default function NfeVendaDetail() {
               className="px-4 py-2.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl"
             >
               Enviar por e-mail
+            </button>
+          )}
+          {podeDevolver && (
+            <button
+              type="button"
+              onClick={() => setModal('devolucao')}
+              className="px-4 py-2.5 text-sm border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-medium rounded-xl"
+            >
+              Registrar devolução
             </button>
           )}
           {nota.chave_acesso && (
@@ -1051,6 +1099,19 @@ export default function NfeVendaDetail() {
           saving={busyTx}
           onClose={() => setModal(null)}
           onConfirm={(cond) => void handleTransmitir(cond)}
+        />
+      )}
+
+      {modal === 'devolucao' && nota && (
+        <DevolucaoModal
+          tipo="venda"
+          origemId={nota.id}
+          onClose={() => setModal(null)}
+          onCriada={(novoId) => {
+            setModal(null);
+            notify('Nota de devolução criada. Gere o XML e transmita.', 'success');
+            navigate(`/faturamento/nf-venda/${novoId}`);
+          }}
         />
       )}
 

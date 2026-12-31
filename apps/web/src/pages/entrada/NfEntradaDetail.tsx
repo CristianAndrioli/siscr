@@ -8,6 +8,7 @@ import { PessoaBusca } from '../../components/PessoaBusca';
 import { fmtBRL, fmtDate } from '../../utils/format';
 import { formatApiError } from '../../utils/helpers';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
+import { DevolucaoModal } from '../../components/faturamento/DevolucaoModal';
 
 interface EmpresaRow { id: string; razao_social: string }
 interface FilialRow { id: string; nome: string; empresa_id: string }
@@ -57,6 +58,7 @@ export default function NfEntradaDetail() {
   // ─── leitura (registro existente) ───────────────────────────────────────────
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [gerando, setGerando] = useState(false);
+  const [devolvendo, setDevolvendo] = useState(false);
   const [vincBusy, setVincBusy] = useState(false);
   const [fornecedorIdRead, setFornecedorIdRead] = useState('');
   const [fornecedorNomeRead, setFornecedorNomeRead] = useState('');
@@ -665,6 +667,8 @@ export default function NfEntradaDetail() {
   const origem = String(data.origem || (chave.startsWith('MANUAL-') ? 'manual' : 'xml'));
   const podeGerarCp = temFornecedor && contas.length === 0;
   const isManual = origem === 'manual';
+  // Devolução ao fornecedor: só de nota com XML (os tributos vêm do XML) e fornecedor vinculado.
+  const podeDevolver = !isManual && temFornecedor && String(data.modelo ?? '55') !== '65';
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -739,6 +743,39 @@ export default function NfEntradaDetail() {
             {vincBusy ? 'Salvando…' : 'Salvar vínculo'}
           </button>
         </div>
+      )}
+
+      {!isManual && (
+        <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-medium text-amber-900 dark:text-amber-100">Devolução ao fornecedor</p>
+            <p className="text-sm text-amber-800/90 dark:text-amber-200/90">
+              {temFornecedor
+                ? 'Emite a NF-e de devolução referenciando esta nota, com os impostos do XML na proporção da quantidade devolvida.'
+                : 'Vincule o fornecedor acima para poder devolver.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={!podeDevolver}
+            onClick={() => setDevolvendo(true)}
+            className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium disabled:opacity-50"
+          >
+            Devolver ao fornecedor
+          </button>
+        </div>
+      )}
+
+      {devolvendo && id && (
+        <DevolucaoModal
+          tipo="compra"
+          origemId={id}
+          onClose={() => setDevolvendo(false)}
+          onCriada={(novoId) => {
+            setDevolvendo(false);
+            navigate(`/faturamento/nf-venda/${novoId}`);
+          }}
+        />
       )}
 
       {podeGerarCp && (

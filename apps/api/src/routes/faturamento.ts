@@ -278,7 +278,7 @@ app.get('/notas', async (c) => {
   const { tipo, status, busca, pedidoId } = c.req.query()
 
   let query = `
-    SELECT nf.id, nf.numero, nf.serie, nf.tipo, nf.status, nf.valor_total,
+    SELECT nf.id, nf.numero, nf.serie, nf.tipo, nf.status, nf.valor_total, nf.finalidade, nf.tipo_operacao,
            nf.data_emissao, nf.chave_acesso, nf.created_at, nf.pedido_id,
            p.nome as destinatario
     FROM notas_fiscais nf
@@ -1959,7 +1959,12 @@ app.post('/notas/:id/transmitir', async (c) => {
       status: fat.ok ? 'emitida' : nextStatus,
       procNfePath: procPath,
       faturamento: fat.ok
-        ? { ok: true, parcelasCriadas: fat.resultado.parcelasCriadas, itensBaixados: fat.resultado.itensBaixados }
+        ? {
+            ok: true,
+            parcelasCriadas: fat.resultado.parcelasCriadas,
+            itensBaixados: fat.resultado.itensBaixados,
+            ...(fat.resultado.devolucao ? { devolucao: fat.resultado.devolucao } : {}),
+          }
         : { ok: false, erro: fat.erro },
     })
   } catch (e) {

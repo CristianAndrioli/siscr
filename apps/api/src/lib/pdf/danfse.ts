@@ -8,7 +8,7 @@ import { municipioIbge, UF_POR_CODIGO } from '../fiscal/municipios'
 import { CINZA, CM, Folha, novoDocumento, winAnsi } from './base'
 import { LOGO_NFSE_PNG_BASE64 } from './dados/logoNfse'
 import * as F from './formato'
-import { el, lerXml, tx, type No } from './xml'
+import { el, lerXml, tx, type No } from '../xmlLeitura'
 
 export type OpcoesDanfse = {
   /** Marca d'água "CANCELADA" (item 2.5.1). */

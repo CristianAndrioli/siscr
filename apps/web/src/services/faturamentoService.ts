@@ -95,7 +95,13 @@ export interface CondicaoPagamentoErp {
 
 /** Resultado do faturamento automático feito na própria transmissão. */
 export type FaturamentoAutomatico =
-  | { ok: true; parcelasCriadas: number; itensBaixados: number }
+  | {
+      ok: true;
+      parcelasCriadas: number;
+      itensBaixados: number;
+      /** Devolução: abatido dos títulos da nota de origem e o crédito/reembolso que sobrou. */
+      devolucao?: { abatido: number; credito: number };
+    }
   | { ok: false; erro: string };
 
 export interface CancelamentoNotaResult {
@@ -151,6 +157,13 @@ export interface NotaFiscal {
   email_enviado_para?: string | null;
   /** E-mail do destinatário (cadastro da pessoa), vindo do GET /notas/:id. */
   email?: string | null;
+  /** finNFe: 1 normal · 4 devolução */
+  finalidade?: number | null;
+  /** tpNF: 0 entrada · 1 saída */
+  tipo_operacao?: number | null;
+  chave_referenciada?: string | null;
+  devolucao_origem_tipo?: 'compra' | 'venda' | null;
+  devolucao_origem_id?: string | null;
   created_at: string;
   updated_at?: string;
   itens?: NFItem[];

@@ -86,6 +86,8 @@ export type ItemXml = {
   /** IBS/CBS (regime normal): CST e cClassTrib do produto; vazio = 000 / 000001 (tributação integral). */
   ibsCbsCst?: string | null
   cClassTrib?: string | null
+  /** Devolução: IPI devolvido (grupo impostoDevol), proporcional à nota de origem. */
+  ipiDevolvido?: { pDevol: number; vIPIDevol: number } | null
 } & Omit<TributosItemInput, 'valorTotal'>
 
 export type IdeXml = {
@@ -109,6 +111,8 @@ export type IdeXml = {
   /** Indicador de intermediador (NT 2020.006): só nas vendas não presenciais. */
   indIntermed?: string | null
   verProc: string
+  /** NF-e referenciada (NFref/refNFe): a nota de origem na devolução (uma só, no cabeçalho). */
+  refNFe?: string | null
 }
 
 function enderEmit(e: EmitenteXml): string {
@@ -222,9 +226,17 @@ function detItemFixed(it: ItemXml, trib: TributosItem, v: ValoresItem, ibs: { xm
     `<uCom>${xmlEscape(uCom)}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${v.vProd.toFixed(2)}</vProd>` +
     `<cEANTrib>${cEANTrib}</cEANTrib><uTrib>${xmlEscape(uTrib)}</uTrib><qTrib>${qTrib}</qTrib><vUnTrib>${vUnTrib}</vUnTrib>` +
     `${vDescXml}<indTot>1</indTot></prod><imposto>${trib.icmsXml}${trib.pisXml}${trib.cofinsXml}${ibs?.xml ?? ''}</imposto>` +
+    impostoDevolXml(it.ipiDevolvido) +
     (ibs ? `<vItem>${ibs.vItem.toFixed(2)}</vItem>` : '') +
     `</det>`
   )
+}
+
+/** Grupo impostoDevol: percentual devolvido e o IPI que volta ao fornecedor. */
+function impostoDevolXml(d: ItemXml['ipiDevolvido']): string {
+  if (!d || !(d.vIPIDevol > 0)) return ''
+  const p = Math.min(100, Math.max(0.01, d.pDevol))
+  return `<impostoDevol><pDevol>${p.toFixed(2)}</pDevol><IPI><vIPIDevol>${d.vIPIDevol.toFixed(2)}</vIPIDevol></IPI></impostoDevol>`
 }
 
 /**
@@ -272,11 +284,12 @@ function ideBlock(i: IdeXml): string {
     (i.indIntermed != null ? `<indIntermed>${i.indIntermed}</indIntermed>` : '') +
     `<procEmi>0</procEmi>` +
     `<verProc>${xmlEscape(lim(i.verProc, 20))}</verProc>` +
+    (i.refNFe ? `<NFref><refNFe>${onlyDigits(i.refNFe, 44)}</refNFe></NFref>` : '') +
     `</ide>`
   )
 }
 
-type TotaisTrib = { vBC: number; vICMS: number; vPIS: number; vCOFINS: number }
+type TotaisTrib = { vBC: number; vICMS: number; vBCST: number; vST: number; vIPIDevol: number; vPIS: number; vCOFINS: number }
 
 /** Alíquota IBS/CBS: 2 a 4 casas (TDec_0302_04RTC). */
 const pRtc = (n: number) => decVar(n, 2, 4)
@@ -309,7 +322,7 @@ function ibsCbsTotXml(t: TotaisIbsCbs, vNFTot: number): string {
 
 function totalBlock(vProd: string, vNF: string, vDesc: string, t: TotaisTrib, ibsTot = ''): string {
   const z = '0.00'
-  return `<total><ICMSTot><vBC>${t.vBC.toFixed(2)}</vBC><vICMS>${t.vICMS.toFixed(2)}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${z}</vBCST><vST>${z}</vST><vFCPST>${z}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${z}</vIPIDevol><vPIS>${t.vPIS.toFixed(2)}</vPIS><vCOFINS>${t.vCOFINS.toFixed(2)}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot>${ibsTot}</total>`
+  return `<total><ICMSTot><vBC>${t.vBC.toFixed(2)}</vBC><vICMS>${t.vICMS.toFixed(2)}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${t.vBCST.toFixed(2)}</vBCST><vST>${t.vST.toFixed(2)}</vST><vFCPST>${z}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${t.vIPIDevol.toFixed(2)}</vIPIDevol><vPIS>${t.vPIS.toFixed(2)}</vPIS><vCOFINS>${t.vCOFINS.toFixed(2)}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot>${ibsTot}</total>`
 }
 
 /** Pesos totais (kg) dos itens: quantidade × peso unitário do produto. */
@@ -364,13 +377,15 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const valores = consolidarValoresItens(input.itens, input.valorDescontoGlobal)
   const vProdN = r2(valores.reduce((s, v) => s + v.vProd, 0))
   const vDescN = r2(valores.reduce((s, v) => s + v.vDesc, 0))
-  // vNF = vProd − vDesc (sem frete, seguro, IPI e ST, que o sistema ainda não informa).
   const vProd = vProdN.toFixed(2)
   const vDesc = vDescN.toFixed(2)
-  const vNF = r2(vProdN - vDescN).toFixed(2)
   const crt = (input.emit.crt || '1').replace(/\D/g, '').slice(0, 1) || '1'
   // Base dos impostos = valor líquido do item (após descontos).
   const tribs = input.itens.map((it, i) => montarTributosItem({ ...it, valorTotal: valores[i]!.liquido }, String(it.origem ?? 0), crt))
+  // vNF = vProd − vDesc + ST + IPI devolvido (frete, seguro, outras despesas e IPI próprio o sistema não informa).
+  const vSTN = r2(tribs.reduce((s, t) => s + t.vST, 0))
+  const vIPIDevolN = r2(input.itens.reduce((s, it) => s + (it.ipiDevolvido?.vIPIDevol ?? 0), 0))
+  const vNF = r2(vProdN - vDescN + vSTN + vIPIDevolN).toFixed(2)
   // IBS/CBS: só no regime normal (CRT 3); Simples/MEI a partir de 2027, em NT futura (art. 348 da LC 214).
   const ibs =
     crt === '3'
@@ -391,8 +406,12 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const ibsTot = ibs ? ibsCbsTotXml(somarIbsCbs(ibs), r2(vItens.reduce((s, v) => s + v, 0))) : ''
   const pesoL = Math.round(input.itens.reduce((s, it) => s + it.quantidade * (it.pesoLiquido ?? 0), 0) * 1000) / 1000
   const pesoB = Math.round(input.itens.reduce((s, it) => s + it.quantidade * (it.pesoBruto ?? 0), 0) * 1000) / 1000
-  const soma = (k: keyof TotaisTrib) => Math.round(tribs.reduce((s, t) => s + t[k], 0) * 100) / 100
-  const totais: TotaisTrib = { vBC: soma('vBC'), vICMS: soma('vICMS'), vPIS: soma('vPIS'), vCOFINS: soma('vCOFINS') }
+  const soma = (k: 'vBC' | 'vICMS' | 'vBCST' | 'vPIS' | 'vCOFINS') => Math.round(tribs.reduce((s, t) => s + t[k], 0) * 100) / 100
+  const totais: TotaisTrib = {
+    vBC: soma('vBC'), vICMS: soma('vICMS'), vBCST: soma('vBCST'), vST: vSTN, vIPIDevol: vIPIDevolN, vPIS: soma('vPIS'), vCOFINS: soma('vCOFINS'),
+  }
+  // Devolução e ajuste não têm pagamento: tPag 90 com vPag 0 (rejeição 871).
+  const semPagamento = input.ide.finNFe === '3' || input.ide.finNFe === '4'
   const infCpl = [textoSimplesNacional(crt, tribs), (input.informacoesComplementares ?? '').trim()]
     .filter(Boolean)
     .join(' ')
@@ -404,7 +423,7 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const infNFe =
     `<infNFe versao="4.00" Id="${idAttr}">` +
     `${ideBlock(input.ide)}${emitBlock(input.emit)}${destXml}${dets}` +
-    `${totalBlock(vProd, vNF, vDesc, totais, ibsTot)}${transpBlock(input.modFrete, pesoL, pesoB)}${pagBlock(input.formaPagamento, vNF)}` +
+    `${totalBlock(vProd, vNF, vDesc, totais, ibsTot)}${transpBlock(input.modFrete, pesoL, pesoB)}${semPagamento ? pagBlock('90', '0.00') : pagBlock(input.formaPagamento, vNF)}` +
     infAdicXml +
     `${respTecBlock(input.respTec)}` +
     `</infNFe>`
