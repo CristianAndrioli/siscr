@@ -82,11 +82,11 @@ describe('buildDpsXml', () => {
     expect(buildDpsXml({ ...base, imPrestador: '123456' })).toContain('<IM>123456</IM>')
   })
 
-  it('ME/EPP: regApTribSN, sem pAliq e com pTotTribSN', () => {
-    const xml = buildDpsXml(base)
+  it('ME/EPP: regApTribSN, sem pAliq e com pTotTribSN = alíquota efetiva do Simples (não a do ISS)', () => {
+    const xml = buildDpsXml({ ...base, aliquotaSimples: 6.25 })
     expect(xml).toContain('<regApTribSN>1</regApTribSN>')
     expect(xml).not.toContain('<pAliq>')
-    expect(tag(xml, 'pTotTribSN')).toBe('2.00')
+    expect(tag(xml, 'pTotTribSN')).toBe('6.25')
   })
 
   it('não optante: pAliq informada e indTotTrib', () => {

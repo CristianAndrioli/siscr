@@ -8,11 +8,11 @@ import { formatApiError } from '../../utils/helpers';
 import { FieldHelp } from '../../components/cadastros/FieldHelp';
 import { NcmSearchInput } from '../../components/cadastros/NcmSearchInput';
 import api from '../../services/api';
+import { formatarCest, formatarNcm } from '../../services/cadastros/fiscal';
 import { camposPorRegime, type EmpresaRegime } from '../../utils/regimeTributario';
 import {
   CamposIbsCbs,
   ConsultaGtin,
-  SugestaoNcmPorDescricao,
   SugestoesCest,
 } from '../../components/cadastros/BuscasFiscaisProduto';
 import {
@@ -309,9 +309,9 @@ export function ProdutosDetail() {
               { label: 'SKU', value: record.sku || '—' },
               { label: 'Unidade', value: record.unidade },
               { label: 'Descrição', value: record.descricao },
-              { label: 'NCM', value: record.ncm ?? '—' },
+              { label: 'NCM', value: record.ncm ? formatarNcm(record.ncm) : '—' },
               { label: 'Origem', value: labelOrigemMercadoria(record.origem ?? 0) },
-              { label: 'CEST', value: record.cest ?? '—' },
+              { label: 'CEST', value: record.cest ? formatarCest(record.cest) : '—' },
               { label: 'ICMS CST', value: record.icms_cst ?? '—' },
               { label: 'ICMS CSOSN', value: record.icms_csosn ?? '—' },
               { label: 'PIS CST', value: record.pis_cst ?? '—' },
@@ -481,7 +481,7 @@ export function ProdutosDetail() {
                     <FieldHelp text="Nomenclatura Comum do Mercosul. Use a pesquisa à direita para localizar pelo texto oficial da tabela — o sistema grava só os 8 dígitos." />
                   </label>
                   <NcmSearchInput value={form.ncm ?? ''} onChange={(ncm) => set('ncm', ncm)} />
-                  <SugestaoNcmPorDescricao descricao={form.descricao} onAplicar={(ncm) => set('ncm', ncm)} />
+                  {/* "Sugerir NCM pela descrição" (SugestaoNcmPorDescricao) fica fora da tela até a sugestão ficar confiável. */}
                 </div>
                 <div>
                   <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">

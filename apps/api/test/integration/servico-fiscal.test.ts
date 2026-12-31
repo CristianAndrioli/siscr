@@ -96,3 +96,23 @@ describe('transmissão com a ponte fora do ar', () => {
     }
   })
 })
+
+describe('alíquota efetiva do Simples na NFS-e', () => {
+  it('vai em pTotTribSN; sem ela a DPS não é gerada; a empresa grava pelo cadastro', async () => {
+    const svc = await t.api('POST', '/api/tenant/cadastros/servicos', { ...servicoFiscal, issRetido: false })
+    const nota = { destinatarioId: await t.criarPessoa(), itens: [{ servicoId: svc.body.id, descricao: 'Consultoria', quantidade: 1, valorUnitario: 1000 }] }
+    const { xml } = await dpsDaNota(nota)
+    expect(xml).toContain('<pTotTribSN>6.00</pTotTribSN>')
+
+    const put = await t.api('PUT', `/api/tenant/info/empresas/${t.empresaId}`, { simplesAliquotaEfetiva: 8.5 })
+    expect(put.status, JSON.stringify(put.body)).toBeLessThan(300)
+    const e = await t.env.DB_SHARED.prepare('SELECT simples_aliquota_efetiva FROM empresas WHERE id = ?').bind(t.empresaId).first<{ simples_aliquota_efetiva: number }>()
+    expect(e!.simples_aliquota_efetiva).toBe(8.5)
+    expect((await dpsDaNota(nota)).xml).toContain('<pTotTribSN>8.50</pTotTribSN>')
+
+    await t.env.DB_SHARED.prepare('UPDATE empresas SET simples_aliquota_efetiva = NULL WHERE id = ?').bind(t.empresaId).run()
+    const sem = await dpsDaNota(nota)
+    expect(sem.prep.status).not.toBe(200)
+    expect(JSON.stringify(sem.prep.body)).toMatch(/alíquota efetiva do Simples/)
+  })
+})

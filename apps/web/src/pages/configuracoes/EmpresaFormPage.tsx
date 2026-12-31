@@ -127,6 +127,7 @@ export default function EmpresaFormPage() {
         cnpj: normalizeCNPJ(form.cnpj),
         regimeTributario: form.regimeTributario || undefined,
         icmsCreditoSnAliquota: form.icmsCreditoSnAliquota.trim() ? Number(form.icmsCreditoSnAliquota.replace(',', '.')) : null,
+        simplesAliquotaEfetiva: form.simplesAliquotaEfetiva.trim() ? Number(form.simplesAliquotaEfetiva.replace(',', '.')) : null,
         nfeAmbiente: Number(form.nfeAmbiente) || 2,
         nfeProximoNumero: Number(form.nfeProximoNumero) || 1,
       };
@@ -295,6 +296,18 @@ export default function EmpresaFormPage() {
               value={form.icmsCreditoSnAliquota}
               onChange={(v) => setEF('icmsCreditoSnAliquota', v.replace(/[^0-9,.]/g, '').slice(0, 7))}
             />
+          )}
+          {(form.crt === '1' || form.crt === '2') && (
+            <div>
+              <Field
+                label="Alíquota efetiva do Simples (%)"
+                value={form.simplesAliquotaEfetiva}
+                onChange={(v) => setEF('simplesAliquotaEfetiva', v.replace(/[^0-9,.]/g, '').slice(0, 7))}
+              />
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                Alíquota do DAS pela faixa dos últimos 12 meses. Vai na NFS-e como total aproximado de tributos; atualize quando a faixa mudar.
+              </p>
+            </div>
           )}
           <Field label="CNAE (principal)" value={form.cnae} onChange={(v) => setEF('cnae', v)} />
           <Field label="Série NF-e" value={form.nfeSerie} onChange={(v) => setEF('nfeSerie', v)} maxLen={3} />

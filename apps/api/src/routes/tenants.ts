@@ -106,6 +106,8 @@ const empresaSchema = z.object({
   regimeTributario: z.enum(REGIMES_TRIBUTARIOS).nullable().optional(),
   /** Simples Nacional: % de crédito de ICMS (pCredSN) do CSOSN 101, conforme a faixa de receita. */
   icmsCreditoSnAliquota: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(100).nullable().optional()),
+  // Alíquota efetiva do Simples (pTotTribSN da NFS-e): % do DAS pela faixa; no máximo ~33% (Anexo V).
+  simplesAliquotaEfetiva: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(40).nullable().optional()),
   cnae: z.string().max(10).optional(),
   nfeSerie: z.string().max(3).optional(),
   nfeAmbiente: z.coerce.number().int().min(1).max(2).optional(),

@@ -64,6 +64,7 @@ export class EmpresaFilialService {
         return { crt: r.crt ?? '1', regimeTributario: r.regimeTributario ?? null }
       })(),
       icmsCreditoSnAliquota: input.icmsCreditoSnAliquota ?? null,
+      simplesAliquotaEfetiva: input.simplesAliquotaEfetiva ?? null,
       cnae: input.cnae ?? null,
       nfeSerie: input.nfeSerie ?? '1',
       nfeAmbiente: input.nfeAmbiente ?? 2,
@@ -207,6 +208,7 @@ export type EmpresaCreateInput = {
   crt?: string
   regimeTributario?: RegimeTributario | null
   icmsCreditoSnAliquota?: number | null
+  simplesAliquotaEfetiva?: number | null
   cnae?: string
   nfeSerie?: string
   nfeAmbiente?: number

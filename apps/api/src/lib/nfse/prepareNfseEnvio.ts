@@ -193,6 +193,15 @@ export async function prepareNfseEnvio(
     )
   }
 
+  // ME/EPP do Simples: a NFS-e informa a alíquota efetiva do Simples (pTotTribSN), não a do ISS.
+  const opSimpNac = opSimpNacFromRegime(str(empresa.regime_tributario), str(empresa.crt))
+  const aliquotaSimples = num(empresa.simples_aliquota_efetiva, 0)
+  if (opSimpNac === 3 && !(aliquotaSimples > 0)) {
+    throw new Error(
+      'Informe a alíquota efetiva do Simples Nacional no cadastro da empresa (Configurações → Empresas): ela vai na NFS-e como total aproximado de tributos (pTotTribSN).',
+    )
+  }
+
   signIdAttr = buildDpsId(cMun, cnpj, serieCfg, numero)
   unsigned = buildDpsXml({
     tpAmb: ambiente,
@@ -202,7 +211,7 @@ export async function prepareNfseEnvio(
     cMun,
     cnpjPrestador: cnpj,
     imPrestador: im,
-    opSimpNac: opSimpNacFromRegime(str(empresa.regime_tributario), str(empresa.crt)),
+    opSimpNac,
     cpfCnpjTomador: tomadorDoc,
     nomeTomador: tomadorNome,
     cTribNac,
@@ -212,6 +221,7 @@ export async function prepareNfseEnvio(
     descricaoServico: descricao,
     valorServico,
     aliquotaIss,
+    aliquotaSimples: opSimpNac === 3 ? aliquotaSimples : null,
     // Substituta: mesma competência da original e o grupo subst com a chave substituída.
     dCompet: str(nota.competencia) || null,
     subst: str(nota.chave_substituida)

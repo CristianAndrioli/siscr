@@ -63,6 +63,8 @@ export type BuildDpsInput = {
   descricaoServico: string
   valorServico: number
   aliquotaIss: number
+  /** ME/EPP do Simples: alíquota efetiva do Simples (%), em pTotTribSN. */
+  aliquotaSimples?: number | null
   /** Competência (AAAA-MM-DD). Vazio = data da emissão. Na substituição, a da NFS-e original. */
   dCompet?: string | null
   /** Substituição de NFS-e (grupo subst): chave da substituída e motivo (cMotivo 99 exige xMotivo). */
@@ -134,7 +136,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
   const nbs = onlyDigits(input.nbs ?? '', 9)
 
   const totTrib = simplesMeEpp
-    ? `<totTrib><pTotTribSN>${money(input.aliquotaIss)}</pTotTribSN></totTrib>`
+    ? `<totTrib><pTotTribSN>${money(input.aliquotaSimples ?? 0)}</pTotTribSN></totTrib>`
     : `<totTrib><indTotTrib>0</indTotTrib></totTrib>`
 
   return (

@@ -106,6 +106,7 @@ export interface Empresa {
   crt?: string | null;
   regime_tributario?: string | null;
   icms_credito_sn_aliquota?: number | null;
+  simples_aliquota_efetiva?: number | null;
   cnae?: string | null;
   nfe_serie?: string | null;
   nfe_ambiente?: number | null;
@@ -193,6 +194,7 @@ export type EmpresaForm = {
   regimeTributario: string;
   /** % de crédito de ICMS do Simples (pCredSN, CSOSN 101); texto do campo. */
   icmsCreditoSnAliquota: string;
+  simplesAliquotaEfetiva: string;
   cnae: string;
   nfeSerie: string;
   nfeAmbiente: string;
@@ -234,6 +236,7 @@ export const emptyEmpresa = (): EmpresaForm => ({
   crt: '1',
   regimeTributario: 'simples_nacional',
   icmsCreditoSnAliquota: '',
+  simplesAliquotaEfetiva: '',
   cnae: '',
   nfeSerie: '1',
   nfeAmbiente: '2',
@@ -359,6 +362,7 @@ export function empresaToForm(row: Empresa): EmpresaForm {
     crt: row.crt ?? '1',
     regimeTributario: row.regime_tributario ?? regimeDoCrt(row.crt ?? '1'),
     icmsCreditoSnAliquota: row.icms_credito_sn_aliquota != null ? String(row.icms_credito_sn_aliquota).replace('.', ',') : '',
+    simplesAliquotaEfetiva: row.simples_aliquota_efetiva != null ? String(row.simples_aliquota_efetiva).replace('.', ',') : '',
     cnae: row.cnae ?? '',
     nfeSerie: row.nfe_serie ?? '1',
     nfeAmbiente: row.nfe_ambiente != null ? String(row.nfe_ambiente) : '2',
