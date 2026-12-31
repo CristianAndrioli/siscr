@@ -16,6 +16,7 @@
  */
 
 import type { D1Database } from '@cloudflare/workers-types'
+import { normalizarCnpj } from '../../documento'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -126,7 +127,7 @@ export async function gerarEcd(
     saldos.set(item.conta_codigo, s)
   }
 
-  const cnpjNum = (empresa.cnpj ?? '').replace(/\D/g, '')
+  const cnpjNum = normalizarCnpj(empresa.cnpj)
   const now = new Date()
   const dtGeracao = fmtData(now.toISOString().slice(0, 10))
   const horaGeracao = `${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`

@@ -68,7 +68,7 @@ describe('transmitir e faturar', () => {
     const envio = bridge.calls.find((c) => c.targetUrl === `${SEFIN}/nfse`)!
     expect(envio).toMatchObject({ method: 'POST', hasCert: true, authorization: 'Bearer token-de-teste' })
     const dps = await gunzipB64(JSON.parse(envio.body).dpsXmlGZipB64)
-    expect(dps).toContain('<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">')
+    expect(dps).toContain('<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02">')
     expect(dps).toContain('<Signature xmlns="http://www.w3.org/2000/09/xmldsig#">')
 
     const fin = await t.api('GET', `/api/tenant/faturamento/notas/${id}/financeiro`)

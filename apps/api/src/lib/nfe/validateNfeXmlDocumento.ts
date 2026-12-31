@@ -21,6 +21,8 @@ export type NfeXmlValidationResult = {
 
 const NS_NFE = 'http://www.portalfiscal.inf.br/nfe'
 const NS_DS = 'http://www.w3.org/2000/09/xmldsig#'
+/** TCnpj (NT 2026.004): 12 posições alfanuméricas + 2 dígitos. */
+const CNPJ_XML_RE = /^[0-9A-Z]{12}[0-9]{2}$/
 const SERIE_RE = /^(0|[1-9][0-9]{0,2})$/
 const ICMSSN_RE = /^ICMSSN(101|102|103|201|202|203|300|400|500|900)$/
 const ICMS_REGIME_NORMAL_RE = /^ICMS(00|10|20|30|40|41|50|51|60|70|90)$/
@@ -144,8 +146,8 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
   }
 
   const idAttr = infNFe.getAttribute('Id') || ''
-  if (!/^NFe\d{44}$/.test(idAttr)) {
-    push(errors, '/NFe/infNFe/@Id', 'Id deve ser NFe + chave de 44 dígitos.')
+  if (!/^NFe[0-9]{6}[0-9A-Z]{12}[0-9]{26}$/.test(idAttr)) {
+    push(errors, '/NFe/infNFe/@Id', 'Id deve ser NFe + chave de 44 posições.')
   }
 
   const ide = firstChild(infNFe, 'ide')
@@ -182,7 +184,7 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
     push(errors, '/NFe/infNFe', 'emit ausente.')
   } else {
     const cnpj = textContent(firstChild(emit, 'CNPJ'))
-    if (!/^\d{14}$/.test(cnpj)) {
+    if (!CNPJ_XML_RE.test(cnpj)) {
       push(errors, '/NFe/infNFe/emit/CNPJ', 'CNPJ do emitente deve ter 14 dígitos.')
     }
     checkTString(errors, '/NFe/infNFe/emit/xNome', rawContent(firstChild(emit, 'xNome')), 60)
@@ -316,7 +318,7 @@ export function validateNfeXmlDocumento(xml: string): NfeXmlValidationResult {
     push(errors, '/NFe/infNFe/infRespTec', 'infRespTec é obrigatório (NT 2018.005).')
   } else {
     const cnpj = textContent(firstChild(resp, 'CNPJ'))
-    if (!/^\d{14}$/.test(cnpj)) {
+    if (!CNPJ_XML_RE.test(cnpj)) {
       push(errors, '/NFe/infNFe/infRespTec/CNPJ', 'CNPJ do responsável técnico deve ter 14 dígitos.')
     }
     checkTString(errors, '/NFe/infNFe/infRespTec/xContato', rawContent(firstChild(resp, 'xContato')), 60)

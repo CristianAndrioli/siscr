@@ -1,4 +1,5 @@
 import { xmlEscape, onlyDigits } from '../nfe/xmlEscape'
+import { normalizarCnpj, normalizarDocumento } from '../documento'
 
 function money(v: number): string {
   return (Math.round((Number.isFinite(v) ? v : 0) * 100) / 100).toFixed(2)
@@ -48,7 +49,7 @@ export function buildDpsId(cMun: string, cnpj: string, serie: string, nDps: numb
     'DPS' +
     onlyDigits(cMun).slice(0, 7) +
     '2' +
-    onlyDigits(cnpj).padStart(14, '0') +
+    normalizarCnpj(cnpj) +
     normalizeSerie(serie).padStart(5, '0') +
     String(Math.max(1, Math.floor(nDps))).padStart(15, '0')
   )
@@ -58,23 +59,26 @@ function normalizeSerie(serie: string): string {
   return String(serie || '1').replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 5) || '1'
 }
 
-/** NT 009 (finNFSe, indDest no infDPS): produção restrita desde 20/10/2026, produção a partir de 07/12/2026. */
-const NT009_PRODUCAO_DESDE = '2026-12-07'
+/**
+ * Leiaute da DPS e dos eventos. Desde 08/12/2026 a NT 009 (leiaute 1.02, com finNFSe e indDest)
+ * é aceita em produção só no Ambiente 2 da Sefin (/v2) e em produção restrita só com versao="1.02".
+ * O Ambiente 1 de produção (/SefinNacional) segue no 1.01 sem a NT 009 e sem CNPJ alfanumérico.
+ */
+export const LEIAUTE_NFSE = '1.02'
 
 /**
- * Monta a DPS (Declaração de Prestação de Serviço) do Sistema Nacional NFS-e, leiaute 1.01.
+ * Monta a DPS (Declaração de Prestação de Serviço) do Sistema Nacional NFS-e, leiaute 1.02 (NT 009).
  * A ordem dos elementos segue o XSD (xs:sequence).
  */
 export function buildDpsXml(input: BuildDpsInput): string {
-  const cnpj = onlyDigits(input.cnpjPrestador)
-  const tomDoc = onlyDigits(input.cpfCnpjTomador)
-  const isCpf = tomDoc.length === 11
+  const cnpj = normalizarCnpj(input.cnpjPrestador)
+  const tomDoc = normalizarDocumento(input.cpfCnpjTomador)
+  const isCpf = /^\d{11}$/.test(tomDoc)
   const serie = normalizeSerie(input.serie)
   const nDps = String(Math.max(1, Math.floor(input.nDps)))
   const cMun = onlyDigits(input.cMun).slice(0, 7)
   const id = buildDpsId(cMun, cnpj, serie, input.nDps)
   const simplesMeEpp = input.opSimpNac === 3
-  const nt009 = input.tpAmb === 2 || input.dhEmi.slice(0, 10) >= NT009_PRODUCAO_DESDE
 
   const regTrib =
     `<regTrib>` +
@@ -104,7 +108,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
 
   return (
     `<?xml version="1.0" encoding="UTF-8"?>` +
-    `<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">` +
+    `<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="${LEIAUTE_NFSE}">` +
     `<infDPS Id="${id}">` +
     `<tpAmb>${input.tpAmb}</tpAmb>` +
     `<dhEmi>${xmlEscape(input.dhEmi)}</dhEmi>` +
@@ -113,7 +117,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
     `<nDPS>${nDps}</nDPS>` +
     `<dCompet>${xmlEscape(input.dhEmi.slice(0, 10))}</dCompet>` +
     `<tpEmit>1</tpEmit>` +
-    (nt009 ? `<finNFSe>0</finNFSe>` : '') +
+    `<finNFSe>0</finNFSe>` +
     `<cLocEmi>${cMun}</cLocEmi>` +
     `<prest>` +
     `<CNPJ>${cnpj}</CNPJ>` +
@@ -121,7 +125,7 @@ export function buildDpsXml(input: BuildDpsInput): string {
     regTrib +
     `</prest>` +
     tomadorXml +
-    (nt009 ? `<indDest>0</indDest>` : '') +
+    `<indDest>0</indDest>` +
     `<serv>` +
     `<locPrest><cLocPrestacao>${cMun}</cLocPrestacao></locPrest>` +
     `<cServ>` +

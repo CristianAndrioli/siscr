@@ -125,28 +125,42 @@ export function formatCPF(cpf: string | null | undefined): string {
 }
 
 /**
- * Formata CNPJ (00.000.000/0000-00). Suporta digitação incremental.
+ * Limpa o que foi digitado num campo de CNPJ: maiúsculas, só 0–9/A–Z, no máximo 14
+ * posições, letras só nas 12 primeiras (os 2 DVs são sempre numéricos).
  */
-export function formatCNPJ(cnpj: string | null | undefined): string {
-  if (!cnpj) return '';
-  const d = cnpj.replace(/\D/g, '').slice(0, 14);
-  if (d.length === 0) return '';
-  if (d.length <= 2) return d;
-  if (d.length <= 5) return d.replace(/(\d{2})(\d+)/, '$1.$2');
-  if (d.length <= 8) return d.replace(/(\d{2})(\d{3})(\d+)/, '$1.$2.$3');
-  if (d.length <= 12) return d.replace(/(\d{2})(\d{3})(\d{3})(\d+)/, '$1.$2.$3/$4');
-  return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d+)/, '$1.$2.$3/$4-$5');
+export function cleanCNPJ(value: string | null | undefined): string {
+  const s = String(value ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const raiz = s.slice(0, 12);
+  const dv = s.slice(12).replace(/\D/g, '').slice(0, 2);
+  return raiz + dv;
 }
 
 /**
- * Decide CPF vs CNPJ pelo comprimento (≤11 → CPF, >11 → CNPJ).
+ * Formata CNPJ (00.000.000/0000-00), numérico ou alfanumérico (12.ABC.345/01DE-35).
+ * Suporta digitação incremental.
+ */
+export function formatCNPJ(cnpj: string | null | undefined): string {
+  if (!cnpj) return '';
+  const d = cleanCNPJ(cnpj);
+  if (d.length === 0) return '';
+  const partes = [d.slice(0, 2), d.slice(2, 5), d.slice(5, 8), d.slice(8, 12), d.slice(12, 14)];
+  let out = partes[0]!;
+  if (partes[1]) out += '.' + partes[1];
+  if (partes[2]) out += '.' + partes[2];
+  if (partes[3]) out += '/' + partes[3];
+  if (partes[4]) out += '-' + partes[4];
+  return out;
+}
+
+/**
+ * Decide CPF vs CNPJ: com letra ou mais de 11 posições → CNPJ; senão CPF.
  * Útil em campos genéricos tipo "Documento".
  */
 export function formatCPFCNPJ(value: string | null | undefined): string {
   if (!value) return '';
-  const cleaned = String(value).replace(/\D/g, '');
+  const cleaned = String(value).toUpperCase().replace(/[^0-9A-Z]/g, '');
   if (cleaned.length === 0) return '';
-  return cleaned.length <= 11 ? formatCPF(cleaned) : formatCNPJ(cleaned);
+  return cleaned.length <= 11 && !/[A-Z]/.test(cleaned) ? formatCPF(cleaned) : formatCNPJ(cleaned);
 }
 
 // ─── Endereço / contato ────────────────────────────────────────────

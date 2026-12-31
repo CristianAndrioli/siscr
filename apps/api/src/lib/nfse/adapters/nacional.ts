@@ -11,9 +11,17 @@ import type {
   NfseTransmitInput,
   NfseTransmitResult,
 } from '../types'
+import { chaveNfseFormatoValido, normalizarChave } from '../../documento'
 
-/** Sefin Nacional — Ambiente de Dados Nacional (contribuintes). */
-export const SEFIN_NACIONAL_PROD = 'https://sefin.nfse.gov.br/SefinNacional'
+/**
+ * Sefin Nacional (tabela oficial "APIs Produção Restrita e Produção", gov.br/nfse):
+ *  - Produção, Ambiente 1 (leiaute 1.01, sem NT 009): https://sefin.nfse.gov.br/SefinNacional
+ *  - Produção, Ambiente 2 (leiaute 1.02, NT 009 releases 1–3): https://sefin.nfse.gov.br/v2
+ *  - Produção restrita (um ambiente, leiaute 1.02 desde 08/12/2026)
+ * O sistema emite no 1.02 (LEIAUTE_NFSE), então usa o Ambiente 2. Mesmos recursos:
+ * POST /nfse, GET|HEAD /dps/{id}, GET /nfse/{chave}, POST /nfse/{chave}/eventos.
+ */
+export const SEFIN_NACIONAL_PROD = 'https://sefin.nfse.gov.br/v2'
 export const SEFIN_NACIONAL_HOM = 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional'
 
 function sefinBase(ambiente: 1 | 2): string {
@@ -205,8 +213,8 @@ export const nacionalAdapter: NfseMunicipalAdapter = {
     const res = await getViaSefazBridge(env, tenantId, { targetUrl: url, cert: input.cert })
     assertPonteSuportaGet(res.status)
     const json = parseJson(res.text)
-    const chave = json?.chaveAcesso != null ? String(json.chaveAcesso).replace(/\D/g, '') : ''
-    if (res.ok && chave.length === 50) {
+    const chave = json?.chaveAcesso != null ? normalizarChave(String(json.chaveAcesso)) : ''
+    if (res.ok && chaveNfseFormatoValido(chave)) {
       return {
         encontrada: true,
         chaveAcesso: chave,

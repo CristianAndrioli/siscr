@@ -9,6 +9,7 @@ import api from '../../services/api';
 import { authService } from '../../services/auth';
 import { fetchCepComIbge } from '../../services/brasilCepIbge';
 import { formatApiError } from '../../utils/helpers';
+import { normalizeCNPJ, validateCNPJ } from '../../utils/validators';
 import {
   CertMetaDetails,
   Field,
@@ -109,8 +110,8 @@ export default function EmpresaFormPage() {
       setFormError('Razão social é obrigatória.');
       return;
     }
-    if (!form.cnpj.trim() || form.cnpj.length !== 14) {
-      setFormError('CNPJ inválido (somente números, 14 dígitos).');
+    if (!validateCNPJ(form.cnpj)) {
+      setFormError('CNPJ inválido — confira os dígitos verificadores.');
       return;
     }
     setSaving(true);
@@ -118,6 +119,7 @@ export default function EmpresaFormPage() {
     try {
       const payload = {
         ...form,
+        cnpj: normalizeCNPJ(form.cnpj),
         nfeAmbiente: Number(form.nfeAmbiente) || 2,
         nfeProximoNumero: Number(form.nfeProximoNumero) || 1,
       };

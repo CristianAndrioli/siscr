@@ -1,20 +1,16 @@
+import { dvModulo11Ascii, normalizarCnpj } from '../documento'
+
 /**
  * DV da chave NF-e (módulo 11, pesos 2–9 da direita para a esquerda).
- * @param chave43 primeiros 43 dígitos (sem o DV)
+ * Com CNPJ alfanumérico (NT Conjunta 2025.001) cada caractere vale ASCII − 48;
+ * para chave só numérica o resultado é o mesmo de antes.
+ * @param chave43 primeiras 43 posições (sem o DV)
  */
 export function calcularDvNFe(chave43: string): string {
-  if (!/^\d{43}$/.test(chave43)) {
-    throw new Error('Chave sem DV deve ter exatamente 43 dígitos.')
+  if (!/^[0-9]{6}[0-9A-Z]{12}[0-9]{25}$/.test(chave43)) {
+    throw new Error('Chave sem DV deve ter exatamente 43 posições (letras só no CNPJ).')
   }
-  let mult = 2
-  let sum = 0
-  for (let i = chave43.length - 1; i >= 0; i--) {
-    sum += parseInt(chave43[i]!, 10) * mult
-    mult = mult === 9 ? 2 : mult + 1
-  }
-  const mod = sum % 11
-  const dv = mod === 0 || mod === 1 ? 0 : 11 - mod
-  return String(dv)
+  return String(dvModulo11Ascii(chave43))
 }
 
 /** Gera código numérico aleatório de 8 dígitos (cNF). */
@@ -27,6 +23,7 @@ export type ChaveNFeParams = {
   cUF: string
   /** AAMM ex.: 2504 para abr/2025 */
   aamm: string
+  /** CNPJ (ou CPF) do emitente; aceita o formato alfanumérico. */
   cnpj14: string
   mod: string
   serie: string
@@ -37,7 +34,7 @@ export type ChaveNFeParams = {
 
 /** Monta os 43 dígitos base + DV = chave 44 caracteres. */
 export function montarChaveAcesso(p: ChaveNFeParams): string {
-  const cnpj = p.cnpj14.replace(/\D/g, '').padStart(14, '0').slice(0, 14)
+  const cnpj = normalizarCnpj(p.cnpj14).slice(0, 14)
   const mod = p.mod.replace(/\D/g, '').padStart(2, '0').slice(-2)
   const serie = p.serie.replace(/\D/g, '').padStart(3, '0').slice(-3)
   const n = Math.min(999_999_999, Math.max(0, parseInt(String(p.nNF).replace(/\D/g, '') || '0', 10)))

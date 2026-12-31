@@ -20,8 +20,8 @@ describe('calcularDvNFe (módulo 11, pesos 2–9 da direita para a esquerda)', (
   })
 
   it('rejeita entrada que não tenha exatamente 43 dígitos', () => {
-    expect(() => calcularDvNFe('123')).toThrow(/43 dígitos/)
-    expect(() => calcularDvNFe('a'.repeat(43))).toThrow()
+    expect(() => calcularDvNFe('123')).toThrow(/43 posições/)
+    expect(() => calcularDvNFe('A'.repeat(43))).toThrow()
   })
 })
 

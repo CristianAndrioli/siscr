@@ -25,6 +25,7 @@ import {
   rotuloIdDest,
   type IdDest,
 } from './operacaoDestino'
+import { normalizarCnpj, tipoDocumento } from '../documento'
 
 export type PrepareNfeResult = {
   chaveAcesso: string
@@ -163,8 +164,8 @@ export async function prepareNfeEnvio(
     throw new Error(val.errors.join(' '))
   }
 
-  const cnpjEmit = onlyDigits(str(empresa.cnpj), 14)
-  if (cnpjEmit.length !== 14) {
+  const cnpjEmit = normalizarCnpj(str(empresa.cnpj))
+  if (tipoDocumento(cnpjEmit) !== 'CNPJ') {
     throw new Error('CNPJ da empresa inválido para NF-e.')
   }
 

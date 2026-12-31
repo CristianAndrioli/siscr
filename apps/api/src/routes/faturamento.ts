@@ -54,6 +54,7 @@ import type {
   CotacaoCreateInput,
   CotacaoUpdateInput,
 } from '../services/faturamento/CotacaoService'
+import { chaveDfeFormatoValido, chaveNfseFormatoValido, normalizarChave, normalizarCnpj } from '../lib/documento'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -868,7 +869,7 @@ app.post('/notas/:id/cancelar', async (c) => {
   try {
     const cert = await carregarCertA1Nota(c.env, tenant.tenantId, nota)
     const tpAmb = tpAmbNota(nota)
-    const chave = onlyDigits(nota.chave_acesso || '')
+    const chave = normalizarChave(nota.chave_acesso)
 
     let cancelada = false
     let jaCancelada = false
@@ -879,7 +880,7 @@ app.post('/notas/:id/cancelar', async (c) => {
     let tecnico = ''
 
     if (nota.tipo === 'nfse') {
-      if (chave.length !== 50) {
+      if (!chaveNfseFormatoValido(chave)) {
         return c.json({ error: 'NFS-e sem chave de acesso do Sistema Nacional — use "Consultar situação" primeiro.' }, 400)
       }
       const adapter = getNfseAdapter(onlyDigits(nota.filial_cmun || nota.empresa_cmun || ''))
@@ -900,7 +901,7 @@ app.post('/notas/:id/cancelar', async (c) => {
       xmlCancelamento = r.xmlEvento ?? (r.cancelada ? r.xmlPedido : null)
       tecnico = (r.xmlEvento || r.xMotivo).replace(/\s+/g, ' ').slice(0, 3500)
     } else if (nota.tipo === 'nfe') {
-      if (chave.length !== 44) return c.json({ error: 'NF-e sem chave de acesso.' }, 400)
+      if (!chaveDfeFormatoValido(chave)) return c.json({ error: 'NF-e sem chave de acesso.' }, 400)
       const r = await enviarCancelamentoNfe(c.env, tenant.tenantId, {
         tpAmb,
         ufEmitente: ufEmitenteNota(nota),
@@ -1008,8 +1009,8 @@ app.post('/notas/:id/consultar-situacao', async (c) => {
 
     if (nota.tipo === 'nfse') {
       const adapter = getNfseAdapter(onlyDigits(nota.filial_cmun || nota.empresa_cmun || ''))
-      let chave = onlyDigits(nota.chave_acesso || '')
-      if (chave.length !== 50) {
+      let chave = normalizarChave(nota.chave_acesso)
+      if (!chaveNfseFormatoValido(chave)) {
         if (!nota.xml_path) return c.json({ error: 'Gere a DPS antes de consultar.' }, 400)
         const dpsObj = await c.env.R2_STORAGE.get(nota.xml_path)
         const idDps = dpsObj ? extractDpsId(await dpsObj.text()) : null
@@ -1022,7 +1023,7 @@ app.post('/notas/:id/consultar-situacao', async (c) => {
           chave = porDps.chaveAcesso
         }
       }
-      if (chave.length === 50) {
+      if (chaveNfseFormatoValido(chave)) {
         const q = await adapter.consultarPorChave(c.env, tenant.tenantId, { chaveAcesso: chave, ambiente: tpAmb, cert })
         const canc = await adapter
           .consultarCancelamento(c.env, tenant.tenantId, { chaveAcesso: chave, ambiente: tpAmb, cert })
@@ -1064,8 +1065,8 @@ app.post('/notas/:id/consultar-situacao', async (c) => {
         }
       }
     } else if (nota.tipo === 'nfe') {
-      const chave = onlyDigits(nota.chave_acesso || '')
-      if (chave.length !== 44) return c.json({ error: 'Gere o XML (chave de acesso) antes de consultar.' }, 400)
+      const chave = normalizarChave(nota.chave_acesso)
+      if (!chaveDfeFormatoValido(chave)) return c.json({ error: 'Gere o XML (chave de acesso) antes de consultar.' }, 400)
       const local = nota.xml_path ? await c.env.R2_STORAGE.get(nota.xml_path) : null
       const r = await consultarSituacaoNfe(c.env, tenant.tenantId, {
         tpAmb,
@@ -1453,7 +1454,7 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
     const transmitInput = {
       xmlAssinado,
       ambiente: tpAmb,
-      cnpjPrestador: onlyDigits(nota.empresa_cnpj || ''),
+      cnpjPrestador: normalizarCnpj(nota.empresa_cnpj),
       cert: { pfxBytes: bundle.pfxBytes, password: bundle.password },
     }
     const certNfse = { pfxBytes: bundle.pfxBytes, password: bundle.password }

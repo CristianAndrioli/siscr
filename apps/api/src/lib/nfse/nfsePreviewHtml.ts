@@ -72,7 +72,7 @@ export function buildNfsePreviewHtml(data: NfsePreviewInput): string {
     <div class="box">
       <div class="box-h">Tomador de serviços</div>
       <p><strong>${esc(data.tomador.nome)}</strong></p>
-      <p class="small">CNPJ/CPF: ${esc(onlyDigits(data.tomador.doc, 14) || '—')}</p>
+      <p class="small">CNPJ/CPF: ${esc(normalizarDocumento(data.tomador.doc) || '—')}</p>
       <p class="small">${esc(
         [
           [data.tomador.logradouro, data.tomador.numero].filter(Boolean).join(', '),
@@ -143,7 +143,7 @@ export function buildNfsePreviewHtml(data: NfsePreviewInput): string {
       <div class="box">
         <div class="box-h">Prestador de serviços</div>
         <p><strong>${esc(data.emitente.razaoSocial)}</strong></p>
-        <p class="small">CNPJ: ${esc(onlyDigits(data.emitente.cnpj, 14))}${
+        <p class="small">CNPJ: ${esc(formatarCnpj(data.emitente.cnpj))}${
           data.emitente.im ? ` · IM ${esc(data.emitente.im)}` : ''
         }</p>
         <p class="small">${esc(endEmit)}</p>
@@ -190,3 +190,4 @@ export function buildNfsePreviewHtml(data: NfsePreviewInput): string {
 </body>
 </html>`
 }
+import { formatarCnpj, normalizarDocumento } from '../documento'

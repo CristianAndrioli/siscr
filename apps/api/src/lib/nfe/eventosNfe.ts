@@ -11,6 +11,7 @@ import { formatDhEmiSp } from './formatDhEmi'
 import { buildProcNfeXml } from './autorizacaoNfe'
 import { postSoapViaSefazBridge, type SefazBridgeCert } from './sefazBridgeTransport'
 import { onlyDigits, xmlEscape } from './xmlEscape'
+import { chaveDfeFormatoValido, normalizarChave, normalizarCnpj, normalizarDocumento } from '../documento'
 
 const NFE_NS = 'http://www.portalfiscal.inf.br/nfe'
 
@@ -86,12 +87,12 @@ export function buildEventoCancelamentoNfe(input: {
   dhEvento: string
   nSeqEvento?: number
 }): { xml: string; id: string } {
-  const chave = onlyDigits(input.chave)
-  if (chave.length !== 44) throw new Error('Chave de acesso NF-e inválida (44 dígitos).')
+  const chave = normalizarChave(input.chave)
+  if (!chaveDfeFormatoValido(chave)) throw new Error('Chave de acesso NF-e inválida (44 posições).')
   const seq = Math.max(1, Math.min(20, Math.floor(input.nSeqEvento ?? 1)))
   const id = `ID110111${chave}${String(seq).padStart(2, '0')}`
-  const doc = onlyDigits(input.cnpj)
-  const autor = doc.length === 11 ? `<CPF>${doc}</CPF>` : `<CNPJ>${doc.padStart(14, '0')}</CNPJ>`
+  const doc = normalizarDocumento(input.cnpj)
+  const autor = /^\d{11}$/.test(doc) ? `<CPF>${doc}</CPF>` : `<CNPJ>${normalizarCnpj(doc)}</CNPJ>`
   const xJust = input.xJust.trim().replace(/\s+/g, ' ').slice(0, 255)
   const xml =
     `<evento xmlns="${NFE_NS}" versao="1.00">` +
@@ -268,8 +269,8 @@ export async function consultarSituacaoNfe(
     cert: SefazBridgeCert
   },
 ): Promise<ConsultaNfeResult> {
-  const chave = onlyDigits(params.chave)
-  if (chave.length !== 44) throw new Error('Chave de acesso NF-e inválida (44 dígitos).')
+  const chave = normalizarChave(params.chave)
+  if (!chaveDfeFormatoValido(chave)) throw new Error('Chave de acesso NF-e inválida (44 posições).')
   const cons =
     `<consSitNFe xmlns="${NFE_NS}" versao="4.00">` +
     `<tpAmb>${params.tpAmb}</tpAmb>` +

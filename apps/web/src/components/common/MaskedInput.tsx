@@ -1,5 +1,6 @@
 import { forwardRef } from 'react';
 import {
+  cleanCNPJ,
   formatCPFCNPJ,
   formatCPF,
   formatCNPJ,
@@ -23,6 +24,16 @@ const MAX_DIGITS: Record<MaskType, number> = {
   cep: 8,
 };
 
+/** CNPJ (e CPF/CNPJ) aceitam letras: CNPJ alfanumérico a partir de julho/2026. */
+function cleanRaw(mask: MaskType, value: string): string {
+  if (mask === 'cnpj') return cleanCNPJ(value);
+  if (mask === 'cpf_cnpj') {
+    const s = value.toUpperCase().replace(/[^0-9A-Z]/g, '');
+    return /[A-Z]/.test(s) || s.length > 11 ? cleanCNPJ(s) : s;
+  }
+  return value.replace(/\D/g, '').slice(0, MAX_DIGITS[mask]);
+}
+
 function applyMask(mask: MaskType, digits: string): string {
   switch (mask) {
     case 'cpf':     return formatCPF(digits);
@@ -35,7 +46,7 @@ function applyMask(mask: MaskType, digits: string): string {
 
 /**
  * Input com máscara automática ao digitar.
- * Aceita somente dígitos e formata conforme o tipo.
+ * Aceita só dígitos (CNPJ: também letras A–Z nas 12 primeiras posições) e formata conforme o tipo.
  *
  * @example
  * <MaskedInput mask="cpf" value={form.cpf} onChange={v => set('cpf', v)} />
@@ -44,7 +55,7 @@ function applyMask(mask: MaskType, digits: string): string {
 export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(
   ({ mask, value, onChange, className, ...rest }, ref) => {
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const raw = e.target.value.replace(/\D/g, '').slice(0, MAX_DIGITS[mask]);
+      const raw = cleanRaw(mask, e.target.value);
       onChange(applyMask(mask, raw));
     };
 
@@ -55,7 +66,8 @@ export const MaskedInput = forwardRef<HTMLInputElement, MaskedInputProps>(
       <input
         ref={ref}
         type="text"
-        inputMode="numeric"
+        inputMode={mask === 'cnpj' || mask === 'cpf_cnpj' ? 'text' : 'numeric'}
+        autoCapitalize={mask === 'cnpj' || mask === 'cpf_cnpj' ? 'characters' : undefined}
         value={value}
         onChange={handleChange}
         className={className ?? defaultCls}

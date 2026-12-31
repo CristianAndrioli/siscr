@@ -21,6 +21,7 @@ import type {
   ServicoCreateInput,
   ServicoUpdateInput,
 } from '../services/cadastros/ServicoService'
+import { normalizarDocumento, tipoDocumento } from '../lib/documento'
 
 /**
  * Rotas de cadastros básicos — Pessoas, Produtos e Serviços.
@@ -48,7 +49,11 @@ const pessoaSchema = z.object({
   tipo: z.enum(['PF', 'PJ']),
   tipoCadastro: z.enum(['cliente', 'fornecedor', 'funcionario', 'transportadora', 'vendedor']),
   nome: z.string().min(2),
-  cpfCnpj: emptyToUndef(z.string().min(11).max(18).optional()),
+  // CPF ou CNPJ (inclusive alfanumérico): gravado sem máscara e em maiúsculas.
+  cpfCnpj: z.preprocess(
+    (v) => (v === '' || v == null ? undefined : typeof v === 'string' ? normalizarDocumento(v) : v),
+    z.string().refine((d) => tipoDocumento(d) !== null, { message: 'CPF (11 dígitos) ou CNPJ (14 posições) inválido.' }).optional(),
+  ),
   email: emptyToUndef(z.string().email().optional()),
   telefone: emptyToUndef(z.string().optional()),
   cep: emptyToUndef(z.string().optional()),

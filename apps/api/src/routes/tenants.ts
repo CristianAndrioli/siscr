@@ -29,6 +29,7 @@ import {
 import { overlayStripePlanPrices, resolvePriceIdForPlan } from '../lib/stripe/planCatalog'
 import { getFiscalDocUsoMes } from '../lib/fiscalDocQuota'
 import { getEmailUsoMes } from '../lib/email'
+import { cnpjValido, normalizarCnpj } from '../lib/documento'
 
 function jsonHttpError(c: { json: (b: unknown, s?: number) => Response }, e: unknown) {
   if (e instanceof Error && typeof (e as Error & { status?: number }).status === 'number') {
@@ -70,10 +71,23 @@ app.get('/empresas', async (c) => {
 })
 
 // POST /api/tenant/info/empresas — criar empresa
+/**
+ * CNPJ numérico ou alfanumérico (IN RFB 2.229/2024): gravado sem máscara, em maiúsculas,
+ * com DV conferido. Aceita a máscara AA.AAA.AAA/AAAA-DV na entrada.
+ */
+const cnpjSchema = z.preprocess(
+  (v) => (typeof v === 'string' ? normalizarCnpj(v) : v),
+  z.string().refine(cnpjValido, { message: 'CNPJ inválido (confira os dígitos verificadores).' }),
+)
+const cnpjOpcionalSchema = z.preprocess(
+  (v) => (v === '' || v == null ? undefined : typeof v === 'string' ? normalizarCnpj(v) : v),
+  z.string().refine(cnpjValido, { message: 'CNPJ inválido (confira os dígitos verificadores).' }).optional(),
+)
+
 const empresaSchema = z.object({
   razaoSocial: z.string().min(2),
   nomeFantasia: z.string().optional(),
-  cnpj: z.string().length(14),
+  cnpj: cnpjSchema,
   inscricaoEstadual: z.string().optional().nullable(),
   inscricaoMunicipal: z.string().optional().nullable(),
   email: z.string().email().optional(),
@@ -130,7 +144,7 @@ app.get('/empresas/:id/filiais', async (c) => {
 // POST /api/tenant/info/empresas/:id/filiais — criar filial
 const filialSchema = z.object({
   nome: z.string().min(2),
-  cnpj: z.string().optional(),
+  cnpj: cnpjOpcionalSchema,
   uf: z.string().length(2).optional(),
   cidade: z.string().optional(),
   logradouro: z.string().optional(),

@@ -26,6 +26,7 @@ import {
 import { verificarAssinaturaNfeXml } from '../lib/nfe/verifyNfeSignature'
 import { nextCodigo } from '../lib/nextCodigo'
 import { lcNFeEntrada } from '../lib/contabilidade/lancamentosAutomaticos'
+import { normalizarCnpj as normalizarCnpjDoc, normalizarDocumento, tipoDocumento } from '../lib/documento'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -142,7 +143,7 @@ async function findFornecedorPorCnpj(
     .prepare(
       `SELECT id FROM pessoas
        WHERE tenant_id = ? AND empresa_id = ? AND tipo_cadastro = 'fornecedor'
-         AND replace(replace(replace(replace(cpf_cnpj, '.', ''), '/', ''), '-', ''), ' ', '') = ?
+         AND upper(replace(replace(replace(replace(cpf_cnpj, '.', ''), '/', ''), '-', ''), ' ', '')) = ?
        LIMIT 1`,
     )
     .bind(tenantId, empresaId, c)
@@ -604,8 +605,8 @@ app.post('/nf-entradas', zValidator('json', manualCreateSchema), async (c) => {
     .bind(data.empresaId, tenant.tenantId)
     .first<{ id: string; cnpj: string | null; razao_social: string }>()
   if (!empresa) return c.json({ error: 'Empresa não encontrada.' }, 400)
-  const destCnpj = onlyDigits(empresa.cnpj || '')
-  if (destCnpj.length !== 14) {
+  const destCnpj = normalizarCnpjDoc(empresa.cnpj || '')
+  if (tipoDocumento(destCnpj) !== 'CNPJ') {
     return c.json({ error: 'Cadastre o CNPJ da empresa antes de lançar nota de entrada.' }, 400)
   }
 
@@ -625,8 +626,8 @@ app.post('/nf-entradas', zValidator('json', manualCreateSchema), async (c) => {
     .bind(data.fornecedorId, tenant.tenantId)
     .first<{ id: string; nome: string; cpf_cnpj: string | null }>()
   if (!fornecedor) return c.json({ error: 'Fornecedor não encontrado.' }, 400)
-  const emitCnpj = onlyDigits(fornecedor.cpf_cnpj || '')
-  if (emitCnpj.length < 11) {
+  const emitCnpj = normalizarDocumento(fornecedor.cpf_cnpj || '')
+  if (!tipoDocumento(emitCnpj)) {
     return c.json({ error: 'Fornecedor sem CPF/CNPJ válido.' }, 400)
   }
 
@@ -1687,8 +1688,8 @@ app.post('/dfe/consultar', zValidator('json', z.object({ empresaId: z.string().m
     }>()
 
   if (!empresa) return c.json({ error: 'Empresa não encontrada.' }, 404)
-  const cnpj = (empresa.cnpj ?? '').replace(/\D/g, '')
-  if (cnpj.length !== 14) return c.json({ error: 'Empresa sem CNPJ válido cadastrado.' }, 400)
+  const cnpj = normalizarCnpjDoc(empresa.cnpj)
+  if (tipoDocumento(cnpj) !== 'CNPJ') return c.json({ error: 'Empresa sem CNPJ válido cadastrado.' }, 400)
   if (!empresa.a1_r2_object_key) {
     return c.json({ error: 'Envie o certificado A1 da empresa antes de consultar a Distribuição DFe.' }, 400)
   }

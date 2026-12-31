@@ -6,6 +6,7 @@ import { authService } from '../services/auth';
 import MaskedInput from './common/MaskedInput';
 import { fetchCepComIbge } from '../services/brasilCepIbge';
 import { CnaeLookupInput } from './cadastros/CnaeLookupInput';
+import { normalizeCNPJ, validateCNPJ } from '../utils/validators';
 
 type OnboardingStatus = {
   needsEmpresaOnboarding: boolean;
@@ -192,12 +193,12 @@ function OnboardingWizard({
   const [certFile, setCertFile] = useState<File | null>(null);
   const [certPassword, setCertPassword] = useState('');
 
-  const cnpjDigits = onlyDigits(cnpj);
+  const cnpjDigits = normalizeCNPJ(cnpj);
   const cepDigits = onlyDigits(cep);
   const codMunDigits = onlyDigits(codigoMunicipio);
   const emailTrim = email.trim();
   const emailOk = !emailTrim || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrim);
-  const canStep1 = razaoSocial.trim().length >= 2 && cnpjDigits.length === 14 && emailOk;
+  const canStep1 = razaoSocial.trim().length >= 2 && validateCNPJ(cnpjDigits) && emailOk;
   const ufOk = /^[A-Za-z]{2}$/.test(uf.trim());
   const canStep2 =
     logradouro.trim().length >= 1 &&
@@ -212,7 +213,7 @@ function OnboardingWizard({
     if (s === 1) {
       if (!canStep1) {
         if (!emailOk) return 'Informe um e-mail válido ou deixe em branco.';
-        return 'Preencha razão social e CNPJ com 14 dígitos.';
+        return 'Preencha razão social e um CNPJ válido.';
       }
       return null;
     }
@@ -318,7 +319,7 @@ function OnboardingWizard({
       const empresaId = created.id;
 
       if (addFilial && filialNome.trim().length >= 2) {
-        const fc = onlyDigits(filialCnpj);
+        const fc = normalizeCNPJ(filialCnpj);
         await api.post(`/tenant/info/empresas/${empresaId}/filiais`, {
           nome: filialNome.trim(),
           cnpj: fc.length === 14 ? fc : undefined,

@@ -1,4 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom'
+import { chaveDfeFormatoValido, normalizarChave, normalizarCnpj as normalizarCnpjDoc, soAlfanumerico } from '../documento'
 
 export type NfeEntradaItem = {
   /** Índice do item na NF-e (`@nItem` do `det`). */
@@ -139,14 +140,14 @@ export function parseNfeEntradaXml(xmlString: string): NfeEntradaParsed {
 
   const idAttr = infNFe.getAttribute('Id') || ''
   let chave = ''
-  if (idAttr.startsWith('NFe') && onlyDigits(idAttr.slice(3)).length === 44) {
-    chave = onlyDigits(idAttr.slice(3))
+  if (idAttr.startsWith('NFe') && chaveDfeFormatoValido(idAttr.slice(3))) {
+    chave = normalizarChave(idAttr.slice(3))
   }
   if (!chave) {
     const prot = firstByLocal(doc, 'infProt')
     const ch = prot ? firstByLocalFrom(prot, 'chNFe') : null
     const t = text(ch)
-    if (onlyDigits(t).length === 44) chave = onlyDigits(t)
+    if (chaveDfeFormatoValido(t)) chave = normalizarChave(t)
   }
   if (!chave || chave.length !== 44) {
     throw new Error('Não foi possível obter a chave de acesso (44 dígitos) do XML.')
@@ -154,7 +155,7 @@ export function parseNfeEntradaXml(xmlString: string): NfeEntradaParsed {
 
   const emit = firstByLocalFrom(infNFe, 'emit')
   if (!emit) throw new Error('Grupo emit ausente.')
-  const emitCnpj = onlyDigits(text(firstByLocalFrom(emit, 'CNPJ')))
+  const emitCnpj = soAlfanumerico(text(firstByLocalFrom(emit, 'CNPJ')))
   const emitNome = text(firstByLocalFrom(emit, 'xNome'))
   if (emitCnpj.length !== 14) {
     throw new Error('Emitente sem CNPJ válido (esperado para NF-e de mercadoria).')
@@ -194,7 +195,7 @@ export function parseNfeEntradaXml(xmlString: string): NfeEntradaParsed {
   let destinatarioAusente = false
 
   if (dest) {
-    const cnpjDest = onlyDigits(text(firstByLocalFrom(dest, 'CNPJ')))
+    const cnpjDest = soAlfanumerico(text(firstByLocalFrom(dest, 'CNPJ')))
     const cpfDest = onlyDigits(text(firstByLocalFrom(dest, 'CPF')))
     if (cnpjDest.length === 14) {
       destinatarioDoc = cnpjDest
@@ -304,6 +305,7 @@ export function parseNfeEntradaXml(xmlString: string): NfeEntradaParsed {
   }
 }
 
+/** CNPJ sem máscara, letras preservadas (CNPJ alfanumérico). */
 export function normalizarCnpj(cnpj: string): string {
-  return onlyDigits(cnpj)
+  return normalizarCnpjDoc(cnpj)
 }

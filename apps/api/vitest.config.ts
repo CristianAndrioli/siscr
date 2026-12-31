@@ -31,8 +31,8 @@ export default defineConfig({
       reportsDirectory: 'coverage',
       // Pisos medidos (Fase 2). Só podem subir: ao aumentar a cobertura, suba estes números.
       thresholds: {
-        lines: 49,
-        statements: 47,
+        lines: 50,
+        statements: 48,
         branches: 40,
         functions: 46,
         // Fluxos de dinheiro (Fase 2): meta de 60% de linhas nas rotas, via integração.

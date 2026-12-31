@@ -18,7 +18,7 @@ function fmtBrl(n: number): string {
 }
 
 function chaveFormatada44(chave: string): string {
-  const d = onlyDigits(chave, 44).padStart(44, '0').slice(0, 44)
+  const d = normalizarChave(chave).padStart(44, '0').slice(0, 44)
   const parts: string[] = []
   for (let i = 0; i < d.length; i += 4) parts.push(d.slice(i, i + 4))
   return parts.join(' ')
@@ -71,7 +71,7 @@ export type DanfePreviewInput = {
 }
 
 export function buildDanfePreviewHtml(data: DanfePreviewInput): string {
-  const ch = onlyDigits(data.chaveAcesso, 44)
+  const ch = normalizarChave(data.chaveAcesso).slice(0, 44)
   const ambLabel = data.ambiente === '1' ? 'Produção' : 'Homologação'
 
   const endEmit = [
@@ -88,7 +88,7 @@ export function buildDanfePreviewHtml(data: DanfePreviewInput): string {
     <div class="box">
       <div class="box-h">Destinatário / Remetente</div>
       <p><strong>${esc(data.destinatario.nome)}</strong></p>
-      <p class="small">CNPJ/CPF: ${esc(onlyDigits(data.destinatario.doc, 14))}</p>
+      <p class="small">CNPJ/CPF: ${esc(normalizarDocumento(data.destinatario.doc))}</p>
       <p class="small">${esc(
         [
           [data.destinatario.logradouro, data.destinatario.numero].filter(Boolean).join(', '),
@@ -164,7 +164,7 @@ export function buildDanfePreviewHtml(data: DanfePreviewInput): string {
       <div class="box">
         <div class="box-h">Emitente</div>
         <p><strong>${esc(data.emitente.razaoSocial)}</strong></p>
-        <p class="small">CNPJ: ${esc(onlyDigits(data.emitente.cnpj, 14))}${data.emitente.ie ? ` · IE ${esc(data.emitente.ie)}` : ''}</p>
+        <p class="small">CNPJ: ${esc(formatarCnpj(data.emitente.cnpj))}${data.emitente.ie ? ` · IE ${esc(data.emitente.ie)}` : ''}</p>
         <p class="small">${esc(endEmit)}</p>
       </div>
       ${destBlock}
@@ -205,3 +205,4 @@ export function buildDanfePreviewHtml(data: DanfePreviewInput): string {
 </body>
 </html>`
 }
+import { formatarCnpj, normalizarChave, normalizarDocumento } from '../documento'

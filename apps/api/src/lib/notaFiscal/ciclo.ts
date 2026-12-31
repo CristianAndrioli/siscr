@@ -6,8 +6,8 @@
 import type { Env } from '../../index'
 import { decryptA1Bundle } from '../certBlob'
 import { estornarLancamentoContabil } from '../contabilidade/lancamentosAutomaticos'
-import { onlyDigits } from '../nfe/xmlEscape'
 import { incrementFiscalDocUsoMes } from '../fiscalDocQuota'
+import { cnpjDaChaveDfe, inscricaoDaChaveNfse, normalizarCnpj } from '../documento'
 
 export class NotaCicloError extends Error {
   constructor(
@@ -77,11 +77,15 @@ export function ufEmitenteNota(nota: NotaFiscalCiclo): string {
 
 /** CNPJ do emitente/prestador: da chave quando possível (garante o mesmo autor do documento). */
 export function cnpjEmitenteNota(nota: NotaFiscalCiclo): string {
-  const chave = onlyDigits(nota.chave_acesso || '')
-  if (nota.tipo === 'nfe' && chave.length === 44) return chave.slice(6, 20)
-  // NFS-e: cMun(7) + ambGer(1) + tpInsc(1) + inscrição(14) + …
-  if (nota.tipo === 'nfse' && chave.length === 50 && chave[8] === '2') return chave.slice(9, 23)
-  return onlyDigits(nota.empresa_cnpj || nota.filial_cnpj || '')
+  if (nota.tipo === 'nfe') {
+    const c = cnpjDaChaveDfe(nota.chave_acesso)
+    if (c) return c
+  }
+  if (nota.tipo === 'nfse') {
+    const ins = inscricaoDaChaveNfse(nota.chave_acesso)
+    if (ins) return ins.numero
+  }
+  return normalizarCnpj(nota.empresa_cnpj || nota.filial_cnpj || '')
 }
 
 /** Certificado A1 da filial (se houver) ou da empresa, decriptado. */

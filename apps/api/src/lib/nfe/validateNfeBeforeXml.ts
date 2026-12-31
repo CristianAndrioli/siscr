@@ -1,4 +1,5 @@
 import { onlyDigits } from './xmlEscape'
+import { tipoDocumento } from '../documento'
 
 function str(v: unknown): string {
   return v == null ? '' : String(v)
@@ -26,7 +27,7 @@ export function validateNfeBeforeXml(input: {
   const cep = onlyDigits(str(fil?.cep) || str(emp.cep), 8)
   const codMun = onlyDigits(str(fil?.codigo_municipio) || str(emp.codigo_municipio), 7)
 
-  if (onlyDigits(str(emp.cnpj)).length !== 14) {
+  if (tipoDocumento(str(emp.cnpj)) !== 'CNPJ') {
     errors.push('CNPJ da empresa deve ter 14 dígitos.')
   }
   if (!logr.trim()) errors.push('Logradouro do emitente é obrigatório (empresa ou filial).')
@@ -43,8 +44,7 @@ export function validateNfeBeforeXml(input: {
     errors.push('Destinatário é obrigatório para NF-e de venda.')
   } else {
     const p = input.pessoa
-    const doc = onlyDigits(str(p.cpf_cnpj))
-    if (doc.length !== 11 && doc.length !== 14) {
+    if (!tipoDocumento(str(p.cpf_cnpj))) {
       errors.push('CPF (11) ou CNPJ (14) do destinatário inválido.')
     }
     const plogr = str(p.logradouro)

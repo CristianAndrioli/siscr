@@ -19,6 +19,7 @@ import { decryptA1Bundle } from '../certBlob'
 import { postSoapViaSefazBridge } from '../nfe/sefazBridgeTransport'
 
 import { DFE_CONEXAO_NOME } from './constants'
+import { normalizarCnpj } from '../documento'
 export { DFE_CONEXAO_NOME }
 
 const URL_PRODUCAO = 'https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx'
@@ -74,7 +75,7 @@ export function buildDistDfeSoapEnvelope(p: DistDfeParams): string {
     `<distDFeInt xmlns="http://www.portalfiscal.inf.br/nfe" versao="1.01">` +
     `<tpAmb>${p.tpAmb}</tpAmb>` +
     `<cUFAutor>${p.cUfAutor}</cUFAutor>` +
-    `<CNPJ>${p.cnpj.replace(/\D/g, '')}</CNPJ>` +
+    `<CNPJ>${normalizarCnpj(p.cnpj)}</CNPJ>` +
     `<distNSU><ultNSU>${pad15(p.ultNsu)}</ultNSU></distNSU>` +
     `</distDFeInt>`
 
@@ -149,7 +150,7 @@ export function extractDocMeta(schema: string, xml: string): DfeDocMeta {
 
   if (isProc) {
     // procNFe: XML completo — chave no atributo Id da infNFe, emit dentro de <emit>
-    const chave = xml.match(/Id="NFe(\d{44})"/)?.[1] ?? tag(xml, 'chNFe')
+    const chave = xml.match(/Id="NFe([0-9A-Z]{44})"/)?.[1] ?? tag(xml, 'chNFe')
     const emit = xml.match(/<emit>([\s\S]*?)<\/emit>/)?.[1] ?? ''
     const vNF = tag(xml, 'vNF')
     return {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   validateCEP,
+  normalizeCNPJ,
   validateCNPJ,
   validateCPF,
   validateCPFCNPJ,
@@ -23,6 +24,17 @@ describe('validateCNPJ', () => {
   it.each(['11.222.333/0001-82', '00000000000000', '1122233300018', null])('rejeita %s', (v) =>
     expect(validateCNPJ(v as string)).toBe(false),
   )
+})
+
+describe('validateCNPJ alfanumérico (julho/2026)', () => {
+  it('exemplo oficial da Receita e normalização', () => {
+    expect(validateCNPJ('12.ABC.345/01DE-35')).toBe(true)
+    expect(validateCNPJ('12abc34501de35')).toBe(true)
+    expect(validateCNPJ('12ABC34501DE36')).toBe(false)
+    expect(validateCNPJ('12ABC34501DEA5')).toBe(false)
+    expect(normalizeCNPJ('12.abc.345/01de-35')).toBe('12ABC34501DE35')
+    expect(validateCPFCNPJ('12.ABC.345/01DE-35')).toBe(true)
+  })
 })
 
 describe('validateCPFCNPJ', () => {

@@ -11,7 +11,7 @@ import { gunzipB64, gzipB64 } from '../../helpers/gzip'
 import { makeTestPfx } from '../../helpers/pfx'
 
 const HOM = 'https://sefin.producaorestrita.nfse.gov.br/SefinNacional'
-const PROD = 'https://sefin.nfse.gov.br/SefinNacional'
+const PROD = 'https://sefin.nfse.gov.br/v2'
 const CHAVE = '3550308' + '2' + '2' + '14605209000193' + '0000000000007' + '2611' + '123456789' + '0'
 const ID_DPS = 'DPS3550308214605209000193' + '00001' + '000000000000007'
 

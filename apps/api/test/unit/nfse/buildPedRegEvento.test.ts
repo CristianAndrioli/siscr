@@ -18,7 +18,7 @@ const input = {
   xMotivo: '  Nota emitida   com valor <errado> & duplicada  ',
 }
 
-describe('pedRegEvento de cancelamento (e101101, leiaute 1.01)', () => {
+describe('pedRegEvento de cancelamento (e101101, leiaute 1.02)', () => {
   it('Id = "PRE" + chave(50) + tpEvento(6) = 59 caracteres, sem nPedRegEvento', () => {
     const { id, xml } = buildPedRegEventoCancelamento(input)
     expect(CHAVE).toHaveLength(50)
@@ -33,7 +33,7 @@ describe('pedRegEvento de cancelamento (e101101, leiaute 1.01)', () => {
     const ordem = ['<tpAmb>', '<verAplic>', '<dhEvento>', '<CNPJAutor>', '<chNFSe>', '<e101101>'].map((t) => xml.indexOf(t))
     expect(ordem.every((pos) => pos > 0)).toBe(true)
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem)
-    expect(xml).toContain('<pedRegEvento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">')
+    expect(xml).toContain('<pedRegEvento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02">')
     expect(xml).toContain('<xDesc>Cancelamento de NFS-e</xDesc>')
     expect(xml).toContain('<cMotivo>1</cMotivo>')
     expect(xml).toContain('<CNPJAutor>14605209000193</CNPJAutor>')
@@ -62,7 +62,7 @@ describe('pedRegEvento de cancelamento (e101101, leiaute 1.01)', () => {
 
 describe('extractDpsId', () => {
   it('lê o Id do infDPS, com ou sem prefixo de namespace', () => {
-    const id = 'DPS' + '3'.repeat(42)
+    const id = 'DPS3550308' + '2' + '14605209000193' + '00001' + '000000000000012'
     expect(extractDpsId(`<DPS><infDPS Id="${id}"><x/></infDPS></DPS>`)).toBe(id)
     expect(extractDpsId(`<n:DPS><n:infDPS Id="${id}"/></n:DPS>`)).toBe(id)
   })

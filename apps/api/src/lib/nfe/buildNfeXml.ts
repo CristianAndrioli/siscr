@@ -1,4 +1,5 @@
 import { xmlEscape, onlyDigits } from './xmlEscape'
+import { normalizarCnpj } from '../documento'
 
 const NS = 'http://www.portalfiscal.inf.br/nfe'
 
@@ -108,7 +109,7 @@ function enderEmit(e: EmitenteXml): string {
 }
 
 function emitBlock(e: EmitenteXml): string {
-  const cnpj = onlyDigits(e.cnpj, 14)
+  const cnpj = normalizarCnpj(e.cnpj)
   const ieTxt = onlyDigits(e.ie ?? '', 14) || 'ISENTO'
   return (
     `<emit>` +
@@ -148,7 +149,7 @@ function destBlock(d: DestinatarioXml): string {
   const doc =
     d.tipo === 'PF'
       ? `<CPF>${onlyDigits(d.cpfCnpj, 11).padStart(11, '0')}</CPF>`
-      : `<CNPJ>${onlyDigits(d.cpfCnpj, 14).padStart(14, '0')}</CNPJ>`
+      : `<CNPJ>${normalizarCnpj(d.cpfCnpj)}</CNPJ>`
   const indIe = d.indIeDest || '9'
   return (
     `<dest>${doc}<xNome>${xmlEscape(lim(d.nome, 60))}</xNome>${enderDest(d)}` +
@@ -235,7 +236,7 @@ export type BuildNfeXmlInput = {
 }
 
 function respTecBlock(emitCnpj: string): string {
-  const cnpj = onlyDigits(emitCnpj, 14)
+  const cnpj = normalizarCnpj(emitCnpj)
   return (
     `<infRespTec>` +
     `<CNPJ>${cnpj}</CNPJ>` +

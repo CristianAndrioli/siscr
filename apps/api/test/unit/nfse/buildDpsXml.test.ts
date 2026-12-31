@@ -63,9 +63,9 @@ describe('opSimpNacFromRegime', () => {
 })
 
 describe('buildDpsXml', () => {
-  it('raiz DPS 1.01 no namespace nacional e valores básicos', () => {
+  it('raiz DPS 1.02 no namespace nacional e valores básicos', () => {
     const xml = buildDpsXml(base)
-    expect(xml).toContain('<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">')
+    expect(xml).toContain('<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02">')
     expect(tag(xml, 'tpAmb')).toBe('2')
     expect(tag(xml, 'nDPS')).toBe('12')
     expect(tag(xml, 'dCompet')).toBe('2026-11-29')
@@ -101,13 +101,16 @@ describe('buildDpsXml', () => {
     expect(buildDpsXml({ ...base, cpfCnpjTomador: '' })).not.toContain('<toma>')
   })
 
-  it('NT 009 (finNFSe/indDest): sempre em homologação; em produção só a partir de 07/12/2026', () => {
-    expect(buildDpsXml(base)).toContain('<finNFSe>0</finNFSe>')
-    const prodAntes = buildDpsXml({ ...base, tpAmb: 1, dhEmi: '2026-12-06T10:00:00-03:00' })
-    expect(prodAntes).not.toContain('<finNFSe>')
-    expect(prodAntes).not.toContain('<indDest>')
-    const prodDepois = buildDpsXml({ ...base, tpAmb: 1, dhEmi: '2026-12-07T10:00:00-03:00' })
-    expect(prodDepois).toContain('<finNFSe>0</finNFSe>')
-    expect(prodDepois).toContain('<indDest>0</indDest>')
+  it('NT 009 (finNFSe/indDest) em qualquer ambiente e data: o leiaute é sempre o 1.02', () => {
+    for (const tpAmb of [1, 2] as const) {
+      const xml = buildDpsXml({ ...base, tpAmb, dhEmi: '2026-11-01T10:00:00-03:00' })
+      expect(xml).toContain('<finNFSe>0</finNFSe>')
+      expect(xml).toContain('<indDest>0</indDest>')
+    }
+  })
+
+  it('Id da DPS com CNPJ alfanumérico é lido de volta', () => {
+    const xml = buildDpsXml({ ...base, cnpjPrestador: '12.ABC.345/01DE-35' })
+    expect(extractDpsId(xml)).toBe(buildDpsId('3550308', '12ABC34501DE35', '1', 12))
   })
 })

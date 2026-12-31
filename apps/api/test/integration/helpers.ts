@@ -17,6 +17,8 @@ type SeedOpts = {
   role?: 'admin' | 'manager' | 'user' | 'viewer'
   /** Cria a empresa matriz (sem ela, /api/tenant/* devolve ONBOARDING_EMPRESA_REQUIRED). */
   comEmpresa?: boolean
+  /** CNPJ da empresa matriz (padrão: numérico de teste). Aceita alfanumérico. */
+  cnpj?: string
   /** Grava um A1 de teste cifrado no R2 para a empresa. */
   comA1?: boolean
   status?: 'active' | 'suspended'
@@ -67,11 +69,11 @@ export async function seedTenant(opts: SeedOpts = {}) {
         `INSERT INTO empresas (id, tenant_id, razao_social, nome_fantasia, cnpj, email, logradouro, numero, bairro,
            cep, uf, cidade, codigo_municipio, crt, regime_tributario, nfe_serie, nfe_ambiente, nfse_serie, nfse_ambiente,
            nfse_proximo_numero, nfse_codigo_servico_padrao, ativo, created_at)
-         VALUES (?, ?, 'Empresa Teste LTDA', 'Empresa Teste', '14605209000193', 'financeiro@empresa.test',
+         VALUES (?, ?, 'Empresa Teste LTDA', 'Empresa Teste', ?, 'financeiro@empresa.test',
            'Rua das Flores', '100', 'Centro', '01310100',
            'SP', 'São Paulo', '3550308', '1', 'simples_nacional', '1', 2, '1', 2, 1, '010101', 1, ?)`,
       )
-      .bind(empresaId, tenantId, now)
+      .bind(empresaId, tenantId, opts.cnpj ?? '14605209000193', now)
       .run()
 
     if (opts.comA1) {

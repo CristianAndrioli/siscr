@@ -22,7 +22,7 @@ describe('prévia DANFE (NF-e)', () => {
     expect(html).toContain('Item &lt;1&gt;')
     expect(html).not.toContain('<Teste>')
     expect(html).toContain('Homologação')
-    expect(html).toContain('14605209000193')
+    expect(html).toContain('14.605.209/0001-93')
     expect(html).toMatch(/R\$\s15,00/)
   })
 

@@ -39,6 +39,12 @@ Relatório HTML: `apps/<pacote>/coverage/index.html` (no CI, artefato `coverage`
   para testar funções que chamam a ponte (autorização NF-e, DFe, adapter NFS-e) sem o runtime do Worker.
   O `fakeBridge` responde sozinho ao `GET /health` que acorda a ponte (`bridge.healthPings`).
 - `test/fixtures/`: XMLs reais anonimizados (ex.: `nfe-entrada-procNFe.xml`, NF-e de fornecedor com duplicatas).
+- `validarXsd(xml, pacote, schemaPrincipal)` (`test/helpers/xsd.ts`): valida contra os **XSD oficiais**
+  (libxml2 via `xmllint-wasm`), em `test/fixtures/xsd/` sem alteração: `nfe` (PL 010i), `nfe-evento`
+  (envEvento, NT 2026.004), `nfse-1.01` e `nfse-1.02` (gov.br/nfse). Ao sair pacote novo, troque os
+  arquivos da pasta e rode `test/unit/xsdOficial.test.ts`. A NFS-e é emitida no leiaute 1.02 (`LEIAUTE_NFSE`, Sefin v2). O validador feito à mão
+  (`validateNfeXmlDocumento`) continua como checagem rápida antes de assinar, não substitui o XSD.
+- CNPJ e chave de acesso: use `src/lib/documento.ts` (CNPJ alfanumérico). Nunca `onlyDigits` em CNPJ/chave.
 
 Atenção: o storage do D1 é compartilhado entre os testes de um mesmo arquivo — gere dados únicos
 (ex.: chave de acesso por teste) quando houver índice único.

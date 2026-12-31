@@ -3,6 +3,7 @@ import {
   fmtBRL,
   fmtDateISO,
   formatCEP,
+  cleanCNPJ,
   formatCNPJ,
   formatCPF,
   formatCPFCNPJ,
@@ -42,6 +43,14 @@ describe('documentos', () => {
   })
   it('CNPJ', () => {
     expect(formatCNPJ('11222333000181')).toBe('11.222.333/0001-81')
+  })
+  it('CNPJ alfanumérico: mantém letras, maiúsculas, DV só numérico, digitação incremental', () => {
+    expect(formatCNPJ('12abc34501de35')).toBe('12.ABC.345/01DE-35')
+    expect(formatCNPJ('12ABC')).toBe('12.ABC')
+    expect(formatCNPJ('12ABC34501DEXY')).toBe('12.ABC.345/01DE')
+    expect(cleanCNPJ('12.ABC.345/01DE-35-9')).toBe('12ABC34501DE35')
+    expect(formatCPFCNPJ('12ABC34501DE35')).toBe('12.ABC.345/01DE-35')
+    expect(formatCPFCNPJ('A1')).toBe('A1')
   })
   it('CPF/CNPJ escolhe pelo tamanho', () => {
     expect(formatCPFCNPJ('52998224725')).toBe('529.982.247-25')

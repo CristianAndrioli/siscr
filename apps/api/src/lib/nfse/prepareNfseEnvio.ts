@@ -9,6 +9,7 @@ import { onlyDigits } from '../nfe/xmlEscape'
 import { buildDpsId, buildDpsXml, normalizeCTribNac, opSimpNacFromRegime } from './buildDpsXml'
 import { getNfseAdapter, resolveNfseAdapterKind } from './index'
 import { signXmlEnvelopedWithA1 } from './signNfseXml'
+import { normalizarCnpj, normalizarDocumento, tipoDocumento } from '../documento'
 
 export type PrepareNfseResult = {
   xmlPath: string
@@ -142,12 +143,12 @@ export async function prepareNfseEnvio(
   const aliquotaIss = num(nota.aliquota_iss, 0)
   // Margem contra relógio adiantado em relação à Sefin (E0008: dhEmi posterior ao processamento).
   const dh = formatDhEmiSp(new Date(Date.now() - 60_000))
-  const cnpj = onlyDigits(str(empresa.cnpj), 14)
-  if (cnpj.length !== 14) throw new Error('CNPJ da empresa inválido.')
+  const cnpj = normalizarCnpj(str(empresa.cnpj))
+  if (tipoDocumento(cnpj) !== 'CNPJ') throw new Error('CNPJ da empresa inválido.')
 
   let unsigned: string
   let signIdAttr = ''
-  const tomadorDoc = onlyDigits(str(pessoa?.cpf_cnpj))
+  const tomadorDoc = normalizarDocumento(str(pessoa?.cpf_cnpj))
   const tomadorNome = str(pessoa?.nome) || 'TOMADOR'
 
   const a1KeyFilial = filialId ? str(filial?.a1_r2_object_key) : ''
