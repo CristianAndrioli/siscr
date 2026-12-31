@@ -55,7 +55,12 @@ describe('tabelas e sugestões pelo NCM', () => {
   it('CST e busca de cClassTrib', async () => {
     const cst = await t.api('GET', `${API}/ibs-cbs/cst`)
     expect(cst.status).toBe(200)
-    expect(cst.body.cst.map((c: { cst: string }) => c.cst)).toContain('200')
+    const codigos = cst.body.cst.map((c: { cst: string }) => c.cst)
+    expect(codigos).toContain('200')
+    // CST sem nenhum cClassTrib de NF-e (ex.: 010/011, de serviços financeiros e planos) não aparece.
+    expect(codigos).not.toContain('010')
+    expect(codigos).not.toContain('220')
+    expect((await t.api('GET', `${API}/ibs-cbs/cst?todos=1`)).body.cst.length).toBeGreaterThan(codigos.length)
     const busca = await t.api('GET', `${API}/ibs-cbs/classificacoes?q=alimentos&cst=200`)
     expect(busca.body.itens.map((c: { cClassTrib: string }) => c.cClassTrib)).toContain('200034')
   })

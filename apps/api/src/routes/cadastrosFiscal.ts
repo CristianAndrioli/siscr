@@ -29,7 +29,12 @@ function sugestoesDoNcm(ncm: string, documento: DocumentoFiscal) {
   }
 }
 
-app.get('/fiscal/ibs-cbs/cst', (c) => c.json({ fonte: FONTE_CCLASSTRIB, cst: CST_IBS_CBS }))
+/** CSTs com ao menos um cClassTrib vigente para o documento (padrão NF-e); ?todos=1 devolve a tabela inteira. */
+app.get('/fiscal/ibs-cbs/cst', (c) => {
+  if (c.req.query('todos') === '1') return c.json({ fonte: FONTE_CCLASSTRIB, cst: CST_IBS_CBS })
+  const usados = new Set(buscarClassTrib('', { documento: documentoDaQuery(c.req.query('documento')), limite: 10_000 }).map((x) => x.cst))
+  return c.json({ fonte: FONTE_CCLASSTRIB, cst: CST_IBS_CBS.filter((x) => usados.has(x.cst)) })
+})
 
 app.get('/fiscal/ibs-cbs/classificacoes', (c) => {
   const q = (c.req.query('q') ?? '').trim().slice(0, 80)

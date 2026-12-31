@@ -65,11 +65,18 @@ export function NcmSearchInput({ value, onChange, disabled }: Props) {
 
   const pick = (item: NcmItemRow) => {
     const digits = onlyNcmDigits(item.codigo);
+    // Grupo (capítulo, posição, subposição) não é NCM: abre os códigos de 8 dígitos dele.
+    if (digits.length < 8) {
+      setQuery(item.codigo);
+      setOpen(true);
+      return;
+    }
     onChange(digits);
     setQuery('');
     setOpen(false);
     setRows([]);
   };
+  const incompleto = value.length > 0 && value.length < 8;
 
   return (
     <div ref={wrapRef} className="relative space-y-1">
@@ -116,7 +123,11 @@ export function NcmSearchInput({ value, onChange, disabled }: Props) {
                     onClick={() => pick(r)}
                   >
                     <span className="font-mono text-xs font-semibold text-brand-600 dark:text-brand-400">
-                      {onlyNcmDigits(r.codigo)}
+                      {onlyNcmDigits(r.codigo).length === 8 ? onlyNcmDigits(r.codigo) : (
+                        <>
+                          {r.codigo} <span className="font-sans font-normal text-slate-500">· grupo — clique para ver os códigos</span>
+                        </>
+                      )}
                     </span>
                     <span className="text-xs text-slate-700 dark:text-slate-200 line-clamp-2">{r.descricao}</span>
                     <span className="text-[10px] text-slate-400">
@@ -128,8 +139,13 @@ export function NcmSearchInput({ value, onChange, disabled }: Props) {
           )}
         </div>
       </div>
+      {incompleto && (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          NCM incompleto ({value}): o código tem 8 dígitos. Pesquise à direita e escolha um item final (ex.: 3307.20.10).
+        </p>
+      )}
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        Dica: pode digitar os 8 dígitos à esquerda ou pesquisar à direita; ao escolher uma linha, o código é preenchido automaticamente.
+        Dica: pode digitar os 8 dígitos à esquerda ou pesquisar à direita; ao escolher um grupo, aparecem os códigos dele; ao escolher um código de 8 dígitos, ele é preenchido.
       </p>
     </div>
   );

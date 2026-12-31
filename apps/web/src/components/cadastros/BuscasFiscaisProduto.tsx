@@ -202,8 +202,13 @@ export function SugestaoNcmPorDescricao(props: { descricao: string; onAplicar: (
 
 export function SugestoesCest(props: { ncm: string; atual: string; onAplicar: (cest: string) => void }) {
   const { dados, carregando } = useSugestoesNcm(props.ncm);
-  if (props.ncm.replace(/\D/g, '').length !== 8) {
-    return <p className={NOTA}>Informe o NCM para ver os CEST possíveis.</p>;
+  const d = props.ncm.replace(/\D/g, '');
+  if (d.length !== 8) {
+    return (
+      <p className={NOTA}>
+        {d ? `NCM ${d} incompleto (8 dígitos) — escolha o código final no passo Classificação fiscal.` : 'Informe o NCM para ver os CEST possíveis.'}
+      </p>
+    );
   }
   if (carregando) return <p className={NOTA}>Buscando CEST do NCM…</p>;
   if (!dados?.cest.length) {
@@ -315,7 +320,11 @@ export function CamposIbsCbs(props: {
           ))}
         </div>
       ) : (
-        <p className={NOTA}>Informe o NCM (passo Classificação fiscal) para ver as classificações sugeridas.</p>
+        <p className={NOTA}>
+          {props.ncm.replace(/\D/g, '')
+            ? `NCM ${props.ncm.replace(/\D/g, '')} incompleto (8 dígitos) — escolha o código final no passo Classificação fiscal.`
+            : 'Informe o NCM (passo Classificação fiscal) para ver as classificações sugeridas.'}
+        </p>
       )}
 
       <div>
