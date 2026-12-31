@@ -101,6 +101,8 @@ export type FaturamentoAutomatico =
       itensBaixados: number;
       /** Devolução: abatido dos títulos da nota de origem e o crédito/reembolso que sobrou. */
       devolucao?: { abatido: number; credito: number };
+      /** NFS-e substituta: títulos que vieram da NFS-e substituída. */
+      substituicao?: { titulosTransferidos: number; aviso?: string };
     }
   | { ok: false; erro: string };
 
@@ -164,6 +166,13 @@ export interface NotaFiscal {
   chave_referenciada?: string | null;
   devolucao_origem_tipo?: 'compra' | 'venda' | null;
   devolucao_origem_id?: string | null;
+  /** NFS-e substituta: a nota substituída, a chave dela e o motivo (cMotivo). */
+  substitui_nota_id?: string | null;
+  chave_substituida?: string | null;
+  subst_motivo?: string | null;
+  /** NFS-e substituída: a substituta autorizada. */
+  substituida_por_id?: string | null;
+  competencia?: string | null;
   created_at: string;
   updated_at?: string;
   itens?: NFItem[];

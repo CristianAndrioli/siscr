@@ -212,6 +212,11 @@ export async function prepareNfseEnvio(
     descricaoServico: descricao,
     valorServico,
     aliquotaIss,
+    // Substituta: mesma competência da original e o grupo subst com a chave substituída.
+    dCompet: str(nota.competencia) || null,
+    subst: str(nota.chave_substituida)
+      ? { chave: str(nota.chave_substituida), cMotivo: str(nota.subst_motivo) || '99', xMotivo: str(nota.subst_xmotivo) || null }
+      : null,
   })
 
   let signedXml = unsigned

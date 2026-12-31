@@ -279,6 +279,7 @@ app.get('/notas', async (c) => {
 
   let query = `
     SELECT nf.id, nf.numero, nf.serie, nf.tipo, nf.status, nf.valor_total, nf.finalidade, nf.tipo_operacao,
+           nf.substitui_nota_id, nf.substituida_por_id,
            nf.data_emissao, nf.chave_acesso, nf.created_at, nf.pedido_id,
            p.nome as destinatario
     FROM notas_fiscais nf
@@ -1613,7 +1614,12 @@ app.post('/notas/:id/transmitir-nfse', async (c) => {
       adapter: adapter.kind,
       xmlPath: procPath,
       faturamento: fat.ok
-        ? { ok: true, parcelasCriadas: fat.resultado.parcelasCriadas, itensBaixados: fat.resultado.itensBaixados }
+        ? {
+            ok: true,
+            parcelasCriadas: fat.resultado.parcelasCriadas,
+            itensBaixados: fat.resultado.itensBaixados,
+            ...(fat.resultado.substituicao ? { substituicao: fat.resultado.substituicao } : {}),
+          }
         : { ok: false, erro: fat.erro },
     })
   } catch (e) {

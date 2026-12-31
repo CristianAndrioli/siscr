@@ -239,8 +239,13 @@ export function NFSePage() {
                       <span
                         className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_STYLE[n.status]}`}
                       >
-                        {STATUS_LABEL[n.status]}
+                        {n.substituida_por_id ? 'Substituída' : STATUS_LABEL[n.status]}
                       </span>
+                      {n.substitui_nota_id && (
+                        <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] font-semibold">
+                          Substituta
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-slate-400 dark:text-slate-500 text-xs">
                       {fmtDate(n.created_at)}

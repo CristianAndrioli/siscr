@@ -84,3 +84,50 @@ export const nfeEventosService = {
   },
   baixarXmlInutilizacao: (id: string) => baixarXml(`${BASE}/nfe/inutilizacao/${id}/xml`, `Inutilizacao-${id}.xml`),
 };
+
+// ─── Substituição de NFS-e ────────────────────────────────────────────────────
+
+export type CampoTravado = 'competencia' | 'tomador' | 'valor' | 'codigoServico' | 'localPrestacao';
+
+export interface InfoSubstituicao {
+  motivos: { codigo: string; descricao: string }[];
+  travados: CampoTravado[];
+  opSimpNacOriginal: 1 | 2 | 3;
+  opSimpNacAtual: 1 | 2 | 3;
+  original: {
+    numero: string;
+    chave: string;
+    competencia: string;
+    valor: number;
+    tomadorDoc: string;
+    descricao: string;
+    codigoServico: string;
+    nbs: string;
+    aliquotaIss: number | null;
+    issRetido: boolean;
+    itens: number;
+  };
+  substitutaEmAndamento: { id: string; numero: number | null } | null;
+}
+
+export interface PedidoSubstituicao {
+  cMotivo: string;
+  xMotivo?: string;
+  descricaoServico?: string;
+  codigoServico?: string;
+  nbs?: string;
+  aliquotaIss?: number;
+  issRetido?: boolean;
+  valor?: number;
+}
+
+export const substituicaoNfseService = {
+  info: async (notaId: string): Promise<InfoSubstituicao> => {
+    const res = await api.get(`${BASE}/notas/${notaId}/substituicao`);
+    return res.data as InfoSubstituicao;
+  },
+  substituir: async (notaId: string, p: PedidoSubstituicao): Promise<{ id: string; numero: number; message: string }> => {
+    const res = await api.post(`${BASE}/notas/${notaId}/substituir`, p);
+    return res.data as { id: string; numero: number; message: string };
+  },
+};

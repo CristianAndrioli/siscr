@@ -15,8 +15,10 @@ import {
   CancelarNotaModal,
   EnviarEmailNotaModal,
   TransmitirFaturarModal,
+  condicaoPadrao,
   type CondicaoPagamentoForm,
 } from '../../components/faturamento/NotaCicloModals';
+import { SubstituirNfseModal } from '../../components/faturamento/SubstituirNfseModal';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
 import { baixarBlob } from '../../utils/arquivo';
 
@@ -74,7 +76,7 @@ export default function NfseDetail() {
   const [lancamentos, setLancamentos] = useState<NotaFinanceiroLancamento[]>([]);
   const [finLoading, setFinLoading] = useState(false);
 
-  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | 'transmitir' | null>(null);
+  const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | 'transmitir' | 'substituir' | null>(null);
   const [saving, setSaving] = useState(false);
   const [busyConsulta, setBusyConsulta] = useState(false);
   const [faturarSteps, setFaturarSteps] = useState<FaturarStep[]>([]);
@@ -188,10 +190,12 @@ export default function NfseDetail() {
       if (fat && !fat.ok) {
         notify(`${r.message} Motivo: ${fat.erro}`, 'warning');
       } else {
+        const sub = fat?.ok ? fat.substituicao : undefined;
         notify(
           `${r.message} Protocolo: ${r.protocolo ?? '—'}.` +
-            (fat?.ok && fat.parcelasCriadas ? ` ${fat.parcelasCriadas} parcela(s) no Contas a Receber.` : ''),
-          'success',
+            (fat?.ok && fat.parcelasCriadas ? ` ${fat.parcelasCriadas} parcela(s) no Contas a Receber.` : '') +
+            (sub ? ` ${sub.titulosTransferidos} título(s) passaram da NFS-e substituída para esta.${sub.aviso ? ` ${sub.aviso}` : ''}` : ''),
+          sub?.aviso ? 'warning' : 'success',
         );
       }
       await load();
@@ -416,6 +420,10 @@ export default function NfseDetail() {
     nota.status !== 'emitida' &&
     nota.status !== 'cancelada' &&
     Boolean(nota.protocolo_autorizacao || nota.status === 'autorizada');
+  // Substituição (Sistema Nacional): só da NFS-e autorizada que ainda não foi substituída.
+  const podeSubstituir =
+    nota && Boolean(nota.protocolo_autorizacao) && (nota.status === 'autorizada' || nota.status === 'emitida') && !nota.substituida_por_id;
+  const ehSubstituta = Boolean(nota?.substitui_nota_id);
 
   const retornoPrefeituraRejeicao = (cstat: string | null | undefined) =>
     /^(306|307|1\d{3}|2\d{3}|5\d{2})$/.test(String(cstat || '').trim());
@@ -599,6 +607,27 @@ export default function NfseDetail() {
           </div>
         </div>
 
+        {nota.substitui_nota_id && (
+          <div className="text-xs rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 px-3 py-2 space-y-0.5">
+            <p className="font-semibold">NFS-e substituta (motivo {nota.subst_motivo ?? '—'})</p>
+            <p>
+              Substitui a NFS-e <span className="font-mono">{nota.chave_substituida}</span> ·{' '}
+              <Link to={`/faturamento/nfse/${nota.substitui_nota_id}`} className="underline">
+                abrir a original
+              </Link>
+            </p>
+            <p>Quando esta for autorizada, a Sefin cancela a original por substituição e os títulos dela passam para esta nota.</p>
+          </div>
+        )}
+        {nota.substituida_por_id && (
+          <div className="text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2">
+            Esta NFS-e foi <strong>substituída</strong> ·{' '}
+            <Link to={`/faturamento/nfse/${nota.substituida_por_id}`} className="underline">
+              abrir a substituta
+            </Link>
+          </div>
+        )}
+
         {nota.observacoes && (
           <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 rounded-lg px-3 py-2">
             <span className="font-semibold">Obs: </span>
@@ -697,11 +726,11 @@ export default function NfseDetail() {
           {podeTransmitir && (
             <button
               type="button"
-              onClick={() => setModal('transmitir')}
+              onClick={() => (ehSubstituta ? void handleTransmitir(condicaoPadrao()) : setModal('transmitir'))}
               disabled={busyTx || busyPrep}
               className="px-4 py-2.5 text-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl disabled:opacity-50"
             >
-              {busyTx ? 'Transmitindo…' : 'Transmitir e faturar'}
+              {busyTx ? 'Transmitindo…' : ehSubstituta ? 'Transmitir substituta' : 'Transmitir e faturar'}
             </button>
           )}
           {podeFaturarErp && (
@@ -730,6 +759,15 @@ export default function NfseDetail() {
               className="px-4 py-2.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl"
             >
               Enviar por e-mail
+            </button>
+          )}
+          {podeSubstituir && (
+            <button
+              type="button"
+              onClick={() => setModal('substituir')}
+              className="px-4 py-2.5 text-sm border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-medium rounded-xl"
+            >
+              Substituir NFS-e
             </button>
           )}
           {(nota.xml_path || nota.protocolo_autorizacao) && (
@@ -947,7 +985,7 @@ export default function NfseDetail() {
           <span
             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold mt-2 ${STATUS_STYLE[nota.status] ?? STATUS_STYLE.rascunho}`}
           >
-            {STATUS_LABEL[nota.status] ?? nota.status}
+            {nota.substituida_por_id ? 'Substituída' : (STATUS_LABEL[nota.status] ?? nota.status)}
           </span>
           {nota.ambiente === 2 && (
             <span className="ml-2 text-xs text-amber-700 dark:text-amber-400 font-medium">
@@ -1072,6 +1110,18 @@ export default function NfseDetail() {
             )}
           </div>
         </div>
+      )}
+
+      {modal === 'substituir' && nota && (
+        <SubstituirNfseModal
+          notaId={nota.id}
+          onClose={() => setModal(null)}
+          onCriada={(novoId) => {
+            setModal(null);
+            notify('NFS-e substituta criada. Gere a DPS e transmita.', 'success');
+            navigate(`/faturamento/nfse/${novoId}`);
+          }}
+        />
       )}
 
       {modal === 'transmitir' && nota && (

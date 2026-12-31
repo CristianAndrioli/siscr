@@ -9,6 +9,7 @@ import { estornarLancamentoContabil } from '../contabilidade/lancamentosAutomati
 import { incrementFiscalDocUsoMes } from '../fiscalDocQuota'
 import { cnpjDaChaveDfe, inscricaoDaChaveNfse, normalizarCnpj } from '../documento'
 import { estornarDevolucao } from './devolucao'
+import { marcarOriginalSubstituida } from './substituicaoNfse'
 
 export class NotaCicloError extends Error {
   constructor(
@@ -273,6 +274,8 @@ export async function registrarAutorizacaoNota(
   if (Number(r.meta?.changes ?? 0) > 0) {
     await incrementFiscalDocUsoMes(env.DB_SHARED, p.tenantId)
   }
+  // NFS-e substituta autorizada (também quando recuperada pela consulta): a original vira substituída.
+  if (p.nota.tipo === 'nfse') await marcarOriginalSubstituida(env.DB_SHARED, p.tenantId, p.nota.id)
 }
 
 /** Marca a nota como cancelada (evento já registrado no Fisco) e estorna o faturamento. */

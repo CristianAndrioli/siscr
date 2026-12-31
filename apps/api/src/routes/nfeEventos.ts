@@ -7,6 +7,8 @@
  *   GET  /nfe/inutilizacao?empresaId=            faixas a inutilizar e inutilizações feitas
  *   POST /nfe/inutilizacao                       inutiliza uma faixa
  *   GET  /nfe/inutilizacao/:id/xml               procInutNFe
+ *   GET  /notas/:id/substituicao                 NFS-e: dados para substituir (motivos, campos travados)
+ *   POST /notas/:id/substituir                   NFS-e: cria a substituta em rascunho
  */
 import { Hono, type Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -23,6 +25,7 @@ import {
   xmlCartaCorrecao,
   xmlInutilizacao,
 } from '../lib/notaFiscal/eventosFiscais'
+import { criarSubstituta, infoSubstituicao } from '../lib/notaFiscal/substituicaoNfse'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -96,5 +99,38 @@ app.get('/nfe/inutilizacao/:id/xml', async (c) => {
   const r = await xmlInutilizacao(c.env, c.get('tenant').tenantId, c.req.param('id'))
   return r ? xmlResposta(r) : c.json({ error: 'XML da inutilização não encontrado.' }, 404)
 })
+
+app.get('/notas/:id/substituicao', async (c) => {
+  try {
+    return c.json(await infoSubstituicao(c.env, c.get('tenant').tenantId, c.req.param('id')))
+  } catch (e) {
+    return erro(c, e)
+  }
+})
+
+app.post(
+  '/notas/:id/substituir',
+  zValidator(
+    'json',
+    z.object({
+      cMotivo: z.enum(['01', '02', '03', '04', '05', '99']),
+      xMotivo: z.string().max(500).optional().nullable(),
+      descricaoServico: z.string().max(2000).optional().nullable(),
+      codigoServico: z.string().max(20).optional().nullable(),
+      nbs: z.string().max(20).optional().nullable(),
+      aliquotaIss: z.number().min(0).max(5).optional().nullable(),
+      issRetido: z.boolean().optional().nullable(),
+      valor: z.number().positive().optional().nullable(),
+    }),
+  ),
+  async (c) => {
+    try {
+      const r = await criarSubstituta(c.env, c.get('tenant').tenantId, auditUserId(c), c.req.param('id'), c.req.valid('json'))
+      return c.json({ ...r, message: `NFS-e substituta nº ${r.numero} criada. Gere a DPS e transmita.` }, 201)
+    } catch (e) {
+      return erro(c, e)
+    }
+  },
+)
 
 export default app

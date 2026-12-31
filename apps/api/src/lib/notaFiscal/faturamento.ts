@@ -10,6 +10,7 @@ import type { Env } from '../../index'
 import { lcNFeSaida } from '../contabilidade/lancamentosAutomaticos'
 import { NotaCicloError } from './ciclo'
 import { aplicarEfeitosDevolucao } from './devolucao'
+import { marcarOriginalSubstituida, transferirFinanceiroSubstituicao, type TransferenciaSubstituicao } from './substituicaoNfse'
 
 export type CondicaoPagamento = {
   parcelas?: number
@@ -23,6 +24,8 @@ export type FaturamentoResult = {
   parcelasCriadas: number
   /** Só na devolução: quanto foi abatido dos títulos da origem e o crédito/reembolso que sobrou. */
   devolucao?: { abatido: number; credito: number }
+  /** Só na NFS-e substituta: títulos que vieram da NFS-e substituída. */
+  substituicao?: TransferenciaSubstituicao
 }
 
 export async function faturarNotaNoErp(
@@ -38,7 +41,7 @@ export async function faturarNotaNoErp(
     .prepare(
       `SELECT id, tipo, status, empresa_id, destinatario_id,
               valor_total, natureza_operacao, descricao_servico, numero,
-              protocolo_autorizacao, finalidade
+              protocolo_autorizacao, finalidade, substitui_nota_id
        FROM notas_fiscais WHERE id = ? AND tenant_id = ?`,
     )
     .bind(id, tenantId)
@@ -54,6 +57,7 @@ export async function faturarNotaNoErp(
       numero: number | null
       protocolo_autorizacao: string | null
       finalidade: number | null
+      substitui_nota_id: string | null
     }>()
 
   if (!nota) throw new NotaCicloError('Nota fiscal não encontrada.', 404)
@@ -72,6 +76,13 @@ export async function faturarNotaNoErp(
       400,
       'NFSE_REQUIRES_EMISSOR_NACIONAL',
     )
+  }
+
+  // NFS-e substituta: a original vira substituída e os títulos dela passam para a substituta.
+  if (nota.tipo === 'nfse' && nota.substitui_nota_id) {
+    await marcarOriginalSubstituida(db, tenantId, id)
+    const t = await transferirFinanceiroSubstituicao(db, { tenantId, substitutaId: id, userId: uid })
+    if (t) return { itensBaixados: 0, parcelasCriadas: 0, substituicao: t }
   }
 
   // Devolução: estoque no sentido da devolução e abatimento dos títulos da nota de origem (sem venda nova).

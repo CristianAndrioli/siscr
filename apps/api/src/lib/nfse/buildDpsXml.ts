@@ -29,6 +29,18 @@ export function normalizeCTribNac(raw: string): string | null {
   return d
 }
 
+/** Grupo subst (TCSubstituicao): chSubstda, cMotivo e, no motivo 99, xMotivo (15 a 255). */
+function substXml(s: BuildDpsInput['subst']): string {
+  if (!s) return ''
+  const cMotivo = String(s.cMotivo ?? '').replace(/\D/g, '').padStart(2, '0').slice(-2)
+  const x = String(s.xMotivo ?? '').replace(/\s+/g, ' ').trim().slice(0, 255)
+  return (
+    `<subst><chSubstda>${xmlEscape(String(s.chave).trim())}</chSubstda><cMotivo>${cMotivo}</cMotivo>` +
+    (x ? `<xMotivo>${xmlEscape(x)}</xMotivo>` : '') +
+    `</subst>`
+  )
+}
+
 export type BuildDpsInput = {
   tpAmb: 1 | 2
   serie: string
@@ -51,6 +63,10 @@ export type BuildDpsInput = {
   descricaoServico: string
   valorServico: number
   aliquotaIss: number
+  /** Competência (AAAA-MM-DD). Vazio = data da emissão. Na substituição, a da NFS-e original. */
+  dCompet?: string | null
+  /** Substituição de NFS-e (grupo subst): chave da substituída e motivo (cMotivo 99 exige xMotivo). */
+  subst?: { chave: string; cMotivo: string; xMotivo?: string | null } | null
 }
 
 /** Id do infDPS: "DPS" + cMun(7) + tpInsc(1: 1=CPF, 2=CNPJ) + inscrição(14) + série(5) + nDPS(15). */
@@ -130,10 +146,11 @@ export function buildDpsXml(input: BuildDpsInput): string {
     `<verAplic>SISCR1.0</verAplic>` +
     `<serie>${serie}</serie>` +
     `<nDPS>${nDps}</nDPS>` +
-    `<dCompet>${xmlEscape(input.dhEmi.slice(0, 10))}</dCompet>` +
+    `<dCompet>${xmlEscape(/^\d{4}-\d{2}-\d{2}$/.test(input.dCompet ?? '') ? input.dCompet! : input.dhEmi.slice(0, 10))}</dCompet>` +
     `<tpEmit>1</tpEmit>` +
     `<finNFSe>0</finNFSe>` +
     `<cLocEmi>${cMun}</cLocEmi>` +
+    substXml(input.subst) +
     `<prest>` +
     `<CNPJ>${cnpj}</CNPJ>` +
     (input.imPrestador.trim() ? `<IM>${xmlEscape(input.imPrestador.trim())}</IM>` : '') +
