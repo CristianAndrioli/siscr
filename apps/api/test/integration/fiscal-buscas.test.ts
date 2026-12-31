@@ -84,6 +84,33 @@ describe('GTIN no Cadastro Centralizado (SEFAZ)', () => {
     expect(bridge.calls.length).toBe(chamadas)
   })
 
+  it('resposta sem resultado: tenta com o namespace declarado na resposta e com o corpo embrulhado', async () => {
+    const NS_REAL = 'http://www.portalfiscal.inf.br/nfe/wsdl/ccgConsGTIN'
+    const vazio = `<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"><soap:Body><ccgConsGTINResponse xmlns="${NS_REAL}"><ccgConsGTINResult /></ccgConsGTINResponse></soap:Body></soap:Envelope>`
+    const corpos: string[] = []
+    bridge.on(/ccgconsgtin/i, (call) => {
+      corpos.push(call.body)
+      // Simula o .asmx que só entende o corpo embrulhado na operação, no namespace dele.
+      if (call.body.includes(`<ccgConsGTIN xmlns="${NS_REAL}"><nfeDadosMsg>`)) {
+        const ret = '<retConsGTIN versao="1.00"><cStat>9490</cStat><xMotivo>ok</xMotivo><GTIN>7891150081321</GTIN><xProd>SABAO</xProd><NCM>34022000</NCM></retConsGTIN>'
+        return { body: `<soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"><soap:Body><ccgConsGTINResponse xmlns="${NS_REAL}"><ccgConsGTINResult>${ret.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</ccgConsGTINResult></ccgConsGTINResponse></soap:Body></soap:Envelope>` }
+      }
+      return { body: vazio }
+    })
+    const r = await t.api('GET', `${API}/gtin/7891150081321`)
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    expect(r.body).toMatchObject({ cStat: '9490', ncm: '34022000', descricao: 'SABAO' })
+    expect(corpos).toHaveLength(3)
+    expect(corpos[1]).toContain(`<nfeDadosMsg xmlns="${NS_REAL}">`)
+  })
+
+  it('sem resultado em nenhuma tentativa: erro mostra o conteúdo da resposta', async () => {
+    bridge.on(/ccgconsgtin/i, () => ({ body: '<soap:Envelope xmlns:soap="x"><soap:Body><ccgConsGTINResponse><ccgConsGTINResult>servico indisponivel</ccgConsGTINResult></ccgConsGTINResponse></soap:Body></soap:Envelope>' }))
+    const r = await t.api('GET', `${API}/gtin/7896004000015`)
+    expect(r.status).toBe(400)
+    expect(r.body.error).toContain('Resposta: <ccgConsGTINResponse><ccgConsGTINResult>servico indisponivel')
+  })
+
   it('GTIN inexistente no CCG e GTIN com dígito errado', async () => {
     bridge.on(/ccgconsgtin/i, () => ({ body: RET('9494') }))
     const r = await t.api('GET', `${API}/gtin/7891000100103`)

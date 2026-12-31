@@ -35,13 +35,29 @@ export function montarConsGtin(gtin: string): string {
   return `<consGTIN versao="1.00" xmlns="${NS_NFE}"><GTIN>${normalizarGtin(gtin)}</GTIN></consGTIN>`
 }
 
-export function envelopeConsGtin(gtin: string): string {
+/**
+ * Envelope SOAP 1.2. `embrulhado` = corpo dentro do elemento da operação (document/literal wrapped),
+ * formato que alguns .asmx do SVRS exigem: <ccgConsGTIN><nfeDadosMsg>…</nfeDadosMsg></ccgConsGTIN>.
+ */
+export function envelopeConsGtin(gtin: string, ns: string = NS_WSDL, embrulhado = false): string {
+  const msg = `<nfeDadosMsg${embrulhado ? '' : ` xmlns="${ns}"`}>${montarConsGtin(gtin)}</nfeDadosMsg>`
   return (
     `<?xml version="1.0" encoding="utf-8"?>` +
     `<soap12:Envelope xmlns:soap12="http://www.w3.org/2003/05/soap-envelope"><soap12:Body>` +
-    `<nfeDadosMsg xmlns="${NS_WSDL}">${montarConsGtin(gtin)}</nfeDadosMsg>` +
+    (embrulhado ? `<ccgConsGTIN xmlns="${ns}">${msg}</ccgConsGTIN>` : msg) +
     `</soap12:Body></soap12:Envelope>`
   )
+}
+
+/** Namespace que a própria resposta declara no elemento ccgConsGTINResponse (se houver). */
+export function namespaceDaResposta(xml: string): string | null {
+  return xml.match(/<(?:[\w.-]+:)?ccgConsGTINResponse\b[^>]*\bxmlns(?::[\w.-]+)?="([^"]+)"/i)?.[1] ?? null
+}
+
+/** Conteúdo do Body (sem o envelope), resumido para mensagem de erro. */
+export function resumoResposta(xml: string): string {
+  const corpo = xml.match(/<(?:[\w.-]+:)?Body\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?Body>/i)?.[1] ?? xml
+  return decodificar(corpo).replace(/\s+/g, ' ').trim().slice(0, 300)
 }
 
 function tag(xml: string, nome: string): string | null {
@@ -117,15 +133,37 @@ export async function consultarGtin(
   if (emCache) return { ...(emCache as ResultadoGtin), cache: true }
 
   const cert = await carregarCertA1Empresa(env, tenantId, params.empresaId)
-  const res = await postSoapViaSefazBridge(env, tenantId, {
-    sefazUrl: URL_CCG_CONS_GTIN,
-    soapBody: envelopeConsGtin(gtin),
-    cert,
-    contentType: `application/soap+xml; charset=utf-8; action="${NS_WSDL}/ccgConsGTIN"`,
-  })
-  if (!/<(?:[\w.-]+:)?cStat\b/.test(desembrulharRetorno(res.text))) {
+  const enviar = (ns: string, embrulhado: boolean) =>
+    postSoapViaSefazBridge(env, tenantId, {
+      sefazUrl: URL_CCG_CONS_GTIN,
+      soapBody: envelopeConsGtin(gtin, ns, embrulhado),
+      cert,
+      contentType: `application/soap+xml; charset=utf-8; action="${ns}/ccgConsGTIN"`,
+    })
+  const temResultado = (t: string) => /<(?:[\w.-]+:)?cStat\b/.test(desembrulharRetorno(t))
+
+  // 1ª tentativa no formato padrão dos web services da NF-e. Se a SEFAZ responder sem resultado,
+  // tenta com o namespace que a resposta declara e com o corpo embrulhado na operação.
+  let res = await enviar(NS_WSDL, false)
+  if (!temResultado(res.text)) {
+    const nsResposta = namespaceDaResposta(res.text)
+    const tentativas: [string, boolean][] = []
+    if (nsResposta && nsResposta !== NS_WSDL) tentativas.push([nsResposta, false])
+    tentativas.push([nsResposta ?? NS_WSDL, true])
+    for (const [ns, embrulhado] of tentativas) {
+      const outra = await enviar(ns, embrulhado)
+      if (temResultado(outra.text)) {
+        res = outra
+        break
+      }
+    }
+  }
+  if (!temResultado(res.text)) {
     const motivo = res.text.match(/<(?:[\w.-]+:)?(?:Text|faultstring)\b[^>]*>([\s\S]*?)</i)?.[1]
-    throw new Error(`A SEFAZ não devolveu o resultado da consulta de GTIN (HTTP ${res.status})${motivo ? `: ${decodificar(motivo).trim().slice(0, 200)}` : '.'}`)
+    throw new Error(
+      `A SEFAZ não devolveu o resultado da consulta de GTIN (HTTP ${res.status}). ` +
+        (motivo ? decodificar(motivo).trim().slice(0, 200) : `Resposta: ${resumoResposta(res.text)}`),
+    )
   }
   const r = parseRetConsGtin(res.text, gtin)
   // Só guarda respostas definitivas sobre o GTIN (não erros de certificado/serviço).
