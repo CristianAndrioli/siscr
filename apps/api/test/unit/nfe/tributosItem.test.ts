@@ -113,8 +113,8 @@ describe('regime normal (CST) × XSD oficial', () => {
 })
 
 describe('PIS/COFINS no grupo certo pelo CST × XSD oficial', () => {
-  it('CST 01 → PISAliq/COFINSAliq, valores somados no total', async () => {
-    const r = await xsdComItem({ pisCst: '01', pisAliquota: 0.65, cofinsCst: '01', cofinsAliquota: 3 })
+  it('CST 01 → PISAliq/COFINSAliq no regime normal, valores somados no total', async () => {
+    const r = await xsdComItem({ icmsCst: '40', pisCst: '01', pisAliquota: 0.65, cofinsCst: '01', cofinsAliquota: 3 }, '3')
     expect(r.xml).toContain('<PIS><PISAliq><CST>01</CST><vBC>100.00</vBC><pPIS>0.65</pPIS><vPIS>0.65</vPIS></PISAliq></PIS>')
     expect(r.xml).toContain('<COFINS><COFINSAliq><CST>01</CST><vBC>100.00</vBC><pCOFINS>3.00</pCOFINS><vCOFINS>3.00</vCOFINS></COFINSAliq></COFINS>')
     const tot = r.xml.match(/<ICMSTot>.*<\/ICMSTot>/)![0]
@@ -134,9 +134,20 @@ describe('PIS/COFINS no grupo certo pelo CST × XSD oficial', () => {
     expect(c.erros).toEqual([])
   })
 
+  it('Simples/MEI não destacam PIS/COFINS: CST 01, 02 e 03 são recusados com orientação', () => {
+    for (const crt of ['1', '2', '4']) {
+      const e = errosTributosItem({ valorTotal: 100, pisCst: '01', pisAliquota: 0.65, cofinsCst: '02', cofinsAliquota: 3 }, crt)
+      expect(e).toHaveLength(2)
+      expect(e[0]).toMatch(/PIS CST 01: empresa do Simples Nacional não destaca PIS na nota — use 49 ou 99/)
+      expect(e[1]).toMatch(/COFINS CST 02/)
+    }
+    expect(errosTributosItem({ valorTotal: 1, pisCst: '03', cofinsCst: '04' }, '1')[0]).toMatch(/PIS CST 03: empresa do Simples/)
+    expect(errosTributosItem({ valorTotal: 1, pisCst: '04', cofinsCst: '06' }, '1')).toEqual([])
+  })
+
   it('CST 04 a 09 → PISNT; CST 03 e inválidos são recusados', async () => {
     expect((await xsdComItem({ pisCst: '06', cofinsCst: '08' })).xml).toContain('<PISNT><CST>06</CST></PISNT>')
-    expect(errosTributosItem({ valorTotal: 1, pisCst: '03' }, '1')[0]).toMatch(/quantidade/)
+    expect(errosTributosItem({ valorTotal: 1, icmsCst: '40', pisCst: '03', cofinsCst: '49' }, '3')[0]).toMatch(/quantidade/)
     expect(errosTributosItem({ valorTotal: 1, cofinsCst: '33' }, '1')[0]).toMatch(/COFINS CST 33/)
   })
 })

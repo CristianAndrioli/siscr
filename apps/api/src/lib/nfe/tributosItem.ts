@@ -113,6 +113,13 @@ export function errosTributosItem(it: TributosItemInput, crt: string): string[] 
     erros.push('CST ICMS 00 (tributada integralmente) exige a alíquota do ICMS no item.')
   }
   for (const [nome, cst] of [['PIS', cstPis], ['COFINS', cstCofins]] as const) {
+    // Simples/MEI recolhem PIS/COFINS no DAS: a nota não destaca (CST tributável 01/02/03 seria crédito indevido).
+    if (simples && (PIS_ALIQ.has(cst) || cst === '03')) {
+      erros.push(
+        `${nome} CST ${cst}: empresa do Simples Nacional não destaca ${nome} na nota — use 49 ou 99 (ou 04/06 em produto monofásico ou de alíquota zero).`,
+      )
+      continue
+    }
     if (cst === '03') erros.push(`${nome} CST 03 (por quantidade) ainda não é suportado na emissão.`)
     else if (PIS_ALIQ.has(cst)) {
       const a = nome === 'PIS' ? it.pisAliquota : it.cofinsAliquota
