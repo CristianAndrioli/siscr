@@ -1,0 +1,93 @@
+/**
+ * Cadastro fiscal do produto (Fase B): os campos do produto e o crédito do Simples da empresa
+ * chegam ao XML da NF-e sem o usuário repetir nada no item.
+ */
+import { beforeEach, describe, expect, it } from 'vitest'
+import { seedTenant, type TenantTest } from './helpers'
+
+let t: TenantTest
+beforeEach(async () => {
+  t = await seedTenant({ comA1: true })
+})
+
+const produtoFiscal = {
+  descricao: 'Caixa de parafusos',
+  unidade: 'CX',
+  precoVenda: 50,
+  ncm: '7318.15.00',
+  cest: '10.999.00',
+  gtin: '789-1000-31550-7',
+  gtinTributavel: '17891000315504',
+  unidadeTributavel: 'un',
+  fatorTributavel: 12,
+  pesoLiquido: 1.25,
+  pesoBruto: 1.4,
+  cBenef: 'sp000207',
+  icmsCsosn: '101',
+  pisCst: '49',
+  cofinsCst: '49',
+}
+
+describe('API de produtos', () => {
+  it('grava os campos fiscais normalizados e os devolve no GET', async () => {
+    const r = await t.api('POST', '/api/tenant/cadastros/produtos', produtoFiscal)
+    expect(r.status, JSON.stringify(r.body)).toBe(201)
+    const g = await t.api('GET', `/api/tenant/cadastros/produtos/${r.body.id}`)
+    expect(g.body).toMatchObject({
+      gtin: '7891000315507', gtin_tributavel: '17891000315504', unidade_tributavel: 'UN', fator_tributavel: 12,
+      peso_liquido: 1.25, peso_bruto: 1.4, c_benef: 'SP000207', icms_csosn: '101',
+    })
+  })
+
+  it('recusa GTIN com dígito errado, NCM/CEST incompletos e cBenef fora do formato', async () => {
+    for (const ruim of [{ gtin: '7891000315508' }, { ncm: '7318' }, { cest: '123' }, { cBenef: 'X1' }, { pisAliquota: 120 }]) {
+      const r = await t.api('POST', '/api/tenant/cadastros/produtos', { ...produtoFiscal, ...ruim })
+      expect(r.status, JSON.stringify(ruim)).toBe(400)
+    }
+  })
+
+  it('PUT limpa campo opcional com string vazia', async () => {
+    const r = await t.api('POST', '/api/tenant/cadastros/produtos', produtoFiscal)
+    expect((await t.api('PUT', `/api/tenant/cadastros/produtos/${r.body.id}`, { gtin: '' })).status).toBe(200)
+    const g = await t.api('GET', `/api/tenant/cadastros/produtos/${r.body.id}`)
+    expect(g.body.gtin).toBeNull()
+  })
+})
+
+describe('NF-e com produto cadastrado', () => {
+  it('item herda GTIN, unidade tributável, cBenef, pesos e o pCredSN da empresa', async () => {
+    const emp = await t.env.DB_SHARED.prepare('SELECT id FROM empresas WHERE tenant_id = ?').bind(t.tenantId).first<{ id: string }>()
+    expect((await t.api('PUT', `/api/tenant/info/empresas/${emp!.id}`, { icmsCreditoSnAliquota: 2.56 })).status).toBe(200)
+
+    const prod = await t.api('POST', '/api/tenant/cadastros/produtos', produtoFiscal)
+    const cliente = await t.criarPessoa()
+    const nota = await t.api('POST', '/api/tenant/faturamento/notas', {
+      tipo: 'nfe', destinatarioId: cliente, observacoes: 'Pedido 77',
+      itens: [{ produtoId: prod.body.id, descricao: 'Caixa de parafusos', quantidade: 2, valorUnitario: 50, ncm: '73181500', cfop: '5102', unidade: 'CX' }],
+    })
+    expect(nota.status, JSON.stringify(nota.body)).toBe(201)
+    const prep = await t.api('POST', `/api/tenant/faturamento/notas/${nota.body.id}/preparar-xml`)
+    expect(prep.status, JSON.stringify(prep.body)).toBe(200)
+    const xml = (await t.api('GET', `/api/tenant/faturamento/notas/${nota.body.id}/xml`)).body as string
+
+    expect(xml).toContain('<cEAN>7891000315507</cEAN>')
+    expect(xml).toContain('<NCM>73181500</NCM><CEST>1099900</CEST><cBenef>SP000207</cBenef><CFOP>')
+    expect(xml).toContain('<cEANTrib>17891000315504</cEANTrib><uTrib>UN</uTrib><qTrib>24.0000</qTrib>')
+    expect(xml).toContain('<ICMSSN101><orig>0</orig><CSOSN>101</CSOSN><pCredSN>2.56</pCredSN><vCredICMSSN>2.56</vCredICMSSN></ICMSSN101>')
+    expect(xml).toContain('<PISOutr><CST>49</CST>')
+    expect(xml).toContain('<vol><pesoL>2.500</pesoL><pesoB>2.800</pesoB></vol>')
+    expect(xml).toMatch(/<infCpl>DOCUMENTO EMITIDO POR ME OU EPP.*R\$ 2,56.*Pedido 77<\/infCpl>/)
+  })
+
+  it('CSOSN 101 sem crédito na empresa nem no item: erro claro antes de gerar o XML', async () => {
+    const prod = await t.api('POST', '/api/tenant/cadastros/produtos', produtoFiscal)
+    const cliente = await t.criarPessoa()
+    const nota = await t.api('POST', '/api/tenant/faturamento/notas', {
+      tipo: 'nfe', destinatarioId: cliente,
+      itens: [{ produtoId: prod.body.id, descricao: 'Caixa', quantidade: 1, valorUnitario: 50, ncm: '73181500', cfop: '5102' }],
+    })
+    const prep = await t.api('POST', `/api/tenant/faturamento/notas/${nota.body.id}/preparar-xml`)
+    expect(prep.status).toBe(400)
+    expect(JSON.stringify(prep.body)).toContain('CSOSN 101 exige a alíquota de crédito')
+  })
+})

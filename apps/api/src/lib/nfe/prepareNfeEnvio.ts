@@ -26,7 +26,7 @@ import {
   type IdDest,
 } from './operacaoDestino'
 import { normalizarCnpj, tipoDocumento } from '../documento'
-import { tributosDaLinha } from './tributosItem'
+import { COLUNAS_PADRAO_PRODUTO, mesclarPadroesNoItem, tributosDaLinha } from './tributosItem'
 
 export type PrepareNfeResult = {
   chaveAcesso: string
@@ -142,7 +142,11 @@ export async function prepareNfeEnvio(
 
   const { results: itensRows } = await db
     .prepare(
-      `SELECT ni.*, pr.codigo as produto_codigo, pr.cest as produto_cest
+      `SELECT ni.*, pr.codigo as produto_codigo, pr.cest as produto_cest,
+              pr.gtin as produto_gtin, pr.gtin_tributavel as produto_gtin_tributavel,
+              pr.unidade_tributavel as produto_unidade_tributavel, pr.fator_tributavel as produto_fator_tributavel,
+              pr.peso_liquido as produto_peso_liquido, pr.peso_bruto as produto_peso_bruto, pr.c_benef as produto_c_benef,
+              ${COLUNAS_PADRAO_PRODUTO.map((c) => `pr.${c} as produto_${c}`).join(', ')}
        FROM nota_fiscal_itens ni
        LEFT JOIN produtos pr ON pr.id = ni.produto_id
        WHERE ni.nota_fiscal_id = ? ORDER BY ni.created_at`,
@@ -150,7 +154,7 @@ export async function prepareNfeEnvio(
     .bind(notaId)
     .all()
 
-  const itensList = (itensRows ?? []) as Record<string, unknown>[]
+  const itensList = ((itensRows ?? []) as Record<string, unknown>[]).map((ni) => mesclarPadroesNoItem(ni, empresa))
   if (itensList.length === 0) {
     throw new Error('Nota sem itens.')
   }
@@ -274,6 +278,13 @@ export async function prepareNfeEnvio(
       desconto: desc,
       origem: num(ni.origem, 0),
       cest: str(ni.produto_cest) || null,
+      gtin: str(ni.produto_gtin) || null,
+      gtinTributavel: str(ni.produto_gtin_tributavel) || null,
+      unidadeTributavel: str(ni.produto_unidade_tributavel) || null,
+      fatorTributavel: ni.produto_fator_tributavel == null ? null : num(ni.produto_fator_tributavel, 1),
+      cBenef: str(ni.produto_c_benef) || null,
+      pesoLiquido: ni.produto_peso_liquido == null ? null : num(ni.produto_peso_liquido, 0),
+      pesoBruto: ni.produto_peso_bruto == null ? null : num(ni.produto_peso_bruto, 0),
       ...tributosDaLinha(ni, vt),
     })
   }

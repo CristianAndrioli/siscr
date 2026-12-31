@@ -58,6 +58,16 @@ export class ProdutoService {
       icmsCsosn: input.icmsCsosn ?? null,
       pisCst: input.pisCst ?? '07',
       cofinsCst: input.cofinsCst ?? '07',
+      gtin: input.gtin ?? null,
+      gtinTributavel: input.gtinTributavel ?? null,
+      unidadeTributavel: input.unidadeTributavel ?? null,
+      fatorTributavel: input.fatorTributavel ?? null,
+      pesoLiquido: input.pesoLiquido ?? null,
+      pesoBruto: input.pesoBruto ?? null,
+      cBenef: input.cBenef ?? null,
+      icmsAliquota: input.icmsAliquota ?? null,
+      pisAliquota: input.pisAliquota ?? null,
+      cofinsAliquota: input.cofinsAliquota ?? null,
       ativo: input.ativo === false ? 0 : 1,
       createdAt: now,
       auditUserId,
@@ -88,6 +98,16 @@ export class ProdutoService {
       icmsCsosn: input.icmsCsosn,
       pisCst: input.pisCst,
       cofinsCst: input.cofinsCst,
+      gtin: input.gtin,
+      gtinTributavel: input.gtinTributavel,
+      unidadeTributavel: input.unidadeTributavel,
+      fatorTributavel: input.fatorTributavel,
+      pesoLiquido: input.pesoLiquido,
+      pesoBruto: input.pesoBruto,
+      cBenef: input.cBenef,
+      icmsAliquota: input.icmsAliquota,
+      pisAliquota: input.pisAliquota,
+      cofinsAliquota: input.cofinsAliquota,
       empresaId: input.empresaId,
     }
     if (input.ativo !== undefined) {
@@ -114,6 +134,16 @@ export type ProdutoCreateInput = {
   icmsCsosn?: string
   pisCst?: string
   cofinsCst?: string
+  gtin?: string | null
+  gtinTributavel?: string | null
+  unidadeTributavel?: string | null
+  fatorTributavel?: number | null
+  pesoLiquido?: number | null
+  pesoBruto?: number | null
+  cBenef?: string | null
+  icmsAliquota?: number | null
+  pisAliquota?: number | null
+  cofinsAliquota?: number | null
   ativo?: boolean
   empresaId?: string
 }

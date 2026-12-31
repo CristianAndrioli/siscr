@@ -30,6 +30,16 @@ export type ProdutoInsertRow = {
   icmsCsosn: string | null
   pisCst: string
   cofinsCst: string
+  gtin: string | null
+  gtinTributavel: string | null
+  unidadeTributavel: string | null
+  fatorTributavel: number | null
+  pesoLiquido: number | null
+  pesoBruto: number | null
+  cBenef: string | null
+  icmsAliquota: number | null
+  pisAliquota: number | null
+  cofinsAliquota: number | null
   ativo: number
   createdAt: string
   auditUserId: string | null
@@ -49,6 +59,16 @@ export type ProdutoUpdateFields = {
   icmsCsosn?: string | null
   pisCst?: string
   cofinsCst?: string
+  gtin?: string | null
+  gtinTributavel?: string | null
+  unidadeTributavel?: string | null
+  fatorTributavel?: number | null
+  pesoLiquido?: number | null
+  pesoBruto?: number | null
+  cBenef?: string | null
+  icmsAliquota?: number | null
+  pisAliquota?: number | null
+  cofinsAliquota?: number | null
   ativo?: number
   empresaId?: string | null
 }
@@ -66,6 +86,16 @@ const PRODUTO_COLUMN_MAP: Record<keyof ProdutoUpdateFields, string> = {
   icmsCsosn: 'icms_csosn',
   pisCst: 'pis_cst',
   cofinsCst: 'cofins_cst',
+  gtin: 'gtin',
+  gtinTributavel: 'gtin_tributavel',
+  unidadeTributavel: 'unidade_tributavel',
+  fatorTributavel: 'fator_tributavel',
+  pesoLiquido: 'peso_liquido',
+  pesoBruto: 'peso_bruto',
+  cBenef: 'c_benef',
+  icmsAliquota: 'icms_aliquota',
+  pisAliquota: 'pis_aliquota',
+  cofinsAliquota: 'cofins_aliquota',
   ativo: 'ativo',
   empresaId: 'empresa_id',
 }
@@ -107,7 +137,7 @@ export class ProdutoRepository extends BaseTenantRepository {
     const { results } = await this.db
       .prepare(
         `SELECT id, codigo, sku, descricao, unidade, preco_venda, preco_custo, ncm,
-                origem, cest, icms_cst, icms_csosn, pis_cst, cofins_cst, ativo
+                origem, cest, icms_cst, icms_csosn, pis_cst, cofins_cst, gtin, unidade_tributavel, ativo
          FROM produtos${where}
          ORDER BY CAST(codigo AS INTEGER)
          LIMIT ? OFFSET ?`,
@@ -130,8 +160,10 @@ export class ProdutoRepository extends BaseTenantRepository {
     await this.db
       .prepare(
         `INSERT INTO produtos (id, tenant_id, empresa_id, codigo, sku, descricao, unidade, preco_venda, preco_custo, ncm,
-           origem, cest, icms_cst, icms_csosn, pis_cst, cofins_cst, ativo, created_at, updated_at, created_by, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           origem, cest, icms_cst, icms_csosn, pis_cst, cofins_cst,
+           gtin, gtin_tributavel, unidade_tributavel, fator_tributavel, peso_liquido, peso_bruto, c_benef, icms_aliquota, pis_aliquota, cofins_aliquota,
+           ativo, created_at, updated_at, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         row.id, this.tenantId,
@@ -141,6 +173,7 @@ export class ProdutoRepository extends BaseTenantRepository {
         row.ncm, row.origem,
         row.cest, row.icmsCst, row.icmsCsosn,
         row.pisCst, row.cofinsCst,
+        row.gtin, row.gtinTributavel, row.unidadeTributavel, row.fatorTributavel, row.pesoLiquido, row.pesoBruto, row.cBenef, row.icmsAliquota, row.pisAliquota, row.cofinsAliquota,
         row.ativo,
         row.createdAt, row.createdAt, row.auditUserId, row.auditUserId,
       )

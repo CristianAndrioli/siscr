@@ -153,3 +153,22 @@ export function inscricaoDaChaveNfse(raw: string | null | undefined): { tipo: Ti
   if (c[8] === '1') return { tipo: 'CPF', numero: ins.slice(3) }
   return null
 }
+
+// ─── GTIN (código de barras GS1) ───────────────────────────────────────────────
+
+/** GTIN sem espaços/pontuação (só dígitos). */
+export function normalizarGtin(raw: string | null | undefined): string {
+  return String(raw ?? '').replace(/\D/g, '')
+}
+
+/**
+ * GTIN-8, 12, 13 ou 14 com dígito verificador GS1 (módulo 10, pesos 3 e 1 da direita para a esquerda).
+ * A NF-e aceita cEAN = GTIN válido ou "SEM GTIN" (NT 2021.003).
+ */
+export function gtinValido(raw: string | null | undefined): boolean {
+  const g = normalizarGtin(raw)
+  if (![8, 12, 13, 14].includes(g.length) || /^0+$/.test(g)) return false
+  let soma = 0
+  for (let i = g.length - 2, peso = 3; i >= 0; i--, peso = peso === 3 ? 1 : 3) soma += Number(g[i]) * peso
+  return (10 - (soma % 10)) % 10 === Number(g[g.length - 1])
+}

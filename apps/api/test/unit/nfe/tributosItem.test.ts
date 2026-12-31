@@ -3,6 +3,7 @@ import { buildNfeXmlUnsigned, type BuildNfeXmlInput, type ItemXml } from '../../
 import { signNfeXmlWithA1 } from '../../../src/lib/nfe/signNfeXml'
 import {
   errosTributosItem,
+  mesclarPadroesNoItem,
   montarTributosItem,
   textoSimplesNacional,
   tributosDaLinha,
@@ -165,5 +166,54 @@ describe('CEST e leitura do item gravado', () => {
     expect(textoSimplesNacional('3', [])).toBe('')
     expect(textoSimplesNacional('4', [])).toMatch(/^DOCUMENTO EMITIDO/)
     expect(textoSimplesNacional('1', [{ vCredSN: 1, pCredSN: 2 }, { vCredSN: 1, pCredSN: 3 }])).toMatch(/R\$ 2,00; CORRESPONDENTE A ALIQUOTA DE indicada em cada item/)
+  })
+})
+
+describe('dados do produto no XML (Fase B) × XSD oficial', () => {
+  it('GTIN válido vai em cEAN e cEANTrib; inválido vira "SEM GTIN"', async () => {
+    const r = await xsdComItem({ gtin: '7891000315507' })
+    expect(r.xml).toContain('<cEAN>7891000315507</cEAN>')
+    expect(r.xml).toContain('<cEANTrib>7891000315507</cEANTrib>')
+    expect(r.erros).toEqual([])
+    expect((await xsdComItem({ gtin: '7891000315508' })).xml).toContain('<cEAN>SEM GTIN</cEAN>')
+  })
+
+  it('unidade tributável com fator: qTrib = qCom × fator e vUnTrib = vProd / qTrib', async () => {
+    // item: 2 CX × 50,00; 1 CX = 12 UN
+    const r = await xsdComItem({ unidade: 'CX', unidadeTributavel: 'un', fatorTributavel: 12, gtin: '7891000315507', gtinTributavel: '17891000315504' })
+    expect(r.xml).toContain('<uCom>CX</uCom><qCom>2.0000</qCom><vUnCom>50.00</vUnCom><vProd>100.00</vProd>')
+    expect(r.xml).toContain('<cEANTrib>17891000315504</cEANTrib><uTrib>un</uTrib><qTrib>24.0000</qTrib><vUnTrib>4.1666666667</vUnTrib>')
+    expect(r.erros).toEqual([])
+  })
+
+  it('cBenef após o CEST e pesos somados em transp/vol', async () => {
+    const r = await xsdComItem({ cest: '2803800', cBenef: 'PR800001', pesoLiquido: 1.25, pesoBruto: 1.4 })
+    expect(r.xml).toContain('<CEST>2803800</CEST><cBenef>PR800001</cBenef><CFOP>')
+    expect(r.xml).toContain('<transp><modFrete>9</modFrete><vol><pesoL>2.500</pesoL><pesoB>2.800</pesoB></vol></transp>')
+    expect(r.erros).toEqual([])
+    expect((await xsdComItem({ cBenef: 'X1' })).xml).not.toContain('<cBenef>')
+  })
+
+  it('desconto no item: base do ICMS é o líquido', async () => {
+    const r = await xsdComItem({ icmsCst: '00', icmsAliquota: 10, quantidade: 1, valorUnitario: 30, desconto: 5, valorTotal: 25 }, '3')
+    expect(r.xml).toContain('<vProd>30.00</vProd>')
+    expect(r.xml).toContain('<vDesc>5.00</vDesc>')
+    expect(r.xml).toContain('<vBC>25.00</vBC><pICMS>10.00</pICMS><vICMS>2.50</vICMS>')
+    expect(r.erros).toEqual([])
+  })
+})
+
+describe('padrões do produto e da empresa no item', () => {
+  it('item vazio herda CST/CSOSN e alíquotas do produto; o que o item trouxe prevalece', () => {
+    const m = mesclarPadroesNoItem(
+      { icms_csosn: null, pis_cst: '01', pis_aliquota: null, produto_icms_csosn: '101', produto_pis_cst: '49', produto_pis_aliquota: 0.65 },
+      { icms_credito_sn_aliquota: 2.5 },
+    )
+    expect(m).toMatchObject({ icms_csosn: '101', pis_cst: '01', pis_aliquota: 0.65, icms_credito_aliquota: 2.5 })
+  })
+
+  it('crédito da empresa só no CSOSN 101 e só quando o item não informou', () => {
+    expect(mesclarPadroesNoItem({ icms_csosn: '102' }, { icms_credito_sn_aliquota: 2.5 }).icms_credito_aliquota).toBeUndefined()
+    expect(mesclarPadroesNoItem({ icms_csosn: '101', icms_credito_aliquota: 1 }, { icms_credito_sn_aliquota: 2.5 }).icms_credito_aliquota).toBe(1)
   })
 })

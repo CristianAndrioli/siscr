@@ -31,6 +31,7 @@ export type EmpresaInsertRow = {
   cep: string | null
   codigoMunicipio: string | null
   crt: string | null
+  icmsCreditoSnAliquota: number | null
   cnae: string | null
   nfeSerie: string | null
   nfeAmbiente: number | null
@@ -66,6 +67,7 @@ export type EmpresaUpdateFields = {
   cep?: string | null
   codigoMunicipio?: string | null
   crt?: string | null
+  icmsCreditoSnAliquota?: number | null
   cnae?: string | null
   nfeSerie?: string | null
   nfeAmbiente?: number | null
@@ -93,6 +95,7 @@ const EMPRESA_COLUMN_MAP: Record<keyof EmpresaUpdateFields, string> = {
   cep: 'cep',
   codigoMunicipio: 'codigo_municipio',
   crt: 'crt',
+  icmsCreditoSnAliquota: 'icms_credito_sn_aliquota',
   cnae: 'cnae',
   nfeSerie: 'nfe_serie',
   nfeAmbiente: 'nfe_ambiente',
@@ -114,7 +117,7 @@ export class EmpresaRepository extends BaseTenantRepository {
       SELECT e.id, e.razao_social, e.nome_fantasia, e.cnpj, e.inscricao_estadual, e.inscricao_municipal,
              e.email, e.telefone,
              e.logradouro, e.numero, e.complemento, e.bairro, e.cidade, e.uf, e.cep,
-             e.codigo_municipio, e.crt, e.cnae, e.nfe_serie, e.nfe_ambiente, e.nfe_proximo_numero,
+             e.codigo_municipio, e.crt, e.icms_credito_sn_aliquota, e.cnae, e.nfe_serie, e.nfe_ambiente, e.nfe_proximo_numero,
              e.nfse_serie, e.nfse_ambiente, e.nfse_proximo_numero, e.nfse_codigo_servico_padrao,
              e.created_at, e.a1_cert_uploaded_at, e.a1_cert_meta, COALESCE(e.ativo, 1) as ativo,
              (SELECT COUNT(*) FROM filiais f WHERE f.empresa_id = e.id AND f.tenant_id = e.tenant_id) as total_filiais
@@ -132,10 +135,10 @@ export class EmpresaRepository extends BaseTenantRepository {
         `
       INSERT INTO empresas (id, tenant_id, razao_social, nome_fantasia, cnpj, inscricao_estadual, inscricao_municipal,
         email, telefone, logradouro, numero, complemento, bairro, cidade, uf, cep,
-        codigo_municipio, crt, cnae, nfe_serie, nfe_ambiente, nfe_proximo_numero,
+        codigo_municipio, crt, icms_credito_sn_aliquota, cnae, nfe_serie, nfe_ambiente, nfe_proximo_numero,
         nfse_serie, nfse_ambiente, nfse_proximo_numero, nfse_codigo_servico_padrao,
         created_at, updated_at, created_by, updated_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
       )
       .bind(
@@ -157,6 +160,7 @@ export class EmpresaRepository extends BaseTenantRepository {
         row.cep,
         row.codigoMunicipio,
         row.crt,
+        row.icmsCreditoSnAliquota,
         row.cnae,
         row.nfeSerie,
         row.nfeAmbiente,

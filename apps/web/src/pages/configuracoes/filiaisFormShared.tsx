@@ -103,6 +103,7 @@ export interface Empresa {
   cep?: string;
   codigo_municipio?: string | null;
   crt?: string | null;
+  icms_credito_sn_aliquota?: number | null;
   cnae?: string | null;
   nfe_serie?: string | null;
   nfe_ambiente?: number | null;
@@ -186,6 +187,8 @@ export type EmpresaForm = {
   cep: string;
   codigoMunicipio: string;
   crt: string;
+  /** % de crédito de ICMS do Simples (pCredSN, CSOSN 101); texto do campo. */
+  icmsCreditoSnAliquota: string;
   cnae: string;
   nfeSerie: string;
   nfeAmbiente: string;
@@ -225,6 +228,7 @@ export const emptyEmpresa = (): EmpresaForm => ({
   cep: '',
   codigoMunicipio: '',
   crt: '1',
+  icmsCreditoSnAliquota: '',
   cnae: '',
   nfeSerie: '1',
   nfeAmbiente: '2',
@@ -348,6 +352,7 @@ export function empresaToForm(row: Empresa): EmpresaForm {
     cep: row.cep ?? '',
     codigoMunicipio: row.codigo_municipio ?? '',
     crt: row.crt ?? '1',
+    icmsCreditoSnAliquota: row.icms_credito_sn_aliquota != null ? String(row.icms_credito_sn_aliquota).replace('.', ',') : '',
     cnae: row.cnae ?? '',
     nfeSerie: row.nfe_serie ?? '1',
     nfeAmbiente: row.nfe_ambiente != null ? String(row.nfe_ambiente) : '2',

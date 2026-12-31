@@ -120,6 +120,7 @@ export default function EmpresaFormPage() {
       const payload = {
         ...form,
         cnpj: normalizeCNPJ(form.cnpj),
+        icmsCreditoSnAliquota: form.icmsCreditoSnAliquota.trim() ? Number(form.icmsCreditoSnAliquota.replace(',', '.')) : null,
         nfeAmbiente: Number(form.nfeAmbiente) || 2,
         nfeProximoNumero: Number(form.nfeProximoNumero) || 1,
       };
@@ -264,7 +265,14 @@ export default function EmpresaFormPage() {
             onChange={(v) => setEF('codigoMunicipio', v.replace(/\D/g, '').slice(0, 7))}
             maxLen={7}
           />
-          <SelectField label="CRT (regime tributário)" value={form.crt} onChange={(v) => setEF('crt', v)} options={['1', '2', '3']} />
+          <SelectField label="CRT (regime tributário)" value={form.crt} onChange={(v) => setEF('crt', v)} options={['1', '2', '3', '4']} />
+          {form.crt !== '3' && (
+            <Field
+              label="Crédito ICMS Simples (%)"
+              value={form.icmsCreditoSnAliquota}
+              onChange={(v) => setEF('icmsCreditoSnAliquota', v.replace(/[^0-9,.]/g, '').slice(0, 7))}
+            />
+          )}
           <Field label="CNAE (principal)" value={form.cnae} onChange={(v) => setEF('cnae', v)} />
           <Field label="Série NF-e" value={form.nfeSerie} onChange={(v) => setEF('nfeSerie', v)} maxLen={3} />
           <SelectField
@@ -280,7 +288,7 @@ export default function EmpresaFormPage() {
           />
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          CRT: 1 Simples Nacional · 2 Simples excesso · 3 Regime normal. Ambiente: 1 produção · 2 homologação
+          CRT: 1 Simples Nacional · 2 Simples excesso · 3 Regime normal · 4 MEI. Crédito ICMS Simples: alíquota do CSOSN 101 pela faixa de receita (vai na NF-e e no texto do Simples). Ambiente: 1 produção · 2 homologação
           (testes).
         </p>
 

@@ -69,12 +69,17 @@ describe('buildNfeXmlUnsigned', () => {
     expect(validateNfeXmlDocumento(normal).ok).toBe(true)
   })
 
-  it('totais: vProd = soma dos itens, vNF = total da nota, desconto global', () => {
+  it('totais: vProd bruto (qCom × vUnCom), desconto do item + global rateado, vNF = vProd − vDesc', () => {
+    // itens: 2 × 50,00 sem desconto e 1 × 30,00 com 5,00 de desconto; desconto global 10,00
     const x = buildNfeXmlUnsigned(nfeInput({ valorTotalNota: 115, valorDescontoGlobal: 10 }))
     const tot = x.match(/<ICMSTot>.*<\/ICMSTot>/)![0]
-    expect(tag(tot, 'vProd')).toBe('125.00')
-    expect(tag(tot, 'vDesc')).toBe('10.00')
-    expect(tag(tot, 'vNF')).toBe('115.00')
+    expect([tag(tot, 'vProd'), tag(tot, 'vDesc'), tag(tot, 'vNF')]).toEqual(['130.00', '15.00', '115.00'])
+    const dets = x.match(/<det .*?<\/det>/g)!
+    // rateio do global pelo líquido: 100 → 8,00; 25 → 2,00 (soma dos vDesc = total)
+    expect(tag(dets[0]!, 'vProd')).toBe('100.00')
+    expect(tag(dets[0]!, 'vDesc')).toBe('8.00')
+    expect([tag(dets[1]!, 'vProd'), tag(dets[1]!, 'vDesc')]).toEqual(['30.00', '7.00'])
+    expect(x).toContain('<vPag>115.00</vPag>')
   })
 
   it('pagamento: tPag com 2 dígitos; tPag 99 exige xPag', () => {

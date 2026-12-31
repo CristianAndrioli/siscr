@@ -53,8 +53,49 @@ const EMPTY: ProdutoForm = {
   icmsCsosn: '',
   pisCst: '07',
   cofinsCst: '07',
+  gtin: '',
+  gtinTributavel: '',
+  unidadeTributavel: '',
+  cBenef: '',
+  fatorTributavel: '',
+  pesoLiquido: '',
+  pesoBruto: '',
+  icmsAliquota: '',
+  pisAliquota: '',
+  cofinsAliquota: '',
   ativo: true,
 };
+
+/** Número do banco → texto do campo (vírgula decimal). */
+const txtNum = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
+
+/** Campo de texto simples do formulário de produto (rótulo + ajuda). */
+function Campo(props: {
+  label: string;
+  help: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  inputMode?: 'text' | 'decimal' | 'numeric';
+  mono?: boolean;
+}) {
+  return (
+    <div>
+      <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+        {props.label}
+        <FieldHelp text={props.help} />
+      </label>
+      <input
+        type="text"
+        inputMode={props.inputMode ?? 'text'}
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        placeholder={props.placeholder}
+        className={`${INPUT_CLS}${props.mono ? ' font-mono' : ''}`}
+      />
+    </div>
+  );
+}
 
 export function ProdutosDetail() {
   const { id } = useParams<{ id: string }>();
@@ -90,6 +131,16 @@ export function ProdutosDetail() {
           icmsCsosn: data.icms_csosn ?? '',
           pisCst: data.pis_cst ?? '07',
           cofinsCst: data.cofins_cst ?? '07',
+          gtin: data.gtin ?? '',
+          gtinTributavel: data.gtin_tributavel ?? '',
+          unidadeTributavel: data.unidade_tributavel ?? '',
+          cBenef: data.c_benef ?? '',
+          fatorTributavel: txtNum(data.fator_tributavel),
+          pesoLiquido: txtNum(data.peso_liquido),
+          pesoBruto: txtNum(data.peso_bruto),
+          icmsAliquota: txtNum(data.icms_aliquota),
+          pisAliquota: txtNum(data.pis_aliquota),
+          cofinsAliquota: txtNum(data.cofins_aliquota),
           ativo: data.ativo === 1,
         });
       })
@@ -232,6 +283,11 @@ export function ProdutosDetail() {
               { label: 'ICMS CSOSN', value: record.icms_csosn ?? '—' },
               { label: 'PIS CST', value: record.pis_cst ?? '—' },
               { label: 'COFINS CST', value: record.cofins_cst ?? '—' },
+              { label: 'GTIN', value: record.gtin || 'SEM GTIN' },
+              { label: 'Unidade tributável', value: record.unidade_tributavel ? `${record.unidade_tributavel} (× ${txtNum(record.fator_tributavel ?? 1)})` : '—' },
+              { label: 'Alíquotas ICMS / PIS / COFINS', value: [record.icms_aliquota, record.pis_aliquota, record.cofins_aliquota].map((a) => (a == null ? '—' : `${txtNum(a)}%`)).join(' / ') },
+              { label: 'Pesos líquido / bruto (kg)', value: `${txtNum(record.peso_liquido) || '—'} / ${txtNum(record.peso_bruto) || '—'}` },
+              { label: 'cBenef', value: record.c_benef || '—' },
               { label: 'Preço de Venda', value: record.preco_venda != null ? fmtBRL(record.preco_venda) : '—' },
               { label: 'Preço de Custo', value: record.preco_custo != null ? fmtBRL(record.preco_custo) : '—' },
               { label: 'Situação', value: record.ativo === 1 ? 'Ativo' : 'Inativo' },
@@ -293,6 +349,15 @@ export function ProdutosDetail() {
                       className={INPUT_CLS}
                     />
                   </div>
+                  <Campo
+                    label="GTIN / código de barras"
+                    help="EAN/GTIN de 8, 12, 13 ou 14 dígitos, impresso na embalagem. Vai no cEAN da NF-e; sem código, a nota sai com SEM GTIN."
+                    value={form.gtin ?? ''}
+                    onChange={(v) => set('gtin', v.replace(/\D/g, '').slice(0, 14))}
+                    placeholder="Ex.: 7891000315507"
+                    inputMode="numeric"
+                    mono
+                  />
                   <div>
                     <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Unidade <span className="text-red-500">*</span>
@@ -388,6 +453,54 @@ export function ProdutosDetail() {
                   </select>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Valor gravado: {form.origem ?? 0} — {origemLabel}</p>
                 </div>
+                <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-200 pt-2">Unidade tributável, pesos e benefício fiscal</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <Campo
+                    label="Unidade tributável"
+                    help="Unidade usada para tributar (uTrib), quando difere da comercial. Ex.: vende CX, tributa UN. Vazio = mesma unidade comercial."
+                    value={form.unidadeTributavel ?? ''}
+                    onChange={(v) => set('unidadeTributavel', v.toUpperCase().slice(0, 6))}
+                    placeholder="Ex.: UN"
+                  />
+                  <Campo
+                    label="Fator de conversão"
+                    help="Quantas unidades tributáveis há em uma comercial (qTrib = quantidade × fator). Ex.: 1 CX = 12 UN → 12."
+                    value={form.fatorTributavel ?? ''}
+                    onChange={(v) => set('fatorTributavel', v)}
+                    placeholder="1"
+                    inputMode="decimal"
+                  />
+                  <Campo
+                    label="GTIN da unidade tributável"
+                    help="Código de barras da unidade tributável (cEANTrib). Vazio = mesmo GTIN do produto."
+                    value={form.gtinTributavel ?? ''}
+                    onChange={(v) => set('gtinTributavel', v.replace(/\D/g, '').slice(0, 14))}
+                    inputMode="numeric"
+                    mono
+                  />
+                  <Campo
+                    label="Código de benefício fiscal (cBenef)"
+                    help="Código da UF para isenção, redução ou diferimento (8 ou 10 posições). Obrigatório em alguns estados com CST 20, 30, 40, 41, 50, 51, 70 ou 90."
+                    value={form.cBenef ?? ''}
+                    onChange={(v) => set('cBenef', v.toUpperCase().slice(0, 10))}
+                    placeholder="Ex.: SP000207"
+                    mono
+                  />
+                  <Campo
+                    label="Peso líquido (kg por unidade)"
+                    help="Somado na NF-e (transporte/volumes) multiplicando pela quantidade."
+                    value={form.pesoLiquido ?? ''}
+                    onChange={(v) => set('pesoLiquido', v)}
+                    inputMode="decimal"
+                  />
+                  <Campo
+                    label="Peso bruto (kg por unidade)"
+                    help="Peso com embalagem; somado na NF-e (transporte/volumes)."
+                    value={form.pesoBruto ?? ''}
+                    onChange={(v) => set('pesoBruto', v)}
+                    inputMode="decimal"
+                  />
+                </div>
               </>
             )}
 
@@ -461,6 +574,14 @@ export function ProdutosDetail() {
                     />
                   )}
                 </div>
+                <Campo
+                  label="Alíquota do ICMS (%)"
+                  help="Alíquota da operação própria, usada no CST 00/90 (regime normal) e no CSOSN 900. No CSOSN 101 o crédito vem da empresa (Configurações → Empresa)."
+                  value={form.icmsAliquota ?? ''}
+                  onChange={(v) => set('icmsAliquota', v)}
+                  placeholder="Ex.: 18"
+                  inputMode="decimal"
+                />
               </>
             )}
 
@@ -506,6 +627,20 @@ export function ProdutosDetail() {
                       ))}
                     </select>
                   </div>
+                  <Campo
+                    label="Alíquota do PIS (%)"
+                    help="Usada nos CST 01/02 e 49–99. Ex.: 0,65 (cumulativo) ou 1,65 (não cumulativo). Vazio = 0."
+                    value={form.pisAliquota ?? ''}
+                    onChange={(v) => set('pisAliquota', v)}
+                    inputMode="decimal"
+                  />
+                  <Campo
+                    label="Alíquota da COFINS (%)"
+                    help="Usada nos CST 01/02 e 49–99. Ex.: 3 (cumulativo) ou 7,6 (não cumulativo). Vazio = 0."
+                    value={form.cofinsAliquota ?? ''}
+                    onChange={(v) => set('cofinsAliquota', v)}
+                    inputMode="decimal"
+                  />
                   <div className="sm:col-span-2">
                     <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       CEST

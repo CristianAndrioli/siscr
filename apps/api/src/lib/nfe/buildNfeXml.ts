@@ -1,5 +1,5 @@
 import { xmlEscape, onlyDigits } from './xmlEscape'
-import { normalizarCnpj } from '../documento'
+import { gtinValido, normalizarCnpj, normalizarGtin } from '../documento'
 import { montarTributosItem, textoSimplesNacional, type TributosItem, type TributosItemInput } from './tributosItem'
 
 const NS = 'http://www.portalfiscal.inf.br/nfe'
@@ -65,6 +65,14 @@ export type ItemXml = {
   origem: number
   /** CEST (7 dígitos), do cadastro do produto. */
   cest?: string | null
+  /** Do cadastro do produto (NF-e grupo prod e transp/vol). */
+  gtin?: string | null
+  gtinTributavel?: string | null
+  unidadeTributavel?: string | null
+  fatorTributavel?: number | null
+  cBenef?: string | null
+  pesoLiquido?: number | null
+  pesoBruto?: number | null
 } & Omit<TributosItemInput, 'valorTotal'>
 
 export type IdeXml = {
@@ -157,19 +165,71 @@ function destBlock(d: DestinatarioXml): string {
   )
 }
 
-function detItemFixed(it: ItemXml, trib: TributosItem): string {
-  const q = it.quantidade.toFixed(4)
-  const vu = it.valorUnitario.toFixed(2)
-  const vd = it.desconto.toFixed(2)
-  const vp = it.valorTotal.toFixed(2)
+const r2 = (n: number) => Math.round(n * 100) / 100
+/** Decimal com até `max` casas, sem zeros à direita além de `min` (TDec_1104v / TDec_1110v). */
+function decVar(n: number, min: number, max: number): string {
+  const t = n.toFixed(max)
+  const [i, d = ''] = t.split('.')
+  const dd = d.replace(/0+$/, '').padEnd(min, '0')
+  return dd ? `${i}.${dd}` : i!
+}
+
+/** Valores do item já consolidados: bruto (qCom × vUnCom), desconto (do item + rateio do global) e líquido. */
+type ValoresItem = { vProd: number; vDesc: number; liquido: number }
+
+function detItemFixed(it: ItemXml, trib: TributosItem, v: ValoresItem): string {
+  const q = decVar(it.quantidade, 4, 4)
+  const vu = decVar(it.valorUnitario, 2, 10)
   const ncm = onlyDigits(it.ncm || '99999999', 8).padStart(8, '0')
   const cfop = onlyDigits(it.cfop || '5102', 4).padStart(4, '0')
   const cest = onlyDigits(it.cest ?? '', 7)
   const cestXml = cest.length === 7 ? `<CEST>${cest}</CEST>` : ''
+  const cBenef = String(it.cBenef ?? '').trim().toUpperCase()
+  const cBenefXml = /^([!-ÿ]{8}|[!-ÿ]{10}|SEM CBENEF)$/.test(cBenef) ? `<cBenef>${xmlEscape(cBenef)}</cBenef>` : ''
 
-  // Ordem prod (leiaute 4.00): … vProd → cEANTrib → uTrib → qTrib → vUnTrib → vDesc? → indTot
-  const vDescXml = parseFloat(vd) > 0 ? `<vDesc>${vd}</vDesc>` : ''
-  return `<det nItem="${it.nItem}"><prod><cProd>${xmlEscape(lim(it.cProd, 60))}</cProd><cEAN>SEM GTIN</cEAN><xProd>${xmlEscape(lim(it.descricao, 120))}</xProd><NCM>${ncm}</NCM>${cestXml}<CFOP>${cfop}</CFOP><uCom>${xmlEscape(lim(it.unidade || 'UN', 6))}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${vp}</vProd><cEANTrib>SEM GTIN</cEANTrib><uTrib>${xmlEscape(lim(it.unidade || 'UN', 6))}</uTrib><qTrib>${q}</qTrib><vUnTrib>${vu}</vUnTrib>${vDescXml}<indTot>1</indTot></prod><imposto>${trib.icmsXml}${trib.pisXml}${trib.cofinsXml}</imposto></det>`
+  // GTIN: código de barras válido ou "SEM GTIN" (NT 2021.003); o tributável cai no comercial.
+  const cEAN = gtinValido(it.gtin) ? normalizarGtin(it.gtin) : 'SEM GTIN'
+  const cEANTrib = gtinValido(it.gtinTributavel) ? normalizarGtin(it.gtinTributavel) : cEAN
+  // Unidade tributável: qTrib = qCom × fator; vUnTrib = vProd / qTrib.
+  const uCom = lim(it.unidade || 'UN', 6)
+  const fator = it.fatorTributavel && it.fatorTributavel > 0 ? it.fatorTributavel : 1
+  const uTrib = lim(String(it.unidadeTributavel ?? '').trim() || uCom, 6)
+  const qTribN = it.quantidade * fator
+  const qTrib = decVar(qTribN, 4, 4)
+  const vUnTrib = fator === 1 ? vu : decVar(qTribN > 0 ? v.vProd / qTribN : 0, 2, 10)
+
+  // Ordem prod (leiaute 4.00): cProd, cEAN, xProd, NCM, CEST?, cBenef?, CFOP, uCom, qCom, vUnCom, vProd,
+  // cEANTrib, uTrib, qTrib, vUnTrib, vFrete?, vSeg?, vDesc?, vOutro?, indTot
+  const vDescXml = v.vDesc > 0 ? `<vDesc>${v.vDesc.toFixed(2)}</vDesc>` : ''
+  return (
+    `<det nItem="${it.nItem}"><prod><cProd>${xmlEscape(lim(it.cProd, 60))}</cProd><cEAN>${cEAN}</cEAN>` +
+    `<xProd>${xmlEscape(lim(it.descricao, 120))}</xProd><NCM>${ncm}</NCM>${cestXml}${cBenefXml}<CFOP>${cfop}</CFOP>` +
+    `<uCom>${xmlEscape(uCom)}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${v.vProd.toFixed(2)}</vProd>` +
+    `<cEANTrib>${cEANTrib}</cEANTrib><uTrib>${xmlEscape(uTrib)}</uTrib><qTrib>${qTrib}</qTrib><vUnTrib>${vUnTrib}</vUnTrib>` +
+    `${vDescXml}<indTot>1</indTot></prod><imposto>${trib.icmsXml}${trib.pisXml}${trib.cofinsXml}</imposto></det>`
+  )
+}
+
+/**
+ * vProd = qCom × vUnCom (regra 629) e o desconto global rateado entre os itens pelo valor líquido,
+ * para que ICMSTot.vDesc seja a soma dos vDesc dos itens. O último item recebe a sobra do arredondamento.
+ */
+export function consolidarValoresItens(itens: Pick<ItemXml, 'quantidade' | 'valorUnitario' | 'desconto'>[], descontoGlobal: number): ValoresItem[] {
+  const base = itens.map((it) => {
+    const vProd = r2(it.quantidade * it.valorUnitario)
+    const vDesc = Math.min(vProd, r2(Math.max(0, it.desconto || 0)))
+    return { vProd, vDesc }
+  })
+  const liquidoAntes = base.reduce((s, x) => s + (x.vProd - x.vDesc), 0)
+  const global = Math.min(r2(Math.max(0, descontoGlobal || 0)), r2(liquidoAntes))
+  let restante = global
+  return base.map((x, i) => {
+    const liq = x.vProd - x.vDesc
+    const parte = i === base.length - 1 ? r2(restante) : liquidoAntes > 0 ? r2((global * liq) / liquidoAntes) : 0
+    restante = r2(restante - parte)
+    const vDesc = r2(x.vDesc + parte)
+    return { vProd: x.vProd, vDesc, liquido: r2(x.vProd - vDesc) }
+  })
 }
 
 function ideBlock(i: IdeXml): string {
@@ -205,8 +265,10 @@ function totalBlock(vProd: string, vNF: string, vDesc: string, t: TotaisTrib): s
   return `<total><ICMSTot><vBC>${t.vBC.toFixed(2)}</vBC><vICMS>${t.vICMS.toFixed(2)}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${z}</vBCST><vST>${z}</vST><vFCPST>${z}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${z}</vIPIDevol><vPIS>${t.vPIS.toFixed(2)}</vPIS><vCOFINS>${t.vCOFINS.toFixed(2)}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot></total>`
 }
 
-function transpBlock(modFrete: number): string {
-  return `<transp><modFrete>${modFrete}</modFrete></transp>`
+/** Pesos totais (kg) dos itens: quantidade × peso unitário do produto. */
+function transpBlock(modFrete: number, pesoL: number, pesoB: number): string {
+  const pesos = (pesoL > 0 ? `<pesoL>${pesoL.toFixed(3)}</pesoL>` : '') + (pesoB > 0 ? `<pesoB>${pesoB.toFixed(3)}</pesoB>` : '')
+  return `<transp><modFrete>${modFrete}</modFrete>${pesos ? `<vol>${pesos}</vol>` : ''}</transp>`
 }
 
 function pagBlock(tPag: string, vPag: string): string {
@@ -249,12 +311,19 @@ function respTecBlock(emitCnpj: string): string {
  */
 export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const idAttr = `NFe${input.chave44}`
-  const vProd = input.itens.reduce((s, x) => s + x.valorTotal, 0).toFixed(2)
-  const vNF = input.valorTotalNota.toFixed(2)
-  const vDesc = input.valorDescontoGlobal.toFixed(2)
+  const valores = consolidarValoresItens(input.itens, input.valorDescontoGlobal)
+  const vProdN = r2(valores.reduce((s, v) => s + v.vProd, 0))
+  const vDescN = r2(valores.reduce((s, v) => s + v.vDesc, 0))
+  // vNF = vProd − vDesc (sem frete, seguro, IPI e ST, que o sistema ainda não informa).
+  const vProd = vProdN.toFixed(2)
+  const vDesc = vDescN.toFixed(2)
+  const vNF = r2(vProdN - vDescN).toFixed(2)
   const crt = (input.emit.crt || '1').replace(/\D/g, '').slice(0, 1) || '1'
-  const tribs = input.itens.map((it) => montarTributosItem(it, String(it.origem ?? 0), crt))
-  const dets = input.itens.map((it, i) => detItemFixed(it, tribs[i]!)).join('')
+  // Base dos impostos = valor líquido do item (após descontos).
+  const tribs = input.itens.map((it, i) => montarTributosItem({ ...it, valorTotal: valores[i]!.liquido }, String(it.origem ?? 0), crt))
+  const dets = input.itens.map((it, i) => detItemFixed(it, tribs[i]!, valores[i]!)).join('')
+  const pesoL = Math.round(input.itens.reduce((s, it) => s + it.quantidade * (it.pesoLiquido ?? 0), 0) * 1000) / 1000
+  const pesoB = Math.round(input.itens.reduce((s, it) => s + it.quantidade * (it.pesoBruto ?? 0), 0) * 1000) / 1000
   const soma = (k: keyof TotaisTrib) => Math.round(tribs.reduce((s, t) => s + t[k], 0) * 100) / 100
   const totais: TotaisTrib = { vBC: soma('vBC'), vICMS: soma('vICMS'), vPIS: soma('vPIS'), vCOFINS: soma('vCOFINS') }
   const infCpl = [textoSimplesNacional(crt, tribs), (input.informacoesComplementares ?? '').trim()]
@@ -268,7 +337,7 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const infNFe =
     `<infNFe versao="4.00" Id="${idAttr}">` +
     `${ideBlock(input.ide)}${emitBlock(input.emit)}${destXml}${dets}` +
-    `${totalBlock(vProd, vNF, vDesc, totais)}${transpBlock(input.modFrete)}${pagBlock(input.formaPagamento, vNF)}` +
+    `${totalBlock(vProd, vNF, vDesc, totais)}${transpBlock(input.modFrete, pesoL, pesoB)}${pagBlock(input.formaPagamento, vNF)}` +
     infAdicXml +
     `${respTecBlock(input.emit.cnpj)}` +
     `</infNFe>`

@@ -59,6 +59,7 @@ export class EmpresaFilialService {
       cep: input.cep ?? null,
       codigoMunicipio: input.codigoMunicipio ?? null,
       crt: input.crt ?? '1',
+      icmsCreditoSnAliquota: input.icmsCreditoSnAliquota ?? null,
       cnae: input.cnae ?? null,
       nfeSerie: input.nfeSerie ?? '1',
       nfeAmbiente: input.nfeAmbiente ?? 2,
@@ -192,6 +193,7 @@ export type EmpresaCreateInput = {
   cep?: string
   codigoMunicipio?: string
   crt?: string
+  icmsCreditoSnAliquota?: number | null
   cnae?: string
   nfeSerie?: string
   nfeAmbiente?: number

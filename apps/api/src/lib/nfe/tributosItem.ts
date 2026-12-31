@@ -261,3 +261,25 @@ export function tributosDaLinha(ni: Record<string, unknown>, valorTotal: number)
     cofinsValor: n('cofins_valor'),
   }
 }
+
+/** Colunas do produto (prefixo "produto_" no SELECT) que servem de padrão para o item. */
+export const COLUNAS_PADRAO_PRODUTO = [
+  'icms_cst', 'icms_csosn', 'icms_aliquota', 'pis_cst', 'pis_aliquota', 'cofins_cst', 'cofins_aliquota',
+] as const
+
+/**
+ * Item da nota com os padrões do cadastro: o que o item não trouxe vem do produto
+ * (CST/CSOSN e alíquotas) e, no CSOSN 101, a alíquota de crédito vem da empresa (pCredSN).
+ */
+export function mesclarPadroesNoItem(ni: Record<string, unknown>, empresa: Record<string, unknown>): Record<string, unknown> {
+  const vazio = (v: unknown) => v == null || v === ''
+  const out: Record<string, unknown> = { ...ni }
+  for (const c of COLUNAS_PADRAO_PRODUTO) {
+    if (vazio(out[c]) && !vazio(ni[`produto_${c}`])) out[c] = ni[`produto_${c}`]
+  }
+  const csosn = String(out.icms_csosn ?? '').replace(/\D/g, '').slice(-3)
+  if (csosn === '101' && vazio(out.icms_credito_aliquota) && !vazio(empresa.icms_credito_sn_aliquota)) {
+    out.icms_credito_aliquota = empresa.icms_credito_sn_aliquota
+  }
+  return out
+}

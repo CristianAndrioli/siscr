@@ -21,7 +21,7 @@ import type {
   ServicoCreateInput,
   ServicoUpdateInput,
 } from '../services/cadastros/ServicoService'
-import { normalizarDocumento, tipoDocumento } from '../lib/documento'
+import { gtinValido, normalizarDocumento, normalizarGtin, tipoDocumento } from '../lib/documento'
 
 /**
  * Rotas de cadastros básicos — Pessoas, Produtos e Serviços.
@@ -140,7 +140,16 @@ app.delete('/pessoas/:id', async (c) => {
 
 // ─── Produtos ───────────────────────────────────────────────────────
 
-const produtoSchema = z.object({
+const gtinSchema = z.preprocess(
+  (v) => (v === '' || v == null ? null : normalizarGtin(String(v))),
+  z.string().refine(gtinValido, { message: 'GTIN inválido (confira o código de barras: 8, 12, 13 ou 14 dígitos).' }).nullable().optional(),
+)
+const textoOpcional = (max: number) =>
+  z.preprocess((v) => (v === '' || v == null ? null : String(v).trim().toUpperCase()), z.string().max(max).nullable().optional())
+const numeroOpcional = (s: z.ZodNumber) => z.preprocess((v) => (v === '' || v == null ? null : v), s.nullable().optional())
+const aliquotaPct = z.number().min(0).max(100)
+
+const produtoBase = z.object({
   sku: z.string().optional(),
   descricao: z.string().min(2),
   unidade: z.string().default('UN'),
@@ -153,9 +162,31 @@ const produtoSchema = z.object({
   icmsCsosn: z.string().optional(),
   pisCst: z.string().optional(),
   cofinsCst: z.string().optional(),
+  // Campos fiscais da NF-e (vazio/null = não informado).
+  gtin: gtinSchema,
+  gtinTributavel: gtinSchema,
+  unidadeTributavel: textoOpcional(6),
+  fatorTributavel: numeroOpcional(z.number().positive()),
+  pesoLiquido: numeroOpcional(z.number().nonnegative()),
+  pesoBruto: numeroOpcional(z.number().nonnegative()),
+  cBenef: z.preprocess(
+    (v) => (v === '' || v == null ? null : String(v).trim().toUpperCase()),
+    z.string().regex(/^([A-Z0-9]{8}|[A-Z0-9]{10}|SEM CBENEF)$/, 'cBenef deve ter 8 ou 10 posições (ou "SEM CBENEF").').nullable().optional(),
+  ),
+  icmsAliquota: numeroOpcional(aliquotaPct),
+  pisAliquota: numeroOpcional(aliquotaPct),
+  cofinsAliquota: numeroOpcional(aliquotaPct),
   ativo: z.boolean().default(true),
   empresaId: z.string().uuid().optional(),
 })
+
+function validarClassificacao(p: { ncm?: string; cest?: string }, ctx: z.RefinementCtx) {
+  const ncm = (p.ncm ?? '').replace(/\D/g, '')
+  if (p.ncm && ncm.length !== 8) ctx.addIssue({ code: 'custom', path: ['ncm'], message: 'NCM deve ter 8 dígitos.' })
+  const cest = (p.cest ?? '').replace(/\D/g, '')
+  if (p.cest && cest.length !== 7) ctx.addIssue({ code: 'custom', path: ['cest'], message: 'CEST deve ter 7 dígitos.' })
+}
+const produtoSchema = produtoBase.superRefine(validarClassificacao)
 
 app.get('/produtos', async (c) => {
   const tenant = c.get('tenant')
@@ -188,7 +219,7 @@ app.get('/produtos/:id', async (c) => {
   return c.json(row)
 })
 
-app.put('/produtos/:id', zValidator('json', produtoSchema.partial()), async (c) => {
+app.put('/produtos/:id', zValidator('json', produtoBase.partial().superRefine(validarClassificacao)), async (c) => {
   const tenant = c.get('tenant')
   const data = c.req.valid('json') as ProdutoUpdateInput
   const svc = createProdutoService(c.env.DB_SHARED, tenant.tenantId)

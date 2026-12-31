@@ -100,7 +100,9 @@ const empresaSchema = z.object({
   uf: z.string().length(2).optional(),
   cep: z.string().optional(),
   codigoMunicipio: z.string().max(7).optional(),
-  crt: z.enum(['1', '2', '3']).optional(),
+  crt: z.enum(['1', '2', '3', '4']).optional(),
+  /** Simples Nacional: % de crédito de ICMS (pCredSN) do CSOSN 101, conforme a faixa de receita. */
+  icmsCreditoSnAliquota: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(100).nullable().optional()),
   cnae: z.string().max(10).optional(),
   nfeSerie: z.string().max(3).optional(),
   nfeAmbiente: z.coerce.number().int().min(1).max(2).optional(),
