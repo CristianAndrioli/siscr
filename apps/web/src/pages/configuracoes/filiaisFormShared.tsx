@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { regimeDoCrt } from '../../utils/regimeTributario';
 import MaskedInput from '../../components/common/MaskedInput';
 
 export const UF_LIST = [
@@ -103,6 +104,7 @@ export interface Empresa {
   cep?: string;
   codigo_municipio?: string | null;
   crt?: string | null;
+  regime_tributario?: string | null;
   icms_credito_sn_aliquota?: number | null;
   cnae?: string | null;
   nfe_serie?: string | null;
@@ -187,6 +189,8 @@ export type EmpresaForm = {
   cep: string;
   codigoMunicipio: string;
   crt: string;
+  /** Regime tributário; o CRT é derivado dele. */
+  regimeTributario: string;
   /** % de crédito de ICMS do Simples (pCredSN, CSOSN 101); texto do campo. */
   icmsCreditoSnAliquota: string;
   cnae: string;
@@ -228,6 +232,7 @@ export const emptyEmpresa = (): EmpresaForm => ({
   cep: '',
   codigoMunicipio: '',
   crt: '1',
+  regimeTributario: 'simples_nacional',
   icmsCreditoSnAliquota: '',
   cnae: '',
   nfeSerie: '1',
@@ -352,6 +357,7 @@ export function empresaToForm(row: Empresa): EmpresaForm {
     cep: row.cep ?? '',
     codigoMunicipio: row.codigo_municipio ?? '',
     crt: row.crt ?? '1',
+    regimeTributario: row.regime_tributario ?? regimeDoCrt(row.crt ?? '1'),
     icmsCreditoSnAliquota: row.icms_credito_sn_aliquota != null ? String(row.icms_credito_sn_aliquota).replace('.', ',') : '',
     cnae: row.cnae ?? '',
     nfeSerie: row.nfe_serie ?? '1',

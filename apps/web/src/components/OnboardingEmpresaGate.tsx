@@ -7,6 +7,7 @@ import MaskedInput from './common/MaskedInput';
 import { fetchCepComIbge } from '../services/brasilCepIbge';
 import { CnaeLookupInput } from './cadastros/CnaeLookupInput';
 import { normalizeCNPJ, validateCNPJ } from '../utils/validators';
+import { REGIMES, crtDoRegime } from '../utils/regimeTributario';
 
 type OnboardingStatus = {
   needsEmpresaOnboarding: boolean;
@@ -177,7 +178,8 @@ function OnboardingWizard({
   const [uf, setUf] = useState('');
   const [codigoMunicipio, setCodigoMunicipio] = useState('');
 
-  const [crt, setCrt] = useState<'1' | '2' | '3'>('1');
+  const [regime, setRegime] = useState<string>('simples_nacional');
+  const crt = crtDoRegime(regime) ?? '1';
   const [cnae, setCnae] = useState('');
   const [nfeSerie, setNfeSerie] = useState('1');
   const [nfeAmbiente, setNfeAmbiente] = useState<1 | 2>(2);
@@ -311,6 +313,7 @@ function OnboardingWizard({
         cep: cepDigits,
         codigoMunicipio: codMunDigits,
         crt,
+        regimeTributario: regime,
         cnae: cnae.trim() || undefined,
         nfeSerie: nfeSerie.trim(),
         nfeAmbiente,
@@ -545,15 +548,17 @@ function OnboardingWizard({
           {step === 3 && (
             <>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">CRT (regime tributário) *</span>
+                <span className="text-xs font-medium text-slate-400">Regime tributário *</span>
                 <select
                   className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
-                  value={crt}
-                  onChange={(e) => setCrt(e.target.value as '1' | '2' | '3')}
+                  value={regime}
+                  onChange={(e) => setRegime(e.target.value)}
                 >
-                  <option value="1">1 — Simples Nacional</option>
-                  <option value="2">2 — Simples Nacional (excesso de sublimite)</option>
-                  <option value="3">3 — Regime normal (Lucro Presumido / Real)</option>
+                  {REGIMES.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label} (CRT {r.crt})
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="block">

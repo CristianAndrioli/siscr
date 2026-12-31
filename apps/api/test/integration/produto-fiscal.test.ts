@@ -91,3 +91,41 @@ describe('NF-e com produto cadastrado', () => {
     expect(JSON.stringify(prep.body)).toContain('CSOSN 101 exige a alíquota de crédito')
   })
 })
+
+describe('regime tributário da empresa', () => {
+  const empresaId = async () =>
+    (await t.env.DB_SHARED.prepare('SELECT id FROM empresas WHERE tenant_id = ?').bind(t.tenantId).first<{ id: string }>())!.id
+
+  it('regime define o CRT; CRT 3 sozinho mantém Lucro Real; GET devolve o regime', async () => {
+    const id = await empresaId()
+    expect((await t.api('PUT', `/api/tenant/info/empresas/${id}`, { regimeTributario: 'lucro_real' })).status).toBe(200)
+    let e = (await t.api('GET', '/api/tenant/info/empresas')).body.empresas[0]
+    expect([e.regime_tributario, e.crt]).toEqual(['lucro_real', '3'])
+    await t.api('PUT', `/api/tenant/info/empresas/${id}`, { crt: '3' })
+    e = (await t.api('GET', '/api/tenant/info/empresas')).body.empresas[0]
+    expect(e.regime_tributario).toBe('lucro_real')
+    await t.api('PUT', `/api/tenant/info/empresas/${id}`, { crt: '4' })
+    e = (await t.api('GET', '/api/tenant/info/empresas')).body.empresas[0]
+    expect([e.regime_tributario, e.crt]).toEqual(['mei', '4'])
+    expect((await t.api('PUT', `/api/tenant/info/empresas/${id}`, { regimeTributario: 'lucro_ficticio' })).status).toBe(400)
+  })
+
+  it('Lucro Presumido: produto sem PIS/COFINS sai com CST 01 e 0,65% / 3% no XML', async () => {
+    await t.api('PUT', `/api/tenant/info/empresas/${await empresaId()}`, { regimeTributario: 'lucro_presumido' })
+    const prod = await t.api('POST', '/api/tenant/cadastros/produtos', { descricao: 'Peça', unidade: 'UN', precoVenda: 100, ncm: '84713012', icmsCst: '00', icmsAliquota: 18 })
+    const g = await t.api('GET', `/api/tenant/cadastros/produtos/${prod.body.id}`)
+    expect([g.body.pis_cst, g.body.cofins_cst]).toEqual([null, null])
+    const cliente = await t.criarPessoa()
+    const nota = await t.api('POST', '/api/tenant/faturamento/notas', {
+      tipo: 'nfe', destinatarioId: cliente, itens: [{ produtoId: prod.body.id, descricao: 'Peça', quantidade: 1, valorUnitario: 100, ncm: '84713012', cfop: '5102' }],
+    })
+    const prep = await t.api('POST', `/api/tenant/faturamento/notas/${nota.body.id}/preparar-xml`)
+    expect(prep.status, JSON.stringify(prep.body)).toBe(200)
+    const xml = (await t.api('GET', `/api/tenant/faturamento/notas/${nota.body.id}/xml`)).body as string
+    expect(xml).toContain('<CRT>3</CRT>')
+    expect(xml).toContain('<ICMS00><orig>0</orig><CST>00</CST><modBC>3</modBC><vBC>100.00</vBC><pICMS>18.00</pICMS><vICMS>18.00</vICMS></ICMS00>')
+    expect(xml).toContain('<PISAliq><CST>01</CST><vBC>100.00</vBC><pPIS>0.65</pPIS><vPIS>0.65</vPIS></PISAliq>')
+    expect(xml).toContain('<COFINSAliq><CST>01</CST><vBC>100.00</vBC><pCOFINS>3.00</pCOFINS><vCOFINS>3.00</vCOFINS></COFINSAliq>')
+    expect(xml).not.toContain('SIMPLES NACIONAL')
+  })
+})

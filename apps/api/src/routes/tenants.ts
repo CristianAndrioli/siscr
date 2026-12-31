@@ -30,6 +30,7 @@ import { overlayStripePlanPrices, resolvePriceIdForPlan } from '../lib/stripe/pl
 import { getFiscalDocUsoMes } from '../lib/fiscalDocQuota'
 import { getEmailUsoMes } from '../lib/email'
 import { cnpjValido, normalizarCnpj } from '../lib/documento'
+import { REGIMES_TRIBUTARIOS } from '../lib/fiscal/regime'
 
 function jsonHttpError(c: { json: (b: unknown, s?: number) => Response }, e: unknown) {
   if (e instanceof Error && typeof (e as Error & { status?: number }).status === 'number') {
@@ -101,6 +102,8 @@ const empresaSchema = z.object({
   cep: z.string().optional(),
   codigoMunicipio: z.string().max(7).optional(),
   crt: z.enum(['1', '2', '3', '4']).optional(),
+  /** Regime tributário; quando informado, o CRT é derivado dele. */
+  regimeTributario: z.enum(REGIMES_TRIBUTARIOS).nullable().optional(),
   /** Simples Nacional: % de crédito de ICMS (pCredSN) do CSOSN 101, conforme a faixa de receita. */
   icmsCreditoSnAliquota: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().min(0).max(100).nullable().optional()),
   cnae: z.string().max(10).optional(),

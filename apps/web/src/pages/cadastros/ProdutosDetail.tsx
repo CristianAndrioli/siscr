@@ -7,6 +7,8 @@ import { useErrorNotification } from '../../context/ErrorNotificationContext';
 import { formatApiError } from '../../utils/helpers';
 import { FieldHelp } from '../../components/cadastros/FieldHelp';
 import { NcmSearchInput } from '../../components/cadastros/NcmSearchInput';
+import api from '../../services/api';
+import { camposPorRegime, type EmpresaRegime } from '../../utils/regimeTributario';
 import {
   CamposIbsCbs,
   ConsultaGtin,
@@ -58,8 +60,8 @@ const EMPTY: ProdutoForm = {
   cest: '',
   icmsCst: '',
   icmsCsosn: '',
-  pisCst: '07',
-  cofinsCst: '07',
+  pisCst: '',
+  cofinsCst: '',
   gtin: '',
   gtinTributavel: '',
   unidadeTributavel: '',
@@ -119,6 +121,26 @@ export function ProdutosDetail() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [step, setStep] = useState(0);
+  const [empresas, setEmpresas] = useState<EmpresaRegime[]>([]);
+  const regimeUi = useMemo(() => camposPorRegime(empresas), [empresas]);
+
+  useEffect(() => {
+    api
+      .get('/tenant/info/empresas')
+      .then((r) => setEmpresas(r.data?.empresas ?? []))
+      .catch(() => setEmpresas([]));
+  }, []);
+
+  // Produto novo: PIS/COFINS no padrão do regime da empresa (Simples 49; Presumido 01 0,65/3; Real 01 1,65/7,6).
+  useEffect(() => {
+    if (!isNew || !regimeUi.padrao) return;
+    const p = regimeUi.padrao;
+    setForm((f) =>
+      f.pisCst || f.cofinsCst
+        ? f
+        : { ...f, pisCst: p.cst, cofinsCst: p.cst, pisAliquota: f.pisAliquota || p.pis, cofinsAliquota: f.cofinsAliquota || p.cofins },
+    );
+  }, [isNew, regimeUi.padrao]);
 
   useEffect(() => {
     if (isNew) return;
@@ -138,8 +160,8 @@ export function ProdutosDetail() {
           cest: data.cest ?? '',
           icmsCst: data.icms_cst ?? '',
           icmsCsosn: data.icms_csosn ?? '',
-          pisCst: data.pis_cst ?? '07',
-          cofinsCst: data.cofins_cst ?? '07',
+          pisCst: data.pis_cst ?? '',
+          cofinsCst: data.cofins_cst ?? '',
           gtin: data.gtin ?? '',
           gtinTributavel: data.gtin_tributavel ?? '',
           unidadeTributavel: data.unidade_tributavel ?? '',
@@ -534,10 +556,20 @@ export function ProdutosDetail() {
               <>
                 <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">ICMS no produto</h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Empresas no <strong>Lucro Presumido/Real</strong> usam em geral <strong>CST</strong>; no{' '}
-                  <strong>Simples Nacional</strong> usa-se <strong>CSOSN</strong>. Preencha o que o seu contador indicar — os
-                  códigos são os da NF-e.
+                  {regimeUi.rotulos.length ? (
+                    <>
+                      Regime da empresa: <strong>{regimeUi.rotulos.join(' e ')}</strong>.{' '}
+                    </>
+                  ) : null}
+                  {regimeUi.csosn && regimeUi.cst
+                    ? 'Há empresas no Simples (CSOSN) e no regime normal (CST): preencha os dois.'
+                    : regimeUi.csosn
+                      ? 'No Simples Nacional o ICMS do item usa CSOSN.'
+                      : 'No regime normal o ICMS do item usa CST e alíquota.'}{' '}
+                  Preencha o que o seu contador indicar — os códigos são os da NF-e.
                 </p>
+                {regimeUi.cst && (
+                  <>
                 <div>
                   <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     ICMS — CST (situação tributária)
@@ -569,6 +601,10 @@ export function ProdutosDetail() {
                     />
                   )}
                 </div>
+                  </>
+                )}
+                {regimeUi.csosn && (
+                  <>
                 <div>
                   <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                     ICMS — CSOSN (Simples Nacional)
@@ -600,6 +636,10 @@ export function ProdutosDetail() {
                     />
                   )}
                 </div>
+                  </>
+                )}
+                {(regimeUi.cst || form.icmsCsosn === '900') && (
+                  <>
                 <Campo
                   label="Alíquota do ICMS (%)"
                   help="Alíquota da operação própria, usada no CST 00/90 (regime normal) e no CSOSN 900. No CSOSN 101 o crédito vem da empresa (Configurações → Empresa)."
@@ -608,6 +648,8 @@ export function ProdutosDetail() {
                   placeholder="Ex.: 18"
                   inputMode="decimal"
                 />
+                  </>
+                )}
               </>
             )}
 
@@ -625,10 +667,11 @@ export function ProdutosDetail() {
                       <FieldHelp text="Código de Situação Tributária do PIS (2 dígitos). O valor gravado é o enviado na NF-e." />
                     </label>
                     <select
-                      value={form.pisCst ?? '07'}
+                      value={form.pisCst ?? ''}
                       onChange={(e) => set('pisCst', e.target.value)}
                       className={INPUT_CLS}
                     >
+                      <option value="">— Padrão do regime da empresa —</option>
                       {PIS_COFINS_CST_SUGESTOES.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -642,10 +685,11 @@ export function ProdutosDetail() {
                       <FieldHelp text="Código de Situação Tributária da COFINS (2 dígitos). Em muitos casos acompanha o PIS." />
                     </label>
                     <select
-                      value={form.cofinsCst ?? '07'}
+                      value={form.cofinsCst ?? ''}
                       onChange={(e) => set('cofinsCst', e.target.value)}
                       className={INPUT_CLS}
                     >
+                      <option value="">— Padrão do regime da empresa —</option>
                       {PIS_COFINS_CST_SUGESTOES.map((o) => (
                         <option key={`c-${o.value}`} value={o.value}>
                           {o.label}
@@ -653,6 +697,8 @@ export function ProdutosDetail() {
                       ))}
                     </select>
                   </div>
+                  {regimeUi.aliqPisCofins && (
+                    <>
                   <Campo
                     label="Alíquota do PIS (%)"
                     help="Usada nos CST 01/02 e 49–99. Ex.: 0,65 (cumulativo) ou 1,65 (não cumulativo). Vazio = 0."
@@ -667,6 +713,8 @@ export function ProdutosDetail() {
                     onChange={(v) => set('cofinsAliquota', v)}
                     inputMode="decimal"
                   />
+                    </>
+                  )}
                   <div className="sm:col-span-2">
                     <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       CEST

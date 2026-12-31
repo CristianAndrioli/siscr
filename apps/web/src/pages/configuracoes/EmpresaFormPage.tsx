@@ -10,6 +10,7 @@ import { authService } from '../../services/auth';
 import { fetchCepComIbge } from '../../services/brasilCepIbge';
 import { formatApiError } from '../../utils/helpers';
 import { normalizeCNPJ, validateCNPJ } from '../../utils/validators';
+import { REGIMES, crtDoRegime, usaCsosn } from '../../utils/regimeTributario';
 import {
   CertMetaDetails,
   Field,
@@ -110,6 +111,10 @@ export default function EmpresaFormPage() {
       setFormError('Razão social é obrigatória.');
       return;
     }
+    if (!form.regimeTributario) {
+      setFormError('Informe o regime tributário (Lucro Presumido ou Lucro Real).');
+      return;
+    }
     if (!validateCNPJ(form.cnpj)) {
       setFormError('CNPJ inválido — confira os dígitos verificadores.');
       return;
@@ -120,6 +125,7 @@ export default function EmpresaFormPage() {
       const payload = {
         ...form,
         cnpj: normalizeCNPJ(form.cnpj),
+        regimeTributario: form.regimeTributario || undefined,
         icmsCreditoSnAliquota: form.icmsCreditoSnAliquota.trim() ? Number(form.icmsCreditoSnAliquota.replace(',', '.')) : null,
         nfeAmbiente: Number(form.nfeAmbiente) || 2,
         nfeProximoNumero: Number(form.nfeProximoNumero) || 1,
@@ -265,8 +271,25 @@ export default function EmpresaFormPage() {
             onChange={(v) => setEF('codigoMunicipio', v.replace(/\D/g, '').slice(0, 7))}
             maxLen={7}
           />
-          <SelectField label="CRT (regime tributário)" value={form.crt} onChange={(v) => setEF('crt', v)} options={['1', '2', '3', '4']} />
-          {form.crt !== '3' && (
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              Regime tributário<span className="text-red-500 ml-0.5">*</span>
+            </label>
+            <select
+              value={form.regimeTributario}
+              onChange={(e) => setForm((f) => ({ ...f, regimeTributario: e.target.value, crt: crtDoRegime(e.target.value) ?? f.crt }))}
+              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              {!form.regimeTributario && <option value="">— Regime normal: escolha Presumido ou Real —</option>}
+              {REGIMES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">CRT na NF-e: {form.crt}</p>
+          </div>
+          {usaCsosn(form.regimeTributario, form.crt) && (
             <Field
               label="Crédito ICMS Simples (%)"
               value={form.icmsCreditoSnAliquota}
@@ -288,7 +311,7 @@ export default function EmpresaFormPage() {
           />
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          CRT: 1 Simples Nacional · 2 Simples excesso · 3 Regime normal · 4 MEI. Crédito ICMS Simples: alíquota do CSOSN 101 pela faixa de receita (vai na NF-e e no texto do Simples). Ambiente: 1 produção · 2 homologação
+          O regime define o CRT da NF-e (Simples 1, excesso de sublimite 2, Presumido/Real 3, MEI 4) e os campos fiscais do cadastro de produtos. Crédito ICMS Simples: alíquota do CSOSN 101 pela faixa de receita (vai na NF-e e no texto do Simples). Ambiente: 1 produção · 2 homologação
           (testes).
         </p>
 

@@ -8,6 +8,7 @@ import {
   type FilialInsertRow,
   type FilialUpdateFields,
 } from '../../repositories/FilialRepository'
+import { conciliarRegimeCrt, ehRegime, type RegimeTributario } from '../../lib/fiscal/regime'
 
 /**
  * Regras de negócio para Empresas e Filiais do tenant.
@@ -58,7 +59,10 @@ export class EmpresaFilialService {
       uf: input.uf ?? null,
       cep: input.cep ?? null,
       codigoMunicipio: input.codigoMunicipio ?? null,
-      crt: input.crt ?? '1',
+      ...(() => {
+        const r = conciliarRegimeCrt({ regimeTributario: input.regimeTributario ?? null, crt: input.crt ?? '1' })
+        return { crt: r.crt ?? '1', regimeTributario: r.regimeTributario ?? null }
+      })(),
       icmsCreditoSnAliquota: input.icmsCreditoSnAliquota ?? null,
       cnae: input.cnae ?? null,
       nfeSerie: input.nfeSerie ?? '1',
@@ -84,6 +88,14 @@ export class EmpresaFilialService {
     patch: EmpresaUpdateFields,
     auditUserId: string | null,
   ): Promise<boolean> {
+    if (patch.regimeTributario !== undefined || patch.crt !== undefined) {
+      const atual = patch.regimeTributario ? null : await this.empresas.getRegimeTributario(id)
+      const r = conciliarRegimeCrt(
+        { regimeTributario: ehRegime(patch.regimeTributario) ? patch.regimeTributario : null, crt: patch.crt ?? null },
+        atual,
+      )
+      patch = { ...patch, ...r }
+    }
     return this.empresas.update(id, patch, auditUserId)
   }
 
@@ -193,6 +205,7 @@ export type EmpresaCreateInput = {
   cep?: string
   codigoMunicipio?: string
   crt?: string
+  regimeTributario?: RegimeTributario | null
   icmsCreditoSnAliquota?: number | null
   cnae?: string
   nfeSerie?: string

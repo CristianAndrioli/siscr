@@ -9,10 +9,14 @@ function money(v: number): string {
 export type OpSimpNac = 1 | 2 | 3
 
 export function opSimpNacFromRegime(regime: string | null | undefined, crt: string | null | undefined): OpSimpNac {
+  // O regime informado manda; sem ele, o CRT (1/2 Simples, 4 MEI, 3 regime normal).
   const r = String(regime ?? '').toLowerCase()
   if (r === 'mei') return 2
-  if (r === 'simples_nacional' || String(crt ?? '') === '1') return 3
-  return 1
+  if (r === 'simples_nacional' || r === 'simples_excesso') return 3
+  if (r === 'lucro_presumido' || r === 'lucro_real') return 1
+  const c = String(crt ?? '')
+  if (c === '4') return 2
+  return c === '1' || c === '2' ? 3 : 1
 }
 
 /**

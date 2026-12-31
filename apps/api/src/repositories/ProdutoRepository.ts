@@ -28,8 +28,8 @@ export type ProdutoInsertRow = {
   cest: string | null
   icmsCst: string | null
   icmsCsosn: string | null
-  pisCst: string
-  cofinsCst: string
+  pisCst: string | null
+  cofinsCst: string | null
   gtin: string | null
   gtinTributavel: string | null
   unidadeTributavel: string | null

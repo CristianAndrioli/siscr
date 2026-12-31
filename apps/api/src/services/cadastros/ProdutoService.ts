@@ -56,8 +56,9 @@ export class ProdutoService {
       cest: input.cest ?? null,
       icmsCst: input.icmsCst ?? null,
       icmsCsosn: input.icmsCsosn ?? null,
-      pisCst: input.pisCst ?? '07',
-      cofinsCst: input.cofinsCst ?? '07',
+      // Sem CST, a emissão usa o padrão do regime da empresa (ver pisCofinsPadrao).
+      pisCst: input.pisCst ?? null,
+      cofinsCst: input.cofinsCst ?? null,
       gtin: input.gtin ?? null,
       gtinTributavel: input.gtinTributavel ?? null,
       unidadeTributavel: input.unidadeTributavel ?? null,

@@ -41,6 +41,8 @@ export type TributosItem = {
   pCredSN: number
 }
 
+import { ehRegime, pisCofinsPadrao } from '../fiscal/regime'
+
 /** CRT 1 (Simples), 2 (Simples, excesso de sublimite) e 4 (MEI) usam CSOSN; 3 (regime normal) usa CST. */
 export function crtUsaCsosn(crt: string): boolean {
   return crt === '1' || crt === '2' || crt === '4'
@@ -99,6 +101,8 @@ export function errosTributosItem(it: TributosItemInput, crt: string): string[] 
     } else if (csosn === '101' && !(temNumero(it.icmsCreditoAliquota) && it.icmsCreditoAliquota > 0)) {
       erros.push('CSOSN 101 exige a alíquota de crédito do ICMS (pCredSN) no item.')
     }
+  } else if (!String(it.icmsCst ?? '').trim() && String(it.icmsCsosn ?? '').trim()) {
+    erros.push('O item tem CSOSN (Simples Nacional), mas a empresa é do regime normal: informe o CST do ICMS no produto.')
   } else if (CST_ICMS_ST.has(cstIcms)) {
     erros.push(`CST ICMS ${cstIcms} (com substituição tributária) ainda não é suportado na emissão.`)
   } else if (cstIcms === '20') {
@@ -110,6 +114,10 @@ export function errosTributosItem(it: TributosItemInput, crt: string): string[] 
   }
   for (const [nome, cst] of [['PIS', cstPis], ['COFINS', cstCofins]] as const) {
     if (cst === '03') erros.push(`${nome} CST 03 (por quantidade) ainda não é suportado na emissão.`)
+    else if (PIS_ALIQ.has(cst)) {
+      const a = nome === 'PIS' ? it.pisAliquota : it.cofinsAliquota
+      if (!(temNumero(a) && a > 0)) erros.push(`${nome} CST ${cst} (tributável) exige a alíquota no produto ou no item.`)
+    }
     else if (!PIS_NT.has(cst) && !PIS_ALIQ.has(cst) && !PIS_OUTR.has(cst)) erros.push(`${nome} CST ${cst} inválido.`)
   }
   return erros
@@ -276,6 +284,16 @@ export function mesclarPadroesNoItem(ni: Record<string, unknown>, empresa: Recor
   const out: Record<string, unknown> = { ...ni }
   for (const c of COLUNAS_PADRAO_PRODUTO) {
     if (vazio(out[c]) && !vazio(ni[`produto_${c}`])) out[c] = ni[`produto_${c}`]
+  }
+  // PIS/COFINS sem CST nem no item nem no produto: padrão do regime da empresa (Simples 49; Presumido
+  // 01 com 0,65%/3%; Real 01 com 1,65%/7,6%). Alíquota só é completada para CST 01/02.
+  const regime = ehRegime(empresa.regime_tributario) ? empresa.regime_tributario : null
+  const crt = String(empresa.crt ?? '').trim() || null
+  const padrao = pisCofinsPadrao(regime, crt)
+  for (const [cst, aliq, v] of [['pis_cst', 'pis_aliquota', padrao.pis], ['cofins_cst', 'cofins_aliquota', padrao.cofins]] as const) {
+    if (vazio(out[cst])) out[cst] = padrao.cst
+    const c = String(out[cst]).replace(/\D/g, '').slice(-2).padStart(2, '0')
+    if ((c === '01' || c === '02') && vazio(out[aliq]) && v != null) out[aliq] = v
   }
   const csosn = String(out.icms_csosn ?? '').replace(/\D/g, '').slice(-3)
   if (csosn === '101' && vazio(out.icms_credito_aliquota) && !vazio(empresa.icms_credito_sn_aliquota)) {
