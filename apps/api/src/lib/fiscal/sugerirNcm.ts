@@ -37,6 +37,17 @@ export function palavrasChave(descricao: string): string[] {
 
 const digitos = (s: string) => s.replace(/\D/g, '')
 
+/** Palavras que descrevem a embalagem, não o produto. */
+const EMBALAGEM = new Set(
+  'aerossol aerosol spray lata frasco embalagem caixa pote garrafa sache refil tubo bisnaga galao balde pacote saco vidro pet blister'.split(' '),
+)
+
+/** Peso da palavra na pontuação: a primeira (o que o produto é) vale 3; embalagem vale 0,5. */
+export function pesoPalavra(palavra: string, indice: number): number {
+  if (EMBALAGEM.has(palavra)) return 0.5
+  return indice === 0 ? 3 : 1
+}
+
 /**
  * Radical da palavra com vogais e "c" como curinga de 1 caractere (tolera acento e cedilha).
  * Palavra curta demais para filtrar (menos de 3 letras fixas, ex.: "aço") → null: entra só na pontuação.
@@ -101,7 +112,9 @@ export async function candidatosNcm(db: D1Database, descricao: string, limite = 
     for (const r of results ?? []) textoNivel.set(digitos(r.codigo_raw), r.descricao)
   }
 
-  const limpar = (s: string) => s.replace(/^[\s-–]+/, '').trim()
+  // Texto do catálogo vem com HTML ("cm<sup>3</sup>") e travessões de nível ("-- Outros").
+  const limpar = (s: string) =>
+    s.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/^[\s-–]+/, '').replace(/\s+/g, ' ').trim()
   const cand: CandidatoNcm[] = []
   for (const [ncm, desc] of folhas) {
     const caminho = [2, 4, 5, 6, 7]
@@ -112,11 +125,14 @@ export async function candidatosNcm(db: D1Database, descricao: string, limite = 
       .join(' > ')
     const alvo = semAcento(caminho)
     // Palavra na folha vale mais que no caminho; folha que começa pela palavra ("-- Porcas") vale mais ainda.
+    // A 1ª palavra costuma ser o que o produto é ("Desodorante …") e pesa 3×; palavra de embalagem
+    // ("aerossol", "lata", "frasco") pesa pouco, para a lata vazia não ganhar do produto.
     const folha = semAcento(limpar(desc))
-    const pontos = palavras.reduce(
-      (s, p) => s + (folha.startsWith(p.slice(0, 5)) ? 3 : folha.includes(p.slice(0, 5)) ? 2 : alvo.includes(p.slice(0, 5)) ? 1 : 0),
-      0,
-    )
+    const pontos = palavras.reduce((s, p, i) => {
+      const r = p.slice(0, 5)
+      const base = folha.startsWith(r) ? 3 : folha.includes(r) ? 2 : alvo.includes(r) ? 1 : 0
+      return s + base * pesoPalavra(p, i)
+    }, 0)
     if (pontos > 0) cand.push({ ncm, descricao: limpar(desc), caminho, pontos })
   }
   return cand.sort((a, b) => b.pontos - a.pontos || a.ncm.localeCompare(b.ncm)).slice(0, limite)
@@ -137,6 +153,12 @@ export async function sugerirNcm(env: Env, descricao: string): Promise<Resultado
   const prompt =
     `Classifique o produto na NCM (Nomenclatura Comum do Mercosul).\n` +
     `Produto: "${descricao.slice(0, 300)}"\n\n` +
+    `Regras:\n` +
+    `- Classifique pelo que o produto É e pela sua função, não pela embalagem. "Desodorante aerossol" é desodorante ` +
+    `(capítulo 33), não lata de alumínio; "suco em garrafa" é suco, não garrafa. A embalagem só define o NCM quando ` +
+    `o produto vendido é a própria embalagem vazia.\n` +
+    `- Ignore marca, linha, tamanho e apelos de marketing (ex.: "Rexona", "Invisible", "72h", "250ml").\n` +
+    `- Se nenhum código da lista servir, devolva {"sugestoes":[]}.\n\n` +
     `Escolha até 3 códigos SOMENTE desta lista (código: descrição oficial):\n${lista}\n\n` +
     `Responda apenas JSON, sem texto fora dele: {"sugestoes":[{"ncm":"<8 dígitos da lista>","confianca":"alta|media|baixa","motivo":"<até 15 palavras>"}]}`
   for (const modelo of MODELOS) {

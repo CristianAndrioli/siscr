@@ -124,3 +124,13 @@ describe('retorno real do SVRS (retConsGTIN escapado no ccgConsGTINResult)', () 
     }
   })
 })
+
+describe('peso das palavras na busca de NCM', () => {
+  it('primeira palavra pesa mais; embalagem pesa pouco', async () => {
+    const { pesoPalavra } = await import('../../../src/lib/fiscal/sugerirNcm')
+    expect(pesoPalavra('desodorante', 0)).toBe(3)
+    expect(pesoPalavra('rexona', 1)).toBe(1)
+    expect(pesoPalavra('aerossol', 4)).toBe(0.5)
+    expect(pesoPalavra('lata', 0)).toBe(0.5)
+  })
+})

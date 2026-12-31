@@ -30,6 +30,17 @@ async function semearCatalogoNcm() {
     ['84', null, 'Reatores nucleares, caldeiras, máquinas, aparelhos e instrumentos mecânicos'],
     ['8467', null, 'Ferramentas pneumáticas, hidráulicas ou com motor'],
     ['8467.21.00', '84672100', '-- Furadeiras de qualquer tipo, inclusive as perfuratrizes rotativas'],
+    // Caso real: desodorante aerossol × lata de alumínio para aerossóis.
+    ['33', null, 'Óleos essenciais e resinoides; produtos de perfumaria ou de toucador preparados e preparações cosméticas'],
+    ['3307', null, 'Preparações para barbear (antes, durante ou após), desodorantes (desodorizantes) corporais, preparações para banhos, depilatórios, outros produtos de perfumaria'],
+    ['3307.20', null, '- Desodorantes (desodorizantes) corporais e antiperspirantes'],
+    ['3307.20.10', '33072010', '-- Líquidos'],
+    ['3307.20.90', '33072090', '-- Outros'],
+    ['76', null, 'Alumínio e suas obras'],
+    ['7612', null, 'Reservatórios, barris, tambores, latas, caixas e recipientes semelhantes, de alumínio'],
+    ['7612.90', null, '- Outros'],
+    ['7612.90.1', null, 'Recipientes tubulares'],
+    ['7612.90.11', '76129011', 'Para aerossóis, com capacidade inferior ou igual a 700 cm<sup>3</sup>'],
   ]
   for (const [raw, c8, d] of linhas) {
     await db
@@ -143,6 +154,28 @@ describe('NCM pela descrição', () => {
     expect(r.sugestoes.map((s) => s.ncm)).toEqual(['84672100'])
     expect(r.sugestoes[0]).toMatchObject({ confianca: 'alta', motivo: 'furadeira elétrica' })
     expect(prompts[0]).toContain('84672100:')
+  })
+
+  it('desodorante aerossol: o produto ganha da lata, e o prompt manda classificar pela natureza', async () => {
+    await semearCatalogoNcm()
+    const desc = 'Desodorante Rexona Invisible antibac 72h aerossol 250ml'
+    const semIa = await t.api('POST', `${API}/ncm/sugerir`, { descricao: desc })
+    expect(semIa.body.sugestoes[0].ncm).toBe('33072010')
+    const posLata = semIa.body.sugestoes.findIndex((x: { ncm: string }) => x.ncm === '76129011')
+    expect(posLata === -1 || posLata > 1).toBe(true)
+
+    let prompt = ''
+    const AI = {
+      run: async (_m: string, input: { messages: { content: string }[] }) => {
+        prompt = input.messages[1]!.content
+        return { response: '{"sugestoes":[{"ncm":"33072010","confianca":"alta","motivo":"desodorante líquido em aerossol"}]}' }
+      },
+    }
+    const r = await sugerirNcm({ ...t.env, AI } as unknown as Env, desc)
+    expect(r.sugestoes[0]!.ncm).toBe('33072010')
+    expect(prompt).toContain('não pela embalagem')
+    expect(prompt).not.toContain('<sup>')
+    expect(prompt.indexOf('33072010:')).toBeLessThan(prompt.indexOf('76129011:'))
   })
 
   it('IA com resposta inválida cai no catálogo', async () => {
