@@ -23,6 +23,7 @@ import {
   type CondicaoPagamentoForm,
 } from '../../components/faturamento/NotaCicloModals';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
+import { baixarBlob } from '../../utils/arquivo';
 
 const STATUS_STYLE: Record<NFStatus, string> = {
   rascunho: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
@@ -295,13 +296,26 @@ export default function NfeVendaDetail() {
     if (!nota?.chave_acesso) return;
     setXmlToolsBusy(true);
     try {
-      const blob = await notasService.documentoPdfBlob(nota.id);
+      const { blob } = await notasService.documentoPdf(nota.id);
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(url), 120_000);
     } catch (err: unknown) {
       reportError(err instanceof Error && err.message ? err.message : 'Erro ao gerar o DANFE.', err, 'Faturamento NF-e');
       void loadNotaLogs();
+    } finally {
+      setXmlToolsBusy(false);
+    }
+  };
+
+  const handleBaixarDanfe = async () => {
+    if (!nota?.chave_acesso) return;
+    setXmlToolsBusy(true);
+    try {
+      const { blob, nome } = await notasService.documentoPdf(nota.id);
+      baixarBlob(blob, nome);
+    } catch (err: unknown) {
+      reportError(err instanceof Error && err.message ? err.message : 'Erro ao baixar o DANFE.', err, 'Faturamento NF-e');
     } finally {
       setXmlToolsBusy(false);
     }
@@ -606,6 +620,14 @@ export default function NfeVendaDetail() {
                 className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
               >
                 {nota.protocolo_autorizacao ? 'DANFE (PDF)' : 'Prévia DANFE (PDF)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleBaixarDanfe()}
+                disabled={xmlToolsBusy}
+                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+              >
+                Baixar PDF
               </button>
             </div>
             {assinaturaVerifLoading && <p className="text-slate-500">Verificando assinatura…</p>}

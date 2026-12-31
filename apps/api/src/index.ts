@@ -126,6 +126,8 @@ app.use('*', async (c, next) => {
     },
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Tenant-Slug'],
+    // o web lê o nome do arquivo (PDF/XML) que a API sugere
+    exposeHeaders: ['Content-Disposition'],
     credentials: true,
   })(c, next)
 })

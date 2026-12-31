@@ -1,4 +1,5 @@
 import api from './api';
+import { nomeDoContentDisposition } from '../utils/arquivo';
 
 export type CotacaoStatus = 'rascunho' | 'enviada' | 'aprovada' | 'recusada' | 'expirada';
 export type CotacaoTipo = 'venda' | 'compra';
@@ -453,13 +454,14 @@ export const notasService = {
     return res.data as VerificacaoAssinaturaNfe;
   },
   /**
-   * PDF do documento auxiliar (DANFE da NF-e ou DANFSe da NFS-e autorizada).
-   * O erro da API (que chega como Blob) vira Error com a mensagem do servidor.
+   * PDF do documento auxiliar (DANFE da NF-e ou DANFSe da NFS-e autorizada), com o nome de arquivo
+   * sugerido pela API. O erro da API (que chega como Blob) vira Error com a mensagem do servidor.
    */
-  documentoPdfBlob: async (id: string): Promise<Blob> => {
+  documentoPdf: async (id: string): Promise<{ blob: Blob; nome: string }> => {
     try {
       const res = await api.get(`${BASE}/notas/${id}/pdf`, { responseType: 'blob' });
-      return res.data as Blob;
+      const nome = nomeDoContentDisposition(res.headers['content-disposition'] as string | undefined) ?? `documento-${id}.pdf`;
+      return { blob: res.data as Blob, nome };
     } catch (err: unknown) {
       const data = (err as { response?: { data?: unknown } }).response?.data;
       if (data instanceof Blob) {

@@ -4,6 +4,7 @@ import { municipioIbge } from '../../../src/lib/fiscal/municipios'
 import { code128 } from '../../../src/lib/pdf/base'
 import { gerarDanfePdf } from '../../../src/lib/pdf/danfe'
 import { gerarDanfsePdf } from '../../../src/lib/pdf/danfse'
+import { pdfDoXml } from '../../../src/lib/pdf/documentoAuxiliar'
 import * as F from '../../../src/lib/pdf/formato'
 import { textoDoPdf } from '../../helpers/pdfTexto'
 
@@ -145,6 +146,16 @@ describe('DANFSe (NT 008)', () => {
     await expect(gerarDanfsePdf(`<DPS xmlns="${NS}"><infDPS/></DPS>`)).rejects.toThrow(/NFS-e autorizada/)
     const [min] = await textoDoPdf(await gerarDanfsePdf(`<NFSe><infNFSe Id="NFS${CHAVE_NFSE}"/></NFSe>`))
     expect(min).toContain(CHAVE_NFSE)
+  })
+})
+
+describe('nome do arquivo', () => {
+  it('DANFSe pelo número da NFS-e (não o da DPS); DANFE pela chave', async () => {
+    const r = await pdfDoXml({ tipo: 'nfse', numero: 15 }, nfseXml())
+    expect(r).toMatchObject({ ok: true, filename: 'DANFSe-000042.pdf' })
+    const proc = readFileSync(new URL('../../fixtures/nfe-entrada-procNFe.xml', import.meta.url), 'utf8')
+    expect(await pdfDoXml({ tipo: 'nfe', numero: 4567, chave_acesso: '4126' }, proc)).toMatchObject({ ok: true, filename: 'DANFE-4126.pdf' })
+    expect(await pdfDoXml({ tipo: 'nfse', numero: 1 }, '<DPS/>')).toMatchObject({ ok: false, status: 400 })
   })
 })
 

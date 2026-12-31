@@ -18,6 +18,7 @@ import {
   type CondicaoPagamentoForm,
 } from '../../components/faturamento/NotaCicloModals';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
+import { baixarBlob } from '../../utils/arquivo';
 
 const STATUS_STYLE: Record<NFStatus, string> = {
   rascunho: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
@@ -232,13 +233,26 @@ export default function NfseDetail() {
     }
   };
 
+  const handleBaixarDanfse = async () => {
+    if (!nota?.protocolo_autorizacao) return;
+    setXmlToolsBusy(true);
+    try {
+      const { blob, nome } = await notasService.documentoPdf(nota.id);
+      baixarBlob(blob, nome);
+    } catch (err: unknown) {
+      reportError(err instanceof Error && err.message ? err.message : 'Erro ao baixar a DANFSe.', err, 'Faturamento NFS-e');
+    } finally {
+      setXmlToolsBusy(false);
+    }
+  };
+
   const handleDanfePreview = async () => {
     if (!nota) return;
     setXmlToolsBusy(true);
     try {
       // Depois da autorização: DANFSe oficial em PDF (NT 008); antes, a prévia HTML.
       const blob = nota.protocolo_autorizacao
-        ? await notasService.documentoPdfBlob(nota.id)
+        ? (await notasService.documentoPdf(nota.id)).blob
         : await notasService.danfePreviewBlob(nota.id);
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
@@ -626,6 +640,16 @@ export default function NfseDetail() {
               >
                 {nota.protocolo_autorizacao ? 'DANFSe (PDF)' : 'Prévia DANFSe'}
               </button>
+              {nota.protocolo_autorizacao && (
+                <button
+                type="button"
+                onClick={() => void handleBaixarDanfse()}
+                disabled={xmlToolsBusy}
+                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+              >
+                Baixar PDF
+              </button>
+              )}
             </div>
           </div>
         )}

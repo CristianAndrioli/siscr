@@ -2,7 +2,7 @@
 import type { Env } from '../../index'
 import { gerarDanfePdf } from './danfe'
 import { gerarDanfsePdf } from './danfse'
-import { lerXml } from './xml'
+import { el, lerXml, tx } from './xml'
 
 export type PdfNota =
   | { ok: true; pdf: Uint8Array; filename: string }
@@ -15,12 +15,16 @@ export async function pdfDoXml(nota: DadosNota, xml: string): Promise<PdfNota> {
   const cancelada = nota.status === 'cancelada'
   const numero = String(Math.max(0, Number(nota.numero) || 0)).padStart(6, '0')
   try {
-    const raiz = lerXml(xml).documentElement?.localName
+    const docEl = lerXml(xml).documentElement
+    const raiz = docEl?.localName
     if (nota.tipo === 'nfse') {
       if (raiz !== 'NFSe') {
         return { ok: false, status: 400, error: 'A DANFSe é gerada a partir da NFS-e autorizada. Transmita a nota primeiro.' }
       }
-      return { ok: true, pdf: await gerarDanfsePdf(xml, { cancelada }), filename: `DANFSe-${numero}.pdf` }
+      // nome pelo número da NFS-e (o da nota no sistema é o da DPS)
+      const nNfse = tx(el(docEl, 'infNFSe'), 'nNFSe').replace(/\D/g, '')
+      const nome = `DANFSe-${nNfse ? nNfse.padStart(6, '0') : numero}.pdf`
+      return { ok: true, pdf: await gerarDanfsePdf(xml, { cancelada }), filename: nome }
     }
     if (nota.tipo === 'nfe') {
       if (raiz !== 'nfeProc' && raiz !== 'NFe') return { ok: false, status: 400, error: 'XML da NF-e não reconhecido.' }
