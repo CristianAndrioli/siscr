@@ -1,6 +1,7 @@
 import { onlyDigits } from './xmlEscape'
 import { tipoDocumento } from '../documento'
 import { errosTributosItem, tributosDaLinha } from './tributosItem'
+import { errosIbsCbs } from '../fiscal/motor/ibsCbs'
 
 function str(v: unknown): string {
   return v == null ? '' : String(v)
@@ -91,6 +92,12 @@ export function validateNfeBeforeXml(input: {
     const vt = Number(ni.valor_total)
     for (const e of errosTributosItem(tributosDaLinha(ni, Number.isFinite(vt) ? vt : 0), crt)) {
       errors.push(`Item ${i + 1}: ${e}`)
+    }
+    // IBS/CBS (só regime normal; vazio = 000 / 000001).
+    if (crt === '3') {
+      for (const e of errosIbsCbs(str(ni.ibs_cbs_cst) || null, str(ni.c_class_trib) || null, new Date().toISOString())) {
+        errors.push(`Item ${i + 1}: ${e}`)
+      }
     }
   }
 

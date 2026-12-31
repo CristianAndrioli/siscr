@@ -80,7 +80,8 @@ const col = (h, nome) => {
 }
 const C = Object.fromEntries(
   ['CST-IBS/CBS', 'cClassTrib', 'Nome cClassTrib', 'Descrição cClassTrib', 'LC 214/25', 'Tipo de Alíquota', 'pRedIBS', 'pRedCBS',
-    'dIniVig', 'dFimVig', 'indNFe', 'indNFCe', 'indNFSe', 'ANEXO'].map((n) => [n, col(hc, n)]),
+    'dIniVig', 'dFimVig', 'indNFe', 'indNFCe', 'indNFSe', 'ANEXO', 'ind_gTribRegular', 'ind_gCredPresOper', 'ind_gMonoPadrao',
+    'ind_gMonoReten', 'ind_gMonoRet', 'ind_gEstornoCred'].map((n) => [n, col(hc, n)]),
 )
 const cclass = lc
   .filter((r) => /^\d{6}$/.test(String(r[C.cClassTrib]).trim()))
@@ -100,28 +101,39 @@ const cclass = lc
       nfe: r[C.indNFe] === '1',
       nfce: r[C.indNFCe] === '1',
       nfse: r[C.indNFSe] === '1',
+      // Grupos extras que o cClassTrib exige no item (o emissor ainda não os gera).
+      exige: ['ind_gTribRegular', 'ind_gCredPresOper', 'ind_gMonoPadrao', 'ind_gMonoReten', 'ind_gMonoRet', 'ind_gEstornoCred']
+        .filter((k) => r[C[k]] === '1')
+        .map((k) => k.replace('ind_', '')),
       inicioVigencia: dataExcel(r[C.dIniVig]),
       fimVigencia: dataExcel(r[C.dFimVig]),
     }
   })
 const [hs, ...ls] = planilhas[abaCst]
+const indCst = (r, nome) => r[hs.findIndex((h) => h.replace(/\s+/g, '') === nome)] === '1'
 const cst = ls
   .filter((r) => /^\d{3}$/.test(String(r[0]).trim()))
   .map((r) => ({
     cst: String(r[0]).trim(),
     descricao: limpa(r[1]),
-    reducao: r[hs.findIndex((h) => h.trim() === 'ind_gRed')] === '1',
-    diferimento: r[hs.findIndex((h) => h.trim() === 'ind_gDif')] === '1',
-    monofasica: r[hs.findIndex((h) => h.trim() === 'ind_gIBSCBSMono')] === '1',
+    /** Item leva o grupo gIBSCBS (base, alíquotas e valores). */
+    grupoIBSCBS: indCst(r, 'ind_gIBSCBS'),
+    reducao: indCst(r, 'ind_gRed'),
+    diferimento: indCst(r, 'ind_gDif'),
+    monofasica: indCst(r, 'ind_gIBSCBSMono'),
+    transfCred: indCst(r, 'ind_gTransfCred'),
+    ajusteCompet: indCst(r, 'ind_gAjusteCompet'),
+    credPresZFM: indCst(r, 'ind_gCredPresIBSZFM'),
   }))
 writeFileSync(
   join(SAIDA, 'cclassTrib.ts'),
   `/* eslint-disable */\n// GERADO por scripts/fiscal/gerar-tabelas-fiscais.mjs em ${hoje} — não edite à mão.\n` +
     `// Fonte: Tabela de Classificação Tributária do IBS e CBS (Informe Técnico 2025.002), Portal Nacional da NF-e.\n` +
     `// Abas: "${abaClass}" e "${abaCst}".\n\n` +
-    `export type CstIbsCbs = { cst: string; descricao: string; reducao: boolean; diferimento: boolean; monofasica: boolean }\n` +
+    `export type CstIbsCbs = {\n  cst: string; descricao: string; grupoIBSCBS: boolean; reducao: boolean; diferimento: boolean; monofasica: boolean\n` +
+    `  transfCred: boolean; ajusteCompet: boolean; credPresZFM: boolean\n}\n` +
     `export type ClassTribIbsCbs = {\n  cst: string; cClassTrib: string; nome: string; descricao: string; dispositivo: string; tipoAliquota: string\n` +
-    `  pRedIBS: number; pRedCBS: number; anexo: number | null; nfe: boolean; nfce: boolean; nfse: boolean\n` +
+    `  pRedIBS: number; pRedCBS: number; anexo: number | null; nfe: boolean; nfce: boolean; nfse: boolean; exige: string[]\n` +
     `  inicioVigencia: string | null; fimVigencia: string | null\n}\n\n` +
     `export const FONTE_CCLASSTRIB = ${JSON.stringify(abaClass)}\n\n` +
     `export const CST_IBS_CBS: readonly CstIbsCbs[] = [\n${cst.map((x) => '  ' + JSON.stringify(x)).join(',\n')},\n]\n\n` +

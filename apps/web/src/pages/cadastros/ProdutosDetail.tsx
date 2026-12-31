@@ -744,6 +744,10 @@ export function ProdutosDetail() {
                   cClassTrib dizem se o produto tem tributação integral, redução de alíquota (30%, 60%, 100%) ou outro
                   tratamento da LC 214/2025. As sugestões vêm do NCM; confirme se o produto atende à condição do anexo.
                 </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Na NF-e, o IBS/CBS sai hoje só nas empresas do regime normal (Lucro Presumido/Real) e, até 28/02/2027, é
+                  informativo: não soma no total da nota. Simples Nacional e MEI passam a informar a partir de 2027.
+                </p>
                 <CamposIbsCbs
                   ncm={form.ncm ?? ''}
                   cst={form.ibsCbsCst ?? ''}

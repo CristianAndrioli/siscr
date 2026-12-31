@@ -273,6 +273,7 @@ export function tributosDaLinha(ni: Record<string, unknown>, valorTotal: number)
 /** Colunas do produto (prefixo "produto_" no SELECT) que servem de padrão para o item. */
 export const COLUNAS_PADRAO_PRODUTO = [
   'icms_cst', 'icms_csosn', 'icms_aliquota', 'pis_cst', 'pis_aliquota', 'cofins_cst', 'cofins_aliquota',
+  'ibs_cbs_cst', 'c_class_trib',
 ] as const
 
 /**

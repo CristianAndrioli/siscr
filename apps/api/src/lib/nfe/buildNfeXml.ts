@@ -1,6 +1,15 @@
 import { xmlEscape, onlyDigits } from './xmlEscape'
 import { gtinValido, normalizarCnpj, normalizarGtin } from '../documento'
 import type { RespTec } from './respTec'
+import {
+  baseIbsCbs,
+  calcularIbsCbsItem,
+  ibsCbsCompoeTotal,
+  somarIbsCbs,
+  type EsferaIbsCbs,
+  type IbsCbsItem,
+  type TotaisIbsCbs,
+} from '../fiscal/motor/ibsCbs'
 import { montarTributosItem, textoSimplesNacional, type TributosItem, type TributosItemInput } from './tributosItem'
 
 const NS = 'http://www.portalfiscal.inf.br/nfe'
@@ -74,6 +83,9 @@ export type ItemXml = {
   cBenef?: string | null
   pesoLiquido?: number | null
   pesoBruto?: number | null
+  /** IBS/CBS (regime normal): CST e cClassTrib do produto; vazio = 000 / 000001 (tributação integral). */
+  ibsCbsCst?: string | null
+  cClassTrib?: string | null
 } & Omit<TributosItemInput, 'valorTotal'>
 
 export type IdeXml = {
@@ -180,7 +192,7 @@ function decVar(n: number, min: number, max: number): string {
 /** Valores do item já consolidados: bruto (qCom × vUnCom), desconto (do item + rateio do global) e líquido. */
 type ValoresItem = { vProd: number; vDesc: number; liquido: number }
 
-function detItemFixed(it: ItemXml, trib: TributosItem, v: ValoresItem): string {
+function detItemFixed(it: ItemXml, trib: TributosItem, v: ValoresItem, ibs: { xml: string; vItem: number } | null): string {
   const q = decVar(it.quantidade, 4, 4)
   const vu = decVar(it.valorUnitario, 2, 10)
   const ncm = onlyDigits(it.ncm || '99999999', 8).padStart(8, '0')
@@ -209,7 +221,9 @@ function detItemFixed(it: ItemXml, trib: TributosItem, v: ValoresItem): string {
     `<xProd>${xmlEscape(lim(it.descricao, 120))}</xProd><NCM>${ncm}</NCM>${cestXml}${cBenefXml}<CFOP>${cfop}</CFOP>` +
     `<uCom>${xmlEscape(uCom)}</uCom><qCom>${q}</qCom><vUnCom>${vu}</vUnCom><vProd>${v.vProd.toFixed(2)}</vProd>` +
     `<cEANTrib>${cEANTrib}</cEANTrib><uTrib>${xmlEscape(uTrib)}</uTrib><qTrib>${qTrib}</qTrib><vUnTrib>${vUnTrib}</vUnTrib>` +
-    `${vDescXml}<indTot>1</indTot></prod><imposto>${trib.icmsXml}${trib.pisXml}${trib.cofinsXml}</imposto></det>`
+    `${vDescXml}<indTot>1</indTot></prod><imposto>${trib.icmsXml}${trib.pisXml}${trib.cofinsXml}${ibs?.xml ?? ''}</imposto>` +
+    (ibs ? `<vItem>${ibs.vItem.toFixed(2)}</vItem>` : '') +
+    `</det>`
   )
 }
 
@@ -264,9 +278,38 @@ function ideBlock(i: IdeXml): string {
 
 type TotaisTrib = { vBC: number; vICMS: number; vPIS: number; vCOFINS: number }
 
-function totalBlock(vProd: string, vNF: string, vDesc: string, t: TotaisTrib): string {
+/** Alíquota IBS/CBS: 2 a 4 casas (TDec_0302_04RTC). */
+const pRtc = (n: number) => decVar(n, 2, 4)
+
+function esferaXml(tag: 'IBSUF' | 'IBSMun' | 'CBS', e: EsferaIbsCbs): string {
+  const red = e.red ? `<gRed><pRedAliq>${pRtc(e.red.pRedAliq)}</pRedAliq><pAliqEfet>${pRtc(e.red.pAliqEfet)}</pAliqEfet></gRed>` : ''
+  return `<g${tag}><p${tag}>${pRtc(e.p)}</p${tag}>${red}<v${tag}>${e.v.toFixed(2)}</v${tag}></g${tag}>`
+}
+
+/** Grupo IBSCBS do item (NT 2025.002-RTC): CST, cClassTrib e, se o CST pedir, gIBSCBS. */
+function ibsCbsItemXml(i: IbsCbsItem): string {
+  const g = i.grupo
+  const grupo = g
+    ? `<gIBSCBS><vBC>${g.vBC.toFixed(2)}</vBC>${esferaXml('IBSUF', g.uf)}${esferaXml('IBSMun', g.mun)}<vIBS>${g.vIBS.toFixed(2)}</vIBS>${esferaXml('CBS', g.cbs)}</gIBSCBS>`
+    : ''
+  return `<IBSCBS><CST>${i.cst}</CST><cClassTrib>${i.cClassTrib}</cClassTrib>${grupo}</IBSCBS>`
+}
+
+function ibsCbsTotXml(t: TotaisIbsCbs, vNFTot: number): string {
   const z = '0.00'
-  return `<total><ICMSTot><vBC>${t.vBC.toFixed(2)}</vBC><vICMS>${t.vICMS.toFixed(2)}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${z}</vBCST><vST>${z}</vST><vFCPST>${z}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${z}</vIPIDevol><vPIS>${t.vPIS.toFixed(2)}</vPIS><vCOFINS>${t.vCOFINS.toFixed(2)}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot></total>`
+  return (
+    `<IBSCBSTot><vBCIBSCBS>${t.vBC.toFixed(2)}</vBCIBSCBS>` +
+    `<gIBS><gIBSUF><vDif>${z}</vDif><vDevTrib>${z}</vDevTrib><vIBSUF>${t.vIBSUF.toFixed(2)}</vIBSUF></gIBSUF>` +
+    `<gIBSMun><vDif>${z}</vDif><vDevTrib>${z}</vDevTrib><vIBSMun>${t.vIBSMun.toFixed(2)}</vIBSMun></gIBSMun>` +
+    `<vIBS>${t.vIBS.toFixed(2)}</vIBS><vCredPres>${z}</vCredPres><vCredPresCondSus>${z}</vCredPresCondSus></gIBS>` +
+    `<gCBS><vDif>${z}</vDif><vDevTrib>${z}</vDevTrib><vCBS>${t.vCBS.toFixed(2)}</vCBS><vCredPres>${z}</vCredPres><vCredPresCondSus>${z}</vCredPresCondSus></gCBS>` +
+    `</IBSCBSTot><vNFTot>${vNFTot.toFixed(2)}</vNFTot>`
+  )
+}
+
+function totalBlock(vProd: string, vNF: string, vDesc: string, t: TotaisTrib, ibsTot = ''): string {
+  const z = '0.00'
+  return `<total><ICMSTot><vBC>${t.vBC.toFixed(2)}</vBC><vICMS>${t.vICMS.toFixed(2)}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${z}</vBCST><vST>${z}</vST><vFCPST>${z}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${z}</vIPIDevol><vPIS>${t.vPIS.toFixed(2)}</vPIS><vCOFINS>${t.vCOFINS.toFixed(2)}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot>${ibsTot}</total>`
 }
 
 /** Pesos totais (kg) dos itens: quantidade × peso unitário do produto. */
@@ -328,7 +371,24 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const crt = (input.emit.crt || '1').replace(/\D/g, '').slice(0, 1) || '1'
   // Base dos impostos = valor líquido do item (após descontos).
   const tribs = input.itens.map((it, i) => montarTributosItem({ ...it, valorTotal: valores[i]!.liquido }, String(it.origem ?? 0), crt))
-  const dets = input.itens.map((it, i) => detItemFixed(it, tribs[i]!, valores[i]!)).join('')
+  // IBS/CBS: só no regime normal (CRT 3); Simples/MEI a partir de 2027, em NT futura (art. 348 da LC 214).
+  const ibs =
+    crt === '3'
+      ? input.itens.map((it, i) =>
+          calcularIbsCbsItem({
+            cst: it.ibsCbsCst,
+            cClassTrib: it.cClassTrib,
+            vBC: baseIbsCbs({ vProd: valores[i]!.vProd, vDesc: valores[i]!.vDesc, vICMS: tribs[i]!.vICMS, vPIS: tribs[i]!.vPIS, vCOFINS: tribs[i]!.vCOFINS }),
+            dataEmissao: input.ide.dhEmi,
+          }),
+        )
+      : null
+  const somaIbs = ibs && ibsCbsCompoeTotal(input.ide.dhEmi)
+  const vItens = valores.map((v, i) => r2(v.liquido + (somaIbs ? (ibs![i]!.grupo?.vIBS ?? 0) + (ibs![i]!.grupo?.cbs.v ?? 0) : 0)))
+  const dets = input.itens
+    .map((it, i) => detItemFixed(it, tribs[i]!, valores[i]!, ibs ? { xml: ibsCbsItemXml(ibs[i]!), vItem: vItens[i]! } : null))
+    .join('')
+  const ibsTot = ibs ? ibsCbsTotXml(somarIbsCbs(ibs), r2(vItens.reduce((s, v) => s + v, 0))) : ''
   const pesoL = Math.round(input.itens.reduce((s, it) => s + it.quantidade * (it.pesoLiquido ?? 0), 0) * 1000) / 1000
   const pesoB = Math.round(input.itens.reduce((s, it) => s + it.quantidade * (it.pesoBruto ?? 0), 0) * 1000) / 1000
   const soma = (k: keyof TotaisTrib) => Math.round(tribs.reduce((s, t) => s + t[k], 0) * 100) / 100
@@ -344,7 +404,7 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const infNFe =
     `<infNFe versao="4.00" Id="${idAttr}">` +
     `${ideBlock(input.ide)}${emitBlock(input.emit)}${destXml}${dets}` +
-    `${totalBlock(vProd, vNF, vDesc, totais)}${transpBlock(input.modFrete, pesoL, pesoB)}${pagBlock(input.formaPagamento, vNF)}` +
+    `${totalBlock(vProd, vNF, vDesc, totais, ibsTot)}${transpBlock(input.modFrete, pesoL, pesoB)}${pagBlock(input.formaPagamento, vNF)}` +
     infAdicXml +
     `${respTecBlock(input.respTec)}` +
     `</infNFe>`

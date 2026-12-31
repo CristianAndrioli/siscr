@@ -290,6 +290,8 @@ export async function prepareNfeEnvio(
       cBenef: str(ni.produto_c_benef) || null,
       pesoLiquido: ni.produto_peso_liquido == null ? null : num(ni.produto_peso_liquido, 0),
       pesoBruto: ni.produto_peso_bruto == null ? null : num(ni.produto_peso_bruto, 0),
+      ibsCbsCst: str(ni.ibs_cbs_cst) || null,
+      cClassTrib: str(ni.c_class_trib) || null,
       ...tributosDaLinha(ni, vt),
     })
   }

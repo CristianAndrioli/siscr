@@ -172,3 +172,42 @@ describe('presença do comprador e consumidor final na NF-e', () => {
     expect(xml).not.toContain('1130000000')
   })
 })
+
+describe('IBS/CBS na NF-e do regime normal', () => {
+  async function prepararCom(produto: Record<string, unknown>) {
+    const emp = await t.env.DB_SHARED.prepare('SELECT id FROM empresas WHERE tenant_id = ?').bind(t.tenantId).first<{ id: string }>()
+    await t.api('PUT', `/api/tenant/info/empresas/${emp!.id}`, { regimeTributario: 'lucro_presumido' })
+    const prod = await t.api('POST', '/api/tenant/cadastros/produtos', { descricao: 'Farinha', unidade: 'UN', precoVenda: 100, ncm: '11010010', icmsCst: '00', icmsAliquota: 18, ...produto })
+    expect(prod.status, JSON.stringify(prod.body)).toBe(201)
+    const cliente = await t.criarPessoa()
+    const nota = await t.api('POST', '/api/tenant/faturamento/notas', {
+      tipo: 'nfe', destinatarioId: cliente, itens: [{ produtoId: prod.body.id, descricao: 'Farinha', quantidade: 1, valorUnitario: 100, ncm: '11010010', cfop: '5102' }],
+    })
+    return t.api('POST', `/api/tenant/faturamento/notas/${nota.body.id}/preparar-xml`).then(async (r) => ({
+      r,
+      xml: r.status === 200 ? ((await t.api('GET', `/api/tenant/faturamento/notas/${nota.body.id}/xml`)).body as string) : '',
+    }))
+  }
+
+  it('produto com 200/200034: redução de 60% no IBS e na CBS', async () => {
+    const { r, xml } = await prepararCom({ ibsCbsCst: '200', cClassTrib: '200034' })
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    // base = 100 − ICMS 18 − PIS 0,65 − COFINS 3 = 78,35
+    expect(xml).toContain('<IBSCBS><CST>200</CST><cClassTrib>200034</cClassTrib><gIBSCBS><vBC>78.35</vBC>')
+    expect(xml).toContain('<gCBS><pCBS>0.90</pCBS><gRed><pRedAliq>60.00</pRedAliq><pAliqEfet>0.36</pAliqEfet></gRed><vCBS>0.28</vCBS></gCBS>')
+    expect(xml).toContain('<vNF>100.00</vNF>')
+    expect(xml).toContain('<vNFTot>100.00</vNFTot>')
+  })
+
+  it('produto sem classificação: tributação integral 000/000001', async () => {
+    const { r, xml } = await prepararCom({})
+    expect(r.status, JSON.stringify(r.body)).toBe(200)
+    expect(xml).toContain('<IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib>')
+  })
+
+  it('classificação não suportada (diferimento) é barrada antes do XML', async () => {
+    const { r } = await prepararCom({ ibsCbsCst: '510', cClassTrib: '510001' })
+    expect(r.status).toBe(400)
+    expect(JSON.stringify(r.body)).toContain('diferimento')
+  })
+})
