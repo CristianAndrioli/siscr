@@ -24,15 +24,15 @@ export function labelOrigemMercadoria(origem: number | null | undefined): string
 export const ICMS_CST_SUGESTOES: { value: string; label: string }[] = [
   { value: '', label: '— Não definir / informar depois —' },
   { value: '00', label: '00 — Tributada integralmente' },
-  { value: '10', label: '10 — Tributada e com cobrança do ICMS por ST' },
-  { value: '20', label: '20 — Com redução de base de cálculo' },
-  { value: '30', label: '30 — Isenta ou não tributada com ICMS por ST' },
+  { value: '10', label: '10 — Tributada e com cobrança do ICMS por ST (ainda não suportado na emissão)' },
+  { value: '20', label: '20 — Com redução de base de cálculo (ainda não suportado na emissão)' },
+  { value: '30', label: '30 — Isenta ou não tributada com ICMS por ST (ainda não suportado na emissão)' },
   { value: '40', label: '40 — Isenta' },
   { value: '41', label: '41 — Não tributada' },
   { value: '50', label: '50 — Suspensão' },
   { value: '51', label: '51 — Diferimento' },
   { value: '60', label: '60 — ICMS cobrado anteriormente por ST' },
-  { value: '70', label: '70 — Com redução e cobrança do ICMS por ST' },
+  { value: '70', label: '70 — Com redução e cobrança do ICMS por ST (ainda não suportado na emissão)' },
   { value: '90', label: '90 — Outras' },
 ];
 
@@ -42,20 +42,27 @@ export const ICMS_CSOSN_SUGESTOES: { value: string; label: string }[] = [
   { value: '101', label: '101 — Tributada pelo Simples com permissão de crédito' },
   { value: '102', label: '102 — Tributada sem permissão de crédito' },
   { value: '103', label: '103 — Isenção do ICMS no Simples para faixa de receita' },
-  { value: '201', label: '201 — Simples com crédito e cobrança de ICMS por ST' },
-  { value: '202', label: '202 — Simples sem crédito e com cobrança de ICMS por ST' },
-  { value: '203', label: '203 — Isenção do ICMS no Simples para faixa e ST' },
+  { value: '201', label: '201 — Simples com crédito e cobrança de ICMS por ST (ainda não suportado na emissão)' },
+  { value: '202', label: '202 — Simples sem crédito e com cobrança de ICMS por ST (ainda não suportado na emissão)' },
+  { value: '203', label: '203 — Isenção do ICMS no Simples para faixa e ST (ainda não suportado na emissão)' },
   { value: '300', label: '300 — Imune' },
   { value: '400', label: '400 — Não tributada pelo Simples' },
   { value: '500', label: '500 — ICMS cobrado anteriormente por ST ou antecipação' },
   { value: '900', label: '900 — Outros' },
 ];
 
-/** PIS / COFINS CST (entrada/saída) — operações comuns em cadastro de produto. */
+/**
+ * PIS / COFINS CST de saída — descrições da tabela oficial (CST PIS/COFINS da NF-e).
+ * CST 03 (alíquota por unidade) ainda não é suportado na emissão.
+ */
 export const PIS_COFINS_CST_SUGESTOES: { value: string; label: string }[] = [
-  { value: '01', label: '01 — Operação tributável (alíquota normal)' },
-  { value: '06', label: '06 — Operação sujeita à substituição tributária' },
-  { value: '07', label: '07 — Operação isenta da contribuição (muito usado no Simples)' },
+  { value: '01', label: '01 — Operação tributável com alíquota básica' },
+  { value: '02', label: '02 — Operação tributável com alíquota diferenciada' },
+  { value: '03', label: '03 — Operação tributável com alíquota por unidade de medida (ainda não suportado na emissão)' },
+  { value: '04', label: '04 — Operação tributável monofásica — revenda a alíquota zero' },
+  { value: '05', label: '05 — Operação tributável por substituição tributária' },
+  { value: '06', label: '06 — Operação tributável a alíquota zero' },
+  { value: '07', label: '07 — Operação isenta da contribuição' },
   { value: '08', label: '08 — Operação sem incidência da contribuição' },
   { value: '09', label: '09 — Operação com suspensão da contribuição' },
   { value: '49', label: '49 — Outras operações de saída' },
