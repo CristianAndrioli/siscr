@@ -33,6 +33,8 @@ export function fakeBridge(baseUrl: string) {
   const base = baseUrl.replace(/\/+$/, '')
   const original = globalThis.fetch
   let healthPings = 0
+  /** Quantos /health ainda respondem 502 (simula a ponte acordando). */
+  let healthFalhas = 0
 
   const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const req = input instanceof Request ? input : new Request(String(input), init)
@@ -43,6 +45,10 @@ export function fakeBridge(baseUrl: string) {
     // "Acordar" a ponte (Render Free) com GET /health antes de transmitir: não é chamada ao Fisco.
     if (new URL(req.url).pathname === '/health') {
       healthPings += 1
+      if (healthFalhas > 0) {
+        healthFalhas -= 1
+        return new Response('error code: 502', { status: 502, headers: { 'Content-Type': 'text/plain' } })
+      }
       return new Response(JSON.stringify({ ok: true, service: 'siscr-sefaz-bridge' }), {
         headers: { 'Content-Type': 'application/json' },
       })
@@ -77,6 +83,10 @@ export function fakeBridge(baseUrl: string) {
     /** Quantas vezes a API "acordou" a ponte com GET /health. */
     get healthPings() {
       return healthPings
+    },
+    /** Os próximos `n` GET /health respondem 502 da Cloudflare (ponte iniciando). */
+    ponteAcordando(n: number) {
+      healthFalhas = n
     },
     /** Registra resposta para destinos que casam com `match` (e opcionalmente o método). */
     on(match: RegExp, handler: BridgeHandler, method?: 'GET' | 'POST' | 'HEAD') {

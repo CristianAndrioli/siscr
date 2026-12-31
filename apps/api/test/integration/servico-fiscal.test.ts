@@ -71,3 +71,28 @@ describe('NFS-e com serviço cadastrado', () => {
     expect(JSON.stringify(prep.body)).toContain('ISS retido pelo tomador exige o tomador identificado')
   })
 })
+
+describe('transmissão com a ponte fora do ar', () => {
+  it('502 da Cloudflare: repete uma vez e, se continuar, a nota mostra a mensagem clara', async () => {
+    const { fakeBridge } = await import('../helpers/fakeBridge')
+    const { BRIDGE_URL } = await import('./helpers')
+    const bridge = fakeBridge(BRIDGE_URL)
+    try {
+      const svc = await t.api('POST', '/api/tenant/cadastros/servicos', { ...servicoFiscal, issRetido: false })
+      const nota = await t.api('POST', '/api/tenant/faturamento/notas', {
+        tipo: 'nfse', destinatarioId: await t.criarPessoa(),
+        itens: [{ servicoId: svc.body.id, descricao: 'Consultoria', quantidade: 1, valorUnitario: 1000 }],
+      })
+      expect((await t.api('POST', `/api/tenant/faturamento/notas/${nota.body.id}/preparar-nfse`)).status).toBe(200)
+      bridge.on(/./, () => ({ status: 502, body: 'error code: 502', contentType: 'text/plain' }))
+      const tx = await t.api('POST', `/api/tenant/faturamento/notas/${nota.body.id}/transmitir-nfse`, {})
+      expect(tx.status).not.toBe(200)
+      expect(JSON.stringify(tx.body)).toContain('A ponte de transmissão não respondeu')
+      expect(JSON.stringify(tx.body)).not.toContain('error code: 502')
+      const posts = bridge.calls.filter((c) => c.method === 'POST')
+      expect(posts.length).toBe(2)
+    } finally {
+      bridge.restore()
+    }
+  })
+})

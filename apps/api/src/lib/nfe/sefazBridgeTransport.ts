@@ -23,19 +23,48 @@ export const SEFAZ_BRIDGE_AUSENTE =
   'Ponte mTLS (apps/sefaz-bridge) não configurada: defina SEFAZ_BRIDGE_URL/SEFAZ_BRIDGE_TOKEN na API ' +
   `ou uma Conexão "${DFE_CONEXAO_NOME}" no tenant.`
 
+const dormir = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Status que a Cloudflare/Render devolvem quando a ponte ainda não está no ar (a requisição não chegou nela). */
+const STATUS_PONTE_FORA = new Set([502, 503, 504, 520, 521, 522, 523, 524, 530])
+
 /**
- * Acorda a ponte (Render Free) com GET /health antes do POST de transmissão.
+ * Resposta de proxy (Cloudflare "error code: 502", página HTML do Render) e não da ponte: a ponte
+ * responde JSON ou repassa o corpo do Fisco. Nesses casos o envio não chegou à ponte e pode ser repetido.
+ * Corpo vazio NÃO conta: pode ser a própria Sefin respondendo 503 pela ponte.
+ */
+export function ehRespostaDeProxy(status: number, corpo: string): boolean {
+  if (!STATUS_PONTE_FORA.has(status)) return false
+  const t = corpo.trim()
+  return /^error code:\s*\d+/i.test(t) || /^<(!doctype|html)/i.test(t)
+}
+
+export function mensagemPonteIndisponivel(status: number): string {
+  return (
+    `A ponte de transmissão não respondeu (HTTP ${status}): ela estava iniciando ou fora do ar e a nota não chegou ao Fisco. ` +
+    'Aguarde alguns segundos e transmita de novo.'
+  )
+}
+
+/**
+ * Acorda a ponte (Render Free) com GET /health e espera ela ficar pronta: enquanto sobe, a Cloudflare
+ * responde 502 na hora — antes o código seguia para o envio e falhava junto. Repete até 200 ou o limite.
  * Sem cron: só sobe sob demanda; cold start pode levar ~30–60 s.
  */
-async function wakeSefazBridge(base: string): Promise<void> {
-  try {
-    const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(55_000) })
-    if (!res.ok) {
-      console.warn(`[sefaz-bridge] wake /health status ${res.status}`)
+export async function wakeSefazBridge(base: string, opts: { maxMs?: number; intervaloMs?: number } = {}): Promise<boolean> {
+  const limite = Date.now() + (opts.maxMs ?? 60_000)
+  const intervalo = opts.intervaloMs ?? 2_000
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      const restante = Math.max(1_000, limite - Date.now())
+      const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(Math.min(25_000, restante)) })
+      if (res.ok) return true
+      console.warn(`[sefaz-bridge] /health status ${res.status} (tentativa ${tentativa})`)
+    } catch (e) {
+      console.warn(`[sefaz-bridge] /health falhou (tentativa ${tentativa}): ${e instanceof Error ? e.message : String(e)}`)
     }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    console.warn(`[sefaz-bridge] wake falhou (seguindo com o POST): ${msg}`)
+    if (Date.now() + intervalo >= limite) return false
+    await dormir(Math.min(intervalo * tentativa, 5 * intervalo))
   }
 }
 
@@ -52,11 +81,27 @@ export async function getSefazBridgeFetch(
 
   const base = (env.SEFAZ_BRIDGE_URL || '').trim().replace(/\/+$/, '')
   if (!base) return null
+  // Em teste, sem esperas reais entre as tentativas.
+  const intervaloMs = env.ENVIRONMENT === 'test' ? 5 : 2_000
   return async (init) => {
-    await wakeSefazBridge(base)
+    await wakeSefazBridge(base, { intervaloMs })
     const headers = new Headers(init.headers)
     if (env.SEFAZ_BRIDGE_TOKEN) headers.set('Authorization', `Bearer ${env.SEFAZ_BRIDGE_TOKEN}`)
-    return fetch(`${base}/`, { ...init, headers })
+    const enviar = () => fetch(`${base}/`, { ...init, headers })
+    let res = await enviar()
+    if (ehRespostaDeProxy(res.status, await res.clone().text())) {
+      // A requisição não chegou à ponte: espera ela subir e tenta mais uma vez.
+      console.warn(`[sefaz-bridge] HTTP ${res.status} do proxy; aguardando a ponte para repetir o envio`)
+      await wakeSefazBridge(base, { intervaloMs, maxMs: 45_000 })
+      res = await enviar()
+      if (ehRespostaDeProxy(res.status, await res.clone().text())) {
+        return new Response(mensagemPonteIndisponivel(res.status), {
+          status: res.status,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        })
+      }
+    }
+    return res
   }
 }
 
