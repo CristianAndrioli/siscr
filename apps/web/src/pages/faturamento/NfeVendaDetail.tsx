@@ -295,12 +295,12 @@ export default function NfeVendaDetail() {
     if (!nota?.chave_acesso) return;
     setXmlToolsBusy(true);
     try {
-      const blob = await notasService.danfePreviewBlob(nota.id);
+      const blob = await notasService.documentoPdfBlob(nota.id);
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(url), 120_000);
     } catch (err: unknown) {
-      reportError('Erro ao abrir prévia DANFE.', err, 'Faturamento NF-e');
+      reportError(err instanceof Error && err.message ? err.message : 'Erro ao gerar o DANFE.', err, 'Faturamento NF-e');
       void loadNotaLogs();
     } finally {
       setXmlToolsBusy(false);
@@ -605,7 +605,7 @@ export default function NfeVendaDetail() {
                 disabled={xmlToolsBusy}
                 className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
               >
-                Prévia DANFE
+                {nota.protocolo_autorizacao ? 'DANFE (PDF)' : 'Prévia DANFE (PDF)'}
               </button>
             </div>
             {assinaturaVerifLoading && <p className="text-slate-500">Verificando assinatura…</p>}

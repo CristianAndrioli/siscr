@@ -236,12 +236,15 @@ export default function NfseDetail() {
     if (!nota) return;
     setXmlToolsBusy(true);
     try {
-      const blob = await notasService.danfePreviewBlob(nota.id);
+      // Depois da autorização: DANFSe oficial em PDF (NT 008); antes, a prévia HTML.
+      const blob = nota.protocolo_autorizacao
+        ? await notasService.documentoPdfBlob(nota.id)
+        : await notasService.danfePreviewBlob(nota.id);
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
       setTimeout(() => URL.revokeObjectURL(url), 120_000);
     } catch (err: unknown) {
-      reportError('Erro ao abrir prévia DANFSe.', err, 'Faturamento NFS-e');
+      reportError(err instanceof Error && err.message ? err.message : 'Erro ao abrir a DANFSe.', err, 'Faturamento NFS-e');
       void loadNotaLogs();
     } finally {
       setXmlToolsBusy(false);
@@ -621,7 +624,7 @@ export default function NfseDetail() {
                 disabled={xmlToolsBusy}
                 className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
               >
-                Prévia DANFSe
+                {nota.protocolo_autorizacao ? 'DANFSe (PDF)' : 'Prévia DANFSe'}
               </button>
             </div>
           </div>

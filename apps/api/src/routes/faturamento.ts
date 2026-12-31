@@ -7,6 +7,7 @@ import { parseListPagination } from '../lib/listPagination'
 import { prepareNfeEnvio } from '../lib/nfe/prepareNfeEnvio'
 import { buildDanfePreviewHtml } from '../lib/nfe/danfePreviewHtml'
 import { buildNfsePreviewHtml } from '../lib/nfse/nfsePreviewHtml'
+import { bytesParaBase64, pdfDaNota, pdfDoXml } from '../lib/pdf/documentoAuxiliar'
 import { verificarAssinaturaNfeXml } from '../lib/nfe/verifyNfeSignature'
 import { validateNfeXmlDocumento } from '../lib/nfe/validateNfeXmlDocumento'
 import { enviarNfeAutorizacao } from '../lib/nfe/autorizacaoNfe'
@@ -1227,14 +1228,20 @@ app.post('/notas/:id/enviar-email', async (c) => {
   const attachments: EmailAttachment[] = [
     { content: utf8ToBase64(xml), filename: `${base}.xml`, type: 'application/xml', disposition: 'attachment' },
   ]
-  const preview = await renderNotaPreviewHtml(c.env, tenant.tenantId, id)
-  if (preview.ok) {
-    attachments.push({
-      content: utf8ToBase64(preview.html),
-      filename: `${nota.tipo === 'nfse' ? 'DANFSe' : 'DANFE'}-${numero}.html`,
-      type: 'text/html',
-      disposition: 'attachment',
-    })
+  // Documento auxiliar oficial em PDF; a prévia HTML só entra se o PDF não puder ser gerado.
+  const pdf = await pdfDoXml(nota, xml)
+  if (pdf.ok) {
+    attachments.push({ content: bytesParaBase64(pdf.pdf), filename: pdf.filename, type: 'application/pdf', disposition: 'attachment' })
+  } else {
+    const preview = await renderNotaPreviewHtml(c.env, tenant.tenantId, id)
+    if (preview.ok) {
+      attachments.push({
+        content: utf8ToBase64(preview.html),
+        filename: `${nota.tipo === 'nfse' ? 'DANFSe' : 'DANFE'}-${numero}.html`,
+        type: 'text/html',
+        disposition: 'attachment',
+      })
+    }
   }
 
   const emitenteNome = (nota.nome_fantasia || nota.razao_social || 'Emitente').trim()
@@ -2036,6 +2043,24 @@ app.get('/notas/:id/verificacao-assinatura', async (c) => {
   const xml = await object.text()
   const r = await verificarAssinaturaNfeXml(xml)
   return c.json(r)
+})
+
+/**
+ * PDF do documento auxiliar: DANFSe (NFS-e autorizada, NT 008) ou DANFE (NF-e; sem protocolo sai como
+ * prévia "SEM VALOR FISCAL"). Nota cancelada leva a marca d'água "CANCELADA".
+ */
+app.get('/notas/:id/pdf', async (c) => {
+  const tenant = c.get('tenant')
+  const r = await pdfDaNota(c.env, tenant.tenantId, c.req.param('id'))
+  if (!r.ok) return c.json({ error: r.error }, r.status)
+  const disposicao = c.req.query('download') === '1' ? 'attachment' : 'inline'
+  return new Response(r.pdf as Uint8Array<ArrayBuffer>, {
+    headers: {
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `${disposicao}; filename="${r.filename}"`,
+      'Cache-Control': 'private, no-store',
+    },
+  })
 })
 
 /** HTML imprimível — prévia estilo DANFE (NF-e) ou DANFSe (NFS-e). */

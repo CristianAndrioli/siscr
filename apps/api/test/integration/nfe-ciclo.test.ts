@@ -72,6 +72,15 @@ describe('geração do XML', () => {
     expect(assinatura.body).toMatchObject({ possuiAssinatura: true, valida: true })
   })
 
+  it('antes de transmitir, o DANFE sai como prévia em PDF', async () => {
+    const id = await criarNfe()
+    expect((await t.api('GET', `/api/tenant/faturamento/notas/${id}/pdf`)).body.error).toMatch(/Gere o XML/)
+    await gerarXml(id)
+    const r = await t.api('GET', `/api/tenant/faturamento/notas/${id}/pdf`)
+    expect(r.status).toBe(200)
+    expect(String(r.body).startsWith('%PDF-')).toBe(true)
+  })
+
   it('destinatário de outra UF: operação interestadual com CFOP 6xxx', async () => {
     const id = await criarNfe({ uf: 'RJ', codigoMunicipio: '3304557' })
     await gerarXml(id)
@@ -115,6 +124,9 @@ describe('transmitir e faturar', () => {
 
     const xml = (await t.api('GET', `/api/tenant/faturamento/notas/${id}/xml`)).body as string
     expect(xml).toContain('<nfeProc')
+    const danfe = await t.api('GET', `/api/tenant/faturamento/notas/${id}/pdf`)
+    expect(danfe.status).toBe(200)
+    expect(String(danfe.body).startsWith('%PDF-')).toBe(true)
     expect(xml).toContain(`<chNFe>${chaveAcesso}</chNFe>`)
 
     const fin = await t.api('GET', `/api/tenant/faturamento/notas/${id}/financeiro`)

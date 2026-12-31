@@ -79,6 +79,19 @@ describe('transmitir e faturar', () => {
     ])
   })
 
+  it('DANFSe em PDF só depois da autorização', async () => {
+    const id = await criarNfseComDps()
+    const antes = await t.api('GET', `/api/tenant/faturamento/notas/${id}/pdf`)
+    expect(antes.status).toBe(400)
+    expect(antes.body.error).toMatch(/NFS-e autorizada/)
+
+    sefinAutoriza()
+    expect((await t.api('POST', `/api/tenant/faturamento/notas/${id}/transmitir-nfse`, { condicao })).status).toBe(200)
+    const pdf = await t.api('GET', `/api/tenant/faturamento/notas/${id}/pdf`)
+    expect(pdf.status, JSON.stringify(pdf.body).slice(0, 200)).toBe(200)
+    expect(String(pdf.body).startsWith('%PDF-')).toBe(true)
+  })
+
   it('rejeitada → nada é criado no ERP', async () => {
     const id = await criarNfseComDps()
     bridge.on(new RegExp(`${esc(SEFIN)}/nfse$`), () => ({

@@ -452,6 +452,28 @@ export const notasService = {
     const res = await api.get(`${BASE}/notas/${id}/verificacao-assinatura`);
     return res.data as VerificacaoAssinaturaNfe;
   },
+  /**
+   * PDF do documento auxiliar (DANFE da NF-e ou DANFSe da NFS-e autorizada).
+   * O erro da API (que chega como Blob) vira Error com a mensagem do servidor.
+   */
+  documentoPdfBlob: async (id: string): Promise<Blob> => {
+    try {
+      const res = await api.get(`${BASE}/notas/${id}/pdf`, { responseType: 'blob' });
+      return res.data as Blob;
+    } catch (err: unknown) {
+      const data = (err as { response?: { data?: unknown } }).response?.data;
+      if (data instanceof Blob) {
+        let msg = '';
+        try {
+          msg = (JSON.parse(await data.text()) as { error?: string }).error ?? '';
+        } catch {
+          /* corpo não é JSON */
+        }
+        if (msg) throw new Error(msg);
+      }
+      throw err;
+    }
+  },
   /** HTML imprimível — prévia estilo DANFE para testes. */
   danfePreviewBlob: async (id: string): Promise<Blob> => {
     const res = await api.get(`${BASE}/notas/${id}/danfe-preview`, { responseType: 'blob' });

@@ -107,9 +107,10 @@ describe('envio por e-mail e prévias', () => {
     expect(msg.subject).toMatch(/^NFS-e nº \d{6} — Empresa Teste$/)
     expect(msg.attachments!.map((a) => [a.filename, a.type])).toEqual([
       [`NFSe-${chave}.xml`, 'application/xml'],
-      [expect.stringMatching(/^DANFSe-\d{6}\.html$/), 'text/html'],
+      [expect.stringMatching(/^DANFSe-\d{6}\.pdf$/), 'application/pdf'],
     ])
     expect(atob(msg.attachments![0]!.content)).toContain(chave)
+    expect(atob(msg.attachments![1]!.content).startsWith('%PDF-')).toBe(true)
 
     const nota = (await t.api('GET', `${API}/notas/${id}`)).body.nota
     expect(nota.email_enviado_para).toBe('compras@cliente.test')
