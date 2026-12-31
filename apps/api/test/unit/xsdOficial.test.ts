@@ -51,6 +51,14 @@ describe('NF-e 4.00 × XSD oficial (PL 010i)', () => {
     expect(await validarXsd(xml, 'nfe', 'nfe_v4.00.xsd')).toEqual([])
   })
 
+  it('venda não presencial: indIntermed depois do indPres', async () => {
+    const chave = montarChaveAcesso({ cUF: '35', aamm: '2612', cnpj14: '14605209000193', mod: '55', serie: '1', nNF: '12', tpEmis: '1', cNF8: '00000012' })
+    const base = nfeInput()
+    const xml = buildNfeXmlUnsigned(nfeInput({ chave44: chave, ide: { ...base.ide, cDV: chave[43]!, idDest: '2', indPres: '2', indIntermed: '0' } }))
+    expect(xml).toContain('<indFinal>1</indFinal><indPres>2</indPres><indIntermed>0</indIntermed><procEmi>0</procEmi>')
+    expect(await validarXsd(await signNfeXmlWithA1(xml, chave, pfx.pfxBytes, pfx.password), 'nfe', 'nfe_v4.00.xsd')).toEqual([])
+  })
+
   it('o validador acusa um XML fora do leiaute (sanidade do teste)', async () => {
     const xml = (await nfeAssinada('14605209000193', '11222333000181')).replace('<natOp>', '<natOpX>').replace('</natOp>', '</natOpX>')
     expect((await validarXsd(xml, 'nfe', 'nfe_v4.00.xsd')).length).toBeGreaterThan(0)

@@ -75,3 +75,40 @@ export function rotuloIdDest(idDest: IdDest): string {
   if (idDest === '3') return 'com o exterior'
   return 'interna'
 }
+
+// ─── Consumidor final e presença do comprador (ide/indFinal, ide/indPres) ─────
+
+/** indPres válidos na NF-e modelo 55 (o 4, entrega em domicílio, é só da NFC-e). */
+export const IND_PRES_NFE = ['1', '2', '3', '5', '9'] as const
+export type IndPres = (typeof IND_PRES_NFE)[number]
+
+/**
+ * indFinal: escolhido na nota (0/1) ou automático pelo destinatário — contribuinte com IE
+ * (indIEDest 1) normalmente compra para revenda/industrialização (0); os demais são consumidor final (1).
+ */
+export function resolverIndFinal(escolhido: unknown, indIeDest: string | null | undefined): '0' | '1' {
+  if (escolhido === 0 || escolhido === '0') return '0'
+  if (escolhido === 1 || escolhido === '1') return '1'
+  return String(indIeDest ?? '9') === '1' ? '0' : '1'
+}
+
+/** indPres: escolhido na nota ou padrão — presencial na operação interna, "outros" (9) fora dela. */
+export function resolverIndPres(escolhido: unknown, idDest: IdDest): IndPres {
+  const e = String(escolhido ?? '')
+  if ((IND_PRES_NFE as readonly string[]).includes(e)) return e as IndPres
+  return idDest === '1' ? '1' : '9'
+}
+
+/**
+ * Venda presencial (indPres 1) a consumidor final não contribuinte de outra UF é operação interna:
+ * a mercadoria é entregue no estabelecimento (EC 87/2015; exceção da rejeição 773 da NF-e).
+ */
+export function idDestComPresenca(idDest: IdDest, indPres: IndPres, indFinal: '0' | '1', indIeDest: string | null | undefined): IdDest {
+  if (idDest === '2' && indPres === '1' && indFinal === '1' && String(indIeDest ?? '9') === '9') return '1'
+  return idDest
+}
+
+/** indIntermed (NT 2020.006): obrigatório nas vendas não presenciais; o sistema não usa marketplace (0). */
+export function indIntermedPara(indPres: IndPres): '0' | null {
+  return indPres === '2' || indPres === '3' || indPres === '9' ? '0' : null
+}

@@ -66,10 +66,10 @@ export async function seedTenant(opts: SeedOpts = {}) {
     empresaId = uid()
     await db
       .prepare(
-        `INSERT INTO empresas (id, tenant_id, razao_social, nome_fantasia, cnpj, email, logradouro, numero, bairro,
+        `INSERT INTO empresas (id, tenant_id, razao_social, nome_fantasia, cnpj, email, telefone, logradouro, numero, bairro,
            cep, uf, cidade, codigo_municipio, crt, regime_tributario, nfe_serie, nfe_ambiente, nfse_serie, nfse_ambiente,
            nfse_proximo_numero, nfse_codigo_servico_padrao, ativo, created_at)
-         VALUES (?, ?, 'Empresa Teste LTDA', 'Empresa Teste', ?, 'financeiro@empresa.test',
+         VALUES (?, ?, 'Empresa Teste LTDA', 'Empresa Teste', ?, 'financeiro@empresa.test', '(11) 3333-4444',
            'Rua das Flores', '100', 'Centro', '01310100',
            'SP', 'São Paulo', '3550308', '1', 'simples_nacional', '1', 2, '1', 2, 1, '010101', 1, ?)`,
       )

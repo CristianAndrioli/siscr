@@ -94,6 +94,12 @@ crons = [
 name = "siscr-api-staging"
 
 [env.staging.vars]
+# Responsável técnico da NF-e (infRespTec, NT 2018.005): dados da empresa que desenvolve o SISCR.
+# Sem estas 4 variáveis, a nota usa o CNPJ e o telefone do próprio emitente.
+# RESP_TEC_CNPJ = ""
+# RESP_TEC_CONTATO = ""
+# RESP_TEC_EMAIL = ""
+# RESP_TEC_FONE = ""
 ENVIRONMENT = "staging"
 APP_URL = "https://api-staging.siscr.com.br"
 FRONTEND_URL = "https://staging.siscr.com.br"
@@ -149,6 +155,12 @@ class_name = "SupportTicketRoom"
 name = "siscr-api-production"
 
 [env.production.vars]
+# Responsável técnico da NF-e (infRespTec, NT 2018.005): dados da empresa que desenvolve o SISCR.
+# Sem estas 4 variáveis, a nota usa o CNPJ e o telefone do próprio emitente.
+# RESP_TEC_CNPJ = ""
+# RESP_TEC_CONTATO = ""
+# RESP_TEC_EMAIL = ""
+# RESP_TEC_FONE = ""
 ENVIRONMENT = "production"
 APP_URL = "https://api.siscr.com.br"
 FRONTEND_URL = "https://app.siscr.com.br"

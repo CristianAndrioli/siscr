@@ -29,6 +29,7 @@ export function nfeInput(over: Partial<BuildNfeXmlInput> = {}): BuildNfeXmlInput
     formaPagamento: '1',
     valorTotalNota: 125,
     valorDescontoGlobal: 0,
+    respTec: { cnpj: '14605209000193', contato: 'Suporte SISCR', email: 'suporte@siscr.com.br', fone: '1130000000' },
     ...over,
   }
 }

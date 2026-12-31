@@ -59,6 +59,11 @@ export type Env = {
   QUEUE_TASKS: Queue
   // Workers AI (nano assistente de suporte)
   AI?: Ai
+  /** Responsável técnico da NF-e (infRespTec): dados da empresa que desenvolve o SISCR. */
+  RESP_TEC_CNPJ?: string
+  RESP_TEC_CONTATO?: string
+  RESP_TEC_EMAIL?: string
+  RESP_TEC_FONE?: string
   // Chat ao vivo por ticket
   SUPPORT_TICKET_ROOMS: DurableObjectNamespace
   // Variáveis de ambiente

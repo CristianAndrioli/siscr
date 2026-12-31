@@ -1,5 +1,6 @@
 import { xmlEscape, onlyDigits } from './xmlEscape'
 import { gtinValido, normalizarCnpj, normalizarGtin } from '../documento'
+import type { RespTec } from './respTec'
 import { montarTributosItem, textoSimplesNacional, type TributosItem, type TributosItemInput } from './tributosItem'
 
 const NS = 'http://www.portalfiscal.inf.br/nfe'
@@ -93,6 +94,8 @@ export type IdeXml = {
   finNFe: string
   indFinal: string
   indPres: string
+  /** Indicador de intermediador (NT 2020.006): só nas vendas não presenciais. */
+  indIntermed?: string | null
   verProc: string
 }
 
@@ -252,6 +255,7 @@ function ideBlock(i: IdeXml): string {
     `<finNFe>${i.finNFe}</finNFe>` +
     `<indFinal>${i.indFinal}</indFinal>` +
     `<indPres>${i.indPres}</indPres>` +
+    (i.indIntermed != null ? `<indIntermed>${i.indIntermed}</indIntermed>` : '') +
     `<procEmi>0</procEmi>` +
     `<verProc>${xmlEscape(lim(i.verProc, 20))}</verProc>` +
     `</ide>`
@@ -291,16 +295,19 @@ export type BuildNfeXmlInput = {
   valorDescontoGlobal: number
   /** Observações da nota (vão para infAdic/infCpl, junto do texto do Simples). */
   informacoesComplementares?: string | null
+  /** Responsável técnico (infRespTec); null/ausente = grupo omitido. */
+  respTec?: RespTec | null
 }
 
-function respTecBlock(emitCnpj: string): string {
-  const cnpj = normalizarCnpj(emitCnpj)
+/** infRespTec (opcional no leiaute): ver lib/nfe/respTec.ts. */
+function respTecBlock(r: RespTec | null | undefined): string {
+  if (!r) return ''
   return (
     `<infRespTec>` +
-    `<CNPJ>${cnpj}</CNPJ>` +
-    `<xContato>Suporte SISCR</xContato>` +
-    `<email>suporte@siscr.com.br</email>` +
-    `<fone>1130000000</fone>` +
+    `<CNPJ>${normalizarCnpj(r.cnpj)}</CNPJ>` +
+    `<xContato>${xmlEscape(lim(r.contato, 60))}</xContato>` +
+    `<email>${xmlEscape(lim(r.email, 60))}</email>` +
+    `<fone>${onlyDigits(r.fone, 14)}</fone>` +
     `</infRespTec>`
   )
 }
@@ -339,7 +346,7 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
     `${ideBlock(input.ide)}${emitBlock(input.emit)}${destXml}${dets}` +
     `${totalBlock(vProd, vNF, vDesc, totais)}${transpBlock(input.modFrete, pesoL, pesoB)}${pagBlock(input.formaPagamento, vNF)}` +
     infAdicXml +
-    `${respTecBlock(input.emit.cnpj)}` +
+    `${respTecBlock(input.respTec)}` +
     `</infNFe>`
 
   return `<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="${NS}">${infNFe}</NFe>`

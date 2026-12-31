@@ -24,8 +24,9 @@ import {
   resolveIdDest,
   rotuloIdDest,
   type IdDest,
-} from './operacaoDestino'
+  idDestComPresenca, indIntermedPara, resolverIndFinal, resolverIndPres } from './operacaoDestino'
 import { normalizarCnpj, tipoDocumento } from '../documento'
+import { responsavelTecnico } from './respTec'
 import { COLUNAS_PADRAO_PRODUTO, mesclarPadroesNoItem, tributosDaLinha } from './tributosItem'
 
 export type PrepareNfeResult = {
@@ -222,11 +223,15 @@ export async function prepareNfeEnvio(
   const ufEmitente = str(filial?.uf) || str(empresa.uf)
   const ufDestinatario = pessoa ? str(pessoa.uf) : ''
   const codigoPaisDest = pessoa ? str(pessoa.codigo_pais) || '1058' : '1058'
-  const idDest: IdDest = resolveIdDest({
+  const idDestUf: IdDest = resolveIdDest({
     ufEmitente,
     ufDestinatario,
     codigoPaisDestinatario: codigoPaisDest,
   })
+  const indIeDestinatario = pessoa ? str(pessoa.ind_ie_dest) || '9' : '9'
+  const indFinal = resolverIndFinal(nota.ind_final, indIeDestinatario)
+  const indPres = resolverIndPres(nota.ind_pres, idDestUf)
+  const idDest: IdDest = idDestComPresenca(idDestUf, indPres, indFinal, indIeDestinatario)
   const natOp = naturezaOperacaoParaDestino(idDest, str(nota.natureza_operacao) || 'Venda')
 
   let dest: DestinatarioXml | null = null
@@ -322,8 +327,9 @@ export async function prepareNfeEnvio(
     cDV,
     tpAmb: String(num(nota.ambiente, 2)),
     finNFe: '1',
-    indFinal: '1',
-    indPres: '1',
+    indFinal,
+    indPres,
+    indIntermed: indIntermedPara(indPres),
     verProc: 'SISCR-api',
   }
 
@@ -338,6 +344,7 @@ export async function prepareNfeEnvio(
     valorTotalNota,
     valorDescontoGlobal: vDescGlobal,
     informacoesComplementares: str(nota.observacoes) || null,
+    respTec: responsavelTecnico(env, { cnpj: cnpjEmit, email: str(empresa.email), fone: str(filial?.telefone) || str(empresa.telefone) }),
   }
 
   let xml = buildNfeXmlUnsigned(input)

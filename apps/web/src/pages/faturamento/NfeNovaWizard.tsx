@@ -37,6 +37,15 @@ const FORMA_PG_OPTIONS: { v: string; l: string }[] = [
   { v: '99', l: '99 — Outros' },
 ];
 
+/** ide/indPres na NF-e (o 4, entrega em domicílio, é só da NFC-e). */
+const IND_PRES_OPTIONS = [
+  { v: '1', l: '1 — Presencial (no estabelecimento)' },
+  { v: '2', l: '2 — Não presencial: internet' },
+  { v: '3', l: '3 — Não presencial: teleatendimento' },
+  { v: '5', l: '5 — Presencial, fora do estabelecimento' },
+  { v: '9', l: '9 — Não presencial: outros' },
+];
+
 const MOD_FRETE_OPTIONS: { v: number; l: string }[] = [
   { v: 0, l: '0 — Por conta do emitente (CIF)' },
   { v: 1, l: '1 — Por conta do destinatário (FOB)' },
@@ -136,6 +145,9 @@ export function NfeNovaWizardPage() {
     desconto: 0,
     formaPagamento: '99',
     modFrete: 9,
+    /** '' = automático (ver indPresEfetivo / indFinalEfetivo). */
+    indPres: '',
+    indFinal: '',
     itens: [emptyItem()],
   });
 
@@ -337,7 +349,7 @@ export function NfeNovaWizardPage() {
   const filialSel = useMemo(() => filiaisDaEmpresa.find((f) => f.id === filialId), [filiaisDaEmpresa, filialId]);
   const ufEmitente = filialSel?.uf || empresaSel?.uf || '';
 
-  const idDestOperacao = useMemo(
+  const idDestUf = useMemo(
     () =>
       resolveIdDest({
         ufEmitente,
@@ -346,6 +358,13 @@ export function NfeNovaWizardPage() {
       }),
     [ufEmitente, pessoaUf, pessoaPais],
   );
+  // Mesmas regras da API (lib/nfe/operacaoDestino.ts): automático = presencial na operação interna e
+  // "outros" (9) na interestadual; consumidor final = destinatário sem IE.
+  const indPresEfetivo = form.indPres || (idDestUf === '1' ? '1' : '9');
+  const indFinalEfetivo = form.indFinal || (pessoaIndIe === '1' ? '0' : '1');
+  // Venda presencial a consumidor final não contribuinte de outra UF é operação interna (CFOP 5xxx).
+  const idDestOperacao =
+    idDestUf === '2' && indPresEfetivo === '1' && indFinalEfetivo === '1' && pessoaIndIe === '9' ? '1' : idDestUf;
 
   // Ajusta CFOP dos itens quando muda o destino (UF emitente × destinatário) — padrão ERP
   useEffect(() => {
@@ -432,6 +451,8 @@ export function NfeNovaWizardPage() {
         desconto: form.desconto,
         formaPagamento: form.formaPagamento,
         modFrete: form.modFrete,
+        indPres: form.indPres ? Number(form.indPres) : undefined,
+        indFinal: form.indFinal ? Number(form.indFinal) : undefined,
         itens: validItens,
       });
       if (destinatarioId && (pessoaIe || pessoaCodMun || pessoaIndIe !== '9')) {
@@ -796,6 +817,38 @@ export function NfeNovaWizardPage() {
                       {o.l}
                     </option>
                   ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Presença do comprador</label>
+                <select
+                  value={form.indPres}
+                  onChange={(e) => setForm((f) => ({ ...f, indPres: e.target.value }))}
+                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                >
+                  <option value="">Automático ({idDestUf === '1' ? 'presencial' : 'não presencial — outros'})</option>
+                  {IND_PRES_OPTIONS.map((o) => (
+                    <option key={o.v} value={o.v}>
+                      {o.l}
+                    </option>
+                  ))}
+                </select>
+                {idDestUf === '2' && idDestOperacao === '1' && (
+                  <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                    Venda presencial a consumidor final de outra UF: a mercadoria sai no balcão, então a operação é interna (CFOP 5xxx).
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Consumidor final</label>
+                <select
+                  value={form.indFinal}
+                  onChange={(e) => setForm((f) => ({ ...f, indFinal: e.target.value }))}
+                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                >
+                  <option value="">Automático ({pessoaIndIe === '1' ? 'não — destinatário contribuinte com IE' : 'sim'})</option>
+                  <option value="1">Sim — compra para uso ou consumo</option>
+                  <option value="0">Não — compra para revenda ou industrialização</option>
                 </select>
               </div>
               <div>

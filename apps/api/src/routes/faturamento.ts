@@ -451,6 +451,10 @@ const nfSchema = z.object({
   modelo: z.coerce.number().int().optional(),
   serie: z.string().max(3).optional(),
   valorTroco: z.number().min(0).optional(),
+  /** ide/indPres: 1 presencial, 2 internet, 3 teleatendimento, 5 presencial fora do estabelecimento, 9 outros. null = automático. */
+  indPres: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().int().refine((n) => [1, 2, 3, 5, 9].includes(n), 'Presença do comprador inválida.').nullable().optional()),
+  /** ide/indFinal: 1 consumidor final, 0 não. null = automático pelo destinatário. */
+  indFinal: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().int().min(0).max(1).nullable().optional()),
   itens: z.array(nfItemSchema).default([]),
 })
 
@@ -577,9 +581,9 @@ app.post('/notas', zValidator('json', nfSchema), async (c) => {
         (id, tenant_id, empresa_id, filial_id, pedido_id, tipo, numero, serie, destinatario_id, natureza_operacao,
          descricao_servico, aliquota_iss, valor_iss, codigo_servico,
          observacoes, valor_produtos, valor_desconto, valor_total, status,
-         ambiente, modelo, forma_pagamento, mod_frete, valor_troco,
+         ambiente, modelo, forma_pagamento, mod_frete, valor_troco, ind_pres, ind_final,
          created_at, updated_at, created_by, updated_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rascunho', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rascunho', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       id,
       tenant.tenantId,
@@ -604,6 +608,8 @@ app.post('/notas', zValidator('json', nfSchema), async (c) => {
       data.formaPagamento ?? null,
       modFreteNf,
       valorTrocoNf,
+      data.indPres ?? null,
+      data.indFinal ?? null,
       now,
       now,
       uid,
@@ -683,7 +689,9 @@ app.put('/notas/:id', zValidator('json', nfSchema.partial()), async (c) => {
       data.ambiente !== undefined ||
       data.modelo !== undefined ||
       data.serie !== undefined ||
-      data.valorTroco !== undefined)
+      data.valorTroco !== undefined ||
+      data.indPres !== undefined ||
+      data.indFinal !== undefined)
 
   const stmts: ReturnType<typeof c.env.DB_SHARED.prepare>[] = []
 
@@ -755,6 +763,8 @@ app.put('/notas/:id', zValidator('json', nfSchema.partial()), async (c) => {
   if (data.modelo !== undefined) { fields.push('modelo = ?'); vals.push(data.modelo) }
   if (data.serie !== undefined) { fields.push('serie = ?'); vals.push(data.serie) }
   if (data.valorTroco !== undefined) { fields.push('valor_troco = ?'); vals.push(data.valorTroco) }
+  if (data.indPres !== undefined) { fields.push('ind_pres = ?'); vals.push(data.indPres) }
+  if (data.indFinal !== undefined) { fields.push('ind_final = ?'); vals.push(data.indFinal) }
 
   // Totais: itens, desconto ou alíquota mudaram → recalcula (antes a nota seguia com o valor antigo
   // e a DPS/NF-e e o faturamento usavam esse valor).

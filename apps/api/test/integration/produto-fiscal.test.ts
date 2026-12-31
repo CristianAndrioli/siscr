@@ -129,3 +129,46 @@ describe('regime tributário da empresa', () => {
     expect(xml).not.toContain('SIMPLES NACIONAL')
   })
 })
+
+describe('presença do comprador e consumidor final na NF-e', () => {
+  async function xmlDaNota(extra: Record<string, unknown>, pessoa: { uf: string; codigoMunicipio: string }, ieDest?: string) {
+    const cliente = await t.criarPessoa({ ...pessoa, cpfCnpj: ieDest ? '11222333000181' : undefined })
+    if (ieDest) {
+      await t.env.DB_SHARED.prepare("UPDATE pessoas SET ind_ie_dest = '1', inscricao_estadual = ? WHERE id = ?").bind(ieDest, cliente).run()
+    }
+    const nota = await t.api('POST', '/api/tenant/faturamento/notas', {
+      tipo: 'nfe', destinatarioId: cliente, ...extra,
+      itens: [{ descricao: 'Item', quantidade: 1, valorUnitario: 10, ncm: '84713012', cfop: '5102' }],
+    })
+    expect(nota.status, JSON.stringify(nota.body)).toBe(201)
+    const prep = await t.api('POST', `/api/tenant/faturamento/notas/${nota.body.id}/preparar-xml`)
+    expect(prep.status, JSON.stringify(prep.body)).toBe(200)
+    return (await t.api('GET', `/api/tenant/faturamento/notas/${nota.body.id}/xml`)).body as string
+  }
+  const SC = { uf: 'SC', codigoMunicipio: '4204202' }
+
+  it('interestadual sem escolha: não presencial (9), com indIntermed, CFOP 6102', async () => {
+    const xml = await xmlDaNota({}, SC)
+    expect(xml).toContain('<idDest>2</idDest>')
+    expect(xml).toContain('<indFinal>1</indFinal><indPres>9</indPres><indIntermed>0</indIntermed>')
+    expect(xml).toContain('<CFOP>6102</CFOP>')
+  })
+
+  it('venda presencial a consumidor de SC: operação interna (idDest 1, CFOP 5102)', async () => {
+    const xml = await xmlDaNota({ indPres: 1 }, SC)
+    expect(xml).toContain('<idDest>1</idDest>')
+    expect(xml).toContain('<indPres>1</indPres><procEmi>')
+    expect(xml).toContain('<CFOP>5102</CFOP>')
+  })
+
+  it('contribuinte com IE: indFinal 0 automático; a escolha na nota prevalece', async () => {
+    expect(await xmlDaNota({ indPres: 2 }, SC, '255555555')).toContain('<indFinal>0</indFinal><indPres>2</indPres><indIntermed>0</indIntermed>')
+    expect(await xmlDaNota({ indPres: 2, indFinal: 1 }, SC, '255555555')).toContain('<indFinal>1</indFinal>')
+  })
+
+  it('responsável técnico com o telefone da empresa (sem configuração no Worker)', async () => {
+    const xml = await xmlDaNota({}, SC)
+    expect(xml).toMatch(/<infRespTec><CNPJ>\d{14}<\/CNPJ><xContato>Suporte SISCR<\/xContato><email>financeiro@empresa\.test<\/email><fone>1133334444<\/fone><\/infRespTec>/)
+    expect(xml).not.toContain('1130000000')
+  })
+})

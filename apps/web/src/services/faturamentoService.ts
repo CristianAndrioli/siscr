@@ -332,6 +332,8 @@ export const notasService = {
     desconto?: number;
     formaPagamento?: string;
     modFrete?: number;
+    indPres?: number;
+    indFinal?: number;
     ambiente?: number;
     modelo?: number;
     serie?: string;
