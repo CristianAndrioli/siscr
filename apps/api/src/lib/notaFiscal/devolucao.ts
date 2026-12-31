@@ -14,7 +14,14 @@ import { chaveDfeFormatoValido } from '../documento'
 import {
   cfopDevolucaoCompra,
   cfopDevolucaoVenda,
+  FINALIDADES_COMPRA,
+  finalidadeProvavel,
   itemDevolvido,
+  opcoesCfopDevolucao,
+  origemComSt,
+  type FinalidadeCompra,
+  type ItemOrigem,
+  type OpcaoCfop,
   lerNfeOrigem,
   naturezaDevolucao,
   textoReferencia,
@@ -163,7 +170,22 @@ export type ItemSaldoDevolucao = {
   jaDevolvido: number
   saldo: number
   cfopSugerido: string
+  /** A origem tinha ICMS-ST (CFOP do emitente ou grupo de ICMS do XML). */
+  comSt: boolean
+  /** Compra: CFOP de devolução para cada finalidade da compra. */
+  cfops?: Record<FinalidadeCompra, string>
   produtoId: string | null
+}
+
+/** CFOP sugerido do item (compra: pela finalidade informada ou a provável). */
+function cfopDoItem(tipo: TipoDevolucao, it: ItemOrigem, idDest: ReturnType<typeof resolveIdDest>, crt: string, finalidade?: FinalidadeCompra) {
+  return tipo === 'compra' ? cfopDevolucaoCompra(it, idDest, crt, finalidade ?? finalidadeProvavel(it.cfop)) : cfopDevolucaoVenda(it, idDest, crt)
+}
+
+/** Finalidade mais provável da compra inteira (a dos itens, se todos concordam; senão revenda). */
+function finalidadeDaNota(itens: ItemOrigem[]): FinalidadeCompra {
+  const f = new Set(itens.map((i) => finalidadeProvavel(i.cfop)))
+  return f.size === 1 ? [...f][0]! : 'revenda'
 }
 
 /** Nota de origem com o saldo devolvível de cada item e as devoluções já feitas. */
@@ -181,7 +203,11 @@ export async function saldoDevolucao(env: Env, tenantId: string, tipo: TipoDevol
       valorUnitario: it.vUnCom,
       jaDevolvido: usado,
       saldo: Math.max(0, Math.round((it.qCom - usado) * 10000) / 10000),
-      cfopSugerido: tipo === 'compra' ? cfopDevolucaoCompra(it.cfop, idDest, o.crt) : cfopDevolucaoVenda(it.cfop, idDest, o.crt),
+      cfopSugerido: cfopDoItem(tipo, it, idDest, o.crt),
+      comSt: origemComSt(it),
+      ...(tipo === 'compra'
+        ? { cfops: Object.fromEntries(FINALIDADES_COMPRA.map((f) => [f, cfopDevolucaoCompra(it, idDest, o.crt, f)])) as Record<FinalidadeCompra, string> }
+        : {}),
       produtoId: o.produtos.get(it.nItem) ?? null,
     }
   })
@@ -192,10 +218,14 @@ export async function saldoDevolucao(env: Env, tenantId: string, tipo: TipoDevol
     )
     .bind(tenantId, origemId)
     .all()
+  const opcoesCfop: OpcaoCfop[] = opcoesCfopDevolucao(tipo, idDest, o.crt)
   return {
     tipo,
     origem: { chave: o.nfe.chave, numero: o.nfe.nNF, serie: o.nfe.serie, dataEmissao: o.nfe.dhEmi, destinatario: o.destinatarioNome },
     itens,
+    opcoesCfop,
+    ...(tipo === 'compra' ? { finalidadeSugerida: finalidadeDaNota(o.nfe.itens) } : {}),
+    mei: o.crt === '4',
     devolucoes: devolucoes ?? [],
   }
 }
@@ -284,6 +314,8 @@ export type PedidoDevolucao = {
   tipo: TipoDevolucao
   origemId: string
   itens: { nItem: number; quantidade: number; cfop?: string }[]
+  /** Compra: para que a empresa comprou (define o CFOP dos itens sem CFOP informado). */
+  finalidade?: FinalidadeCompra | null
   motivo?: string | null
 }
 
@@ -295,6 +327,7 @@ export async function criarNotaDevolucao(env: Env, tenantId: string, userId: str
   const idDest = resolveIdDest({ ufEmitente: o.ufEmitente, ufDestinatario: o.ufDestinatario, codigoPaisDestinatario: o.paisDestinatario })
   const tipoOperacao = p.tipo === 'compra' ? 1 : 0
 
+  const permitidos = new Set(opcoesCfopDevolucao(p.tipo, idDest, o.crt).map((x) => x.cfop))
   const pedidos = p.itens.filter((i) => i.quantidade > 0)
   if (!pedidos.length) throw new NotaCicloError('Informe a quantidade de pelo menos um item a devolver.')
   const vistos = new Set<number>()
@@ -308,8 +341,13 @@ export async function criarNotaDevolucao(env: Env, tenantId: string, userId: str
     if (pedido.quantidade > saldo + 1e-9) {
       throw new NotaCicloError(`Item ${it.nItem} (${it.xProd}): só restam ${saldo} ${it.uCom} para devolver.`)
     }
-    const sugerido = p.tipo === 'compra' ? cfopDevolucaoCompra(it.cfop, idDest, o.crt) : cfopDevolucaoVenda(it.cfop, idDest, o.crt)
+    const sugerido = cfopDoItem(p.tipo, it, idDest, o.crt, p.finalidade ?? undefined)
     const cfop = (pedido.cfop ?? '').replace(/\D/g, '').slice(0, 4) || sugerido
+    if (!permitidos.has(cfop)) {
+      throw new NotaCicloError(
+        `Item ${it.nItem}: CFOP ${cfop} não serve para esta devolução. Use um destes: ${[...permitidos].join(', ')}.`,
+      )
+    }
     itens.push({ ...itemDevolvido(it, pedido.quantidade, { crt: o.crt, cfop, tipoOperacao }), produto_id: o.produtos.get(it.nItem) ?? null })
   }
 

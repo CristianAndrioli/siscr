@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { criarDevolucao, saldoDevolucao, type SaldoDevolucao, type TipoDevolucao } from '../../services/devolucaoService';
+import {
+  criarDevolucao,
+  FINALIDADES_COMPRA,
+  saldoDevolucao,
+  type FinalidadeCompra,
+  type SaldoDevolucao,
+  type TipoDevolucao,
+} from '../../services/devolucaoService';
 import { fmtBRL } from '../../utils/formatters';
 
 const msgErro = (err: unknown, padrao: string) =>
@@ -27,6 +34,7 @@ export function DevolucaoModal({
   const [qtd, setQtd] = useState<Record<number, string>>({});
   const [cfop, setCfop] = useState<Record<number, string>>({});
   const [motivo, setMotivo] = useState('');
+  const [finalidade, setFinalidade] = useState<FinalidadeCompra>('revenda');
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -35,7 +43,9 @@ export function DevolucaoModal({
       .then((d) => {
         if (!vivo) return;
         setDados(d);
-        setCfop(Object.fromEntries(d.itens.map((i) => [i.nItem, i.cfopSugerido])));
+        const f = d.finalidadeSugerida ?? 'revenda';
+        setFinalidade(f);
+        setCfop(Object.fromEntries(d.itens.map((i) => [i.nItem, i.cfops?.[f] ?? i.cfopSugerido])));
       })
       .catch((e) => vivo && setErro(msgErro(e, 'Não foi possível carregar a nota de origem.')));
     return () => {
@@ -50,7 +60,15 @@ export function DevolucaoModal({
         .filter((x) => x.q > 0),
     [dados, qtd],
   );
-  const invalido = escolhidos.some((x) => x.q > x.item.saldo + 1e-9) || escolhidos.some((x) => !/^\d{4}$/.test(cfop[x.item.nItem] ?? ''));
+  const opcoes = dados?.opcoesCfop ?? [];
+  const permitido = (c: string | undefined) => opcoes.some((o) => o.cfop === c);
+  const invalido = escolhidos.some((x) => x.q > x.item.saldo + 1e-9) || escolhidos.some((x) => !permitido(cfop[x.item.nItem]));
+
+  /** Troca a finalidade da compra: recalcula o CFOP de todos os itens (com ST onde a origem tinha). */
+  const trocarFinalidade = (f: FinalidadeCompra) => {
+    setFinalidade(f);
+    setCfop(Object.fromEntries((dados?.itens ?? []).map((i) => [i.nItem, i.cfops?.[f] ?? i.cfopSugerido])));
+  };
   const total = escolhidos.reduce((s, x) => s + x.q * x.item.valorUnitario, 0);
 
   const salvar = async () => {
@@ -61,6 +79,7 @@ export function DevolucaoModal({
         tipo,
         origemId,
         itens: escolhidos.map((x) => ({ nItem: x.item.nItem, quantidade: x.q, cfop: cfop[x.item.nItem] })),
+        ...(tipo === 'compra' ? { finalidade } : {}),
         motivo: motivo.trim() || undefined,
       });
       onCriada(r.id);
@@ -94,7 +113,28 @@ export function DevolucaoModal({
               {dados.origem.destinatario ? ` — ${dados.origem.destinatario}` : ''} · chave{' '}
               <span className="font-mono">{dados.origem.chave}</span>
             </p>
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              {tipo === 'compra' && !dados.mei ? (
+                <label className="text-xs text-slate-600 dark:text-slate-300">
+                  <span className="block font-medium mb-1">Esta compra foi para</span>
+                  <select
+                    value={finalidade}
+                    onChange={(e) => trocarFinalidade(e.target.value as FinalidadeCompra)}
+                    className="border rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+                  >
+                    {FINALIDADES_COMPRA.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="block text-[11px] text-slate-500 mt-1">
+                    Define o CFOP de todos os itens (o de devolução espelha o de entrada); itens com ST usam a variante com ST.
+                  </span>
+                </label>
+              ) : (
+                <span className="text-[11px] text-slate-500">{dados.mei ? 'MEI: na devolução só são aceitos os CFOP x202 (e x553 no ativo).' : ''}</span>
+              )}
               <button
                 type="button"
                 onClick={() => setQtd(Object.fromEntries(dados.itens.map((i) => [i.nItem, i.saldo ? String(i.saldo) : ''])))}
@@ -123,6 +163,11 @@ export function DevolucaoModal({
                         <td className="px-2 py-1.5 tabular-nums">{i.nItem}</td>
                         <td className="px-2 py-1.5 max-w-[220px] truncate" title={i.descricao}>
                           {i.descricao}
+                          {i.comSt && (
+                            <span className="ml-1 inline-flex px-1 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 text-[10px] font-semibold" title="A nota de origem tinha ICMS-ST neste item">
+                              ST
+                            </span>
+                          )}
                           {!i.produtoId && <span className="block text-[10px] text-amber-600">sem produto vinculado: não mexe no estoque</span>}
                         </td>
                         <td className="px-2 py-1.5 tabular-nums">
@@ -142,16 +187,21 @@ export function DevolucaoModal({
                           />
                         </td>
                         <td className="px-2 py-1.5">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            maxLength={4}
+                          <select
                             value={cfop[i.nItem] ?? ''}
                             disabled={i.saldo <= 0}
-                            onChange={(e) => setCfop((s) => ({ ...s, [i.nItem]: e.target.value.replace(/\D/g, '') }))}
-                            className="w-16 border rounded px-2 py-1 font-mono bg-white dark:bg-slate-800 dark:border-slate-600"
+                            onChange={(e) => setCfop((s) => ({ ...s, [i.nItem]: e.target.value }))}
+                            title={opcoes.find((o) => o.cfop === cfop[i.nItem])?.descricao}
+                            className="max-w-[210px] border rounded px-1.5 py-1 text-xs bg-white dark:bg-slate-800 dark:border-slate-600"
                             aria-label={`CFOP do item ${i.nItem}`}
-                          />
+                          >
+                            {!permitido(cfop[i.nItem]) && <option value={cfop[i.nItem] ?? ''}>{cfop[i.nItem] || 'Escolha'}</option>}
+                            {opcoes.map((o) => (
+                              <option key={o.cfop} value={o.cfop} title={o.descricao}>
+                                {o.cfop} — {o.rotulo}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td className="px-2 py-1.5 tabular-nums">{q > 0 ? fmtBRL(q * i.valorUnitario) : '—'}</td>
                       </tr>

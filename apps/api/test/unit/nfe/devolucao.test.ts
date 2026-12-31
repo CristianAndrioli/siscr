@@ -4,7 +4,10 @@ import {
   cfopDevolucaoCompra,
   cfopDevolucaoVenda,
   errosRegrasDevolucao,
+  finalidadeProvavel,
   itemDevolvido,
+  opcoesCfopDevolucao,
+  origemComSt,
   lerNfeOrigem,
   textoReferencia,
   valorNotaDevolucao,
@@ -53,17 +56,50 @@ describe('regras da Sefaz para a devolução', () => {
 })
 
 describe('CFOP sugerido', () => {
-  it('devolução de compra pelo CFOP do fornecedor e pelo destino', () => {
-    expect(cfopDevolucaoCompra('5102', '1', '1')).toBe('5202')
-    expect(cfopDevolucaoCompra('6403', '2', '1')).toBe('6411')
-    expect(cfopDevolucaoCompra('5551', '1', '1')).toBe('5553')
-    expect(cfopDevolucaoCompra('6403', '2', '4')).toBe('6202') // MEI
+  const semSt = (cfop: string) => ({ cfop, icms: { cst: '00', vICMSST: 0 } })
+  it('devolução de compra espelha a finalidade da compra (o CFOP do fornecedor não decide)', () => {
+    expect(cfopDevolucaoCompra(semSt('5102'), '1', '1')).toBe('5202') // padrão: revenda
+    expect(cfopDevolucaoCompra(semSt('5101'), '1', '1', 'revenda')).toBe('5202')
+    expect(cfopDevolucaoCompra(semSt('5101'), '1', '1', 'industrializacao')).toBe('5201')
+    expect(cfopDevolucaoCompra(semSt('5102'), '2', '1', 'uso_consumo')).toBe('6556')
+    expect(cfopDevolucaoCompra(semSt('5102'), '1', '1', 'ativo')).toBe('5553')
+    expect(cfopDevolucaoCompra(semSt('5551'), '1', '1')).toBe('5553') // fornecedor indicou ativo
+    expect(cfopDevolucaoCompra(semSt('5102'), '3', '1', 'industrializacao')).toBe('7201')
   })
-  it('devolução de venda (entrada) pelo CFOP da venda', () => {
-    expect(cfopDevolucaoVenda('5102', '1', '1')).toBe('1202')
-    expect(cfopDevolucaoVenda('5101', '1', '1')).toBe('1201')
-    expect(cfopDevolucaoVenda('6102', '2', '1')).toBe('2202')
-    expect(cfopDevolucaoVenda('5101', '1', '4')).toBe('1202')
+  it('com ST na origem usa a variante com ST, inclusive quando só o ICMS do XML mostra a ST', () => {
+    expect(cfopDevolucaoCompra({ cfop: '6403' }, '2', '1')).toBe('6411')
+    expect(cfopDevolucaoCompra({ cfop: '5102', icms: { cst: '60' } }, '1', '1')).toBe('5411')
+    expect(cfopDevolucaoCompra({ cfop: '5102', icms: { csosn: '500' } }, '1', '1', 'uso_consumo')).toBe('5413')
+    expect(cfopDevolucaoCompra({ cfop: '5102', icms: { cst: '90', vICMSST: 3 } }, '1', '1', 'industrializacao')).toBe('5410')
+    expect(cfopDevolucaoCompra({ cfop: '5403' }, '1', '1', 'ativo')).toBe('5412')
+    expect(cfopDevolucaoCompra({ cfop: '5403' }, '3', '1')).toBe('7202') // exterior não tem variante com ST
+    expect(origemComSt(semSt('5102'))).toBe(false)
+  })
+  it('MEI: sempre x202', () => {
+    expect(cfopDevolucaoCompra({ cfop: '6403' }, '2', '4', 'uso_consumo')).toBe('6202')
+  })
+  it('finalidade provável pelo CFOP do fornecedor', () => {
+    expect([finalidadeProvavel('5102'), finalidadeProvavel('6551'), finalidadeProvavel('5556')]).toEqual(['revenda', 'ativo', 'uso_consumo'])
+  })
+  it('devolução de venda (entrada) pelo CFOP e pelo ICMS da venda', () => {
+    expect(cfopDevolucaoVenda(semSt('5102'), '1', '1')).toBe('1202')
+    expect(cfopDevolucaoVenda(semSt('5101'), '1', '1')).toBe('1201')
+    expect(cfopDevolucaoVenda(semSt('6102'), '2', '1')).toBe('2202')
+    expect(cfopDevolucaoVenda({ cfop: '5405', icms: { csosn: '500' } }, '1', '1')).toBe('1411')
+    expect(cfopDevolucaoVenda({ cfop: '5401' }, '1', '1')).toBe('1410')
+    expect(cfopDevolucaoVenda(semSt('5101'), '1', '4')).toBe('1202')
+  })
+  it('opções da tela: só CFOPs válidos para o destino, com descrição; MEI só x202', () => {
+    const interna = opcoesCfopDevolucao('compra', '1', '1')
+    expect(interna.map((o) => o.cfop)).toEqual(['5202', '5411', '5201', '5410', '5556', '5413', '5553', '5412'])
+    expect(interna.find((o) => o.cfop === '5556')).toEqual({ cfop: '5556', rotulo: 'Uso e consumo', descricao: 'Devolução de compra de material de uso ou consumo' })
+    expect(opcoesCfopDevolucao('compra', '3', '1').map((o) => o.cfop)).toEqual(['7202', '7201', '7556', '7553'])
+    expect(opcoesCfopDevolucao('compra', '2', '4').map((o) => o.cfop)).toEqual(['6202'])
+    expect(opcoesCfopDevolucao('venda', '2', '4').map((o) => o.cfop)).toEqual(['2202', '2553'])
+    // Toda opção oferecida passa nas regras de devolução da Sefaz.
+    for (const o of [...interna, ...opcoesCfopDevolucao('venda', '1', '1')]) {
+      expect(errosRegrasDevolucao({ finalidade: 4, tipoOperacao: o.cfop.startsWith('5') ? 1 : 0, chaveReferenciada: CHAVE_ORIGEM, crt: '1', cfops: [o.cfop] })).toEqual([])
+    }
   })
   it('ajuste do 1º dígito pela direção da nota', () => {
     expect(ajustarCfop('5202', '2', '1')).toBe('6202')

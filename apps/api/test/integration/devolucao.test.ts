@@ -84,12 +84,24 @@ describe('devolução de compra (ao fornecedor)', () => {
     expect(saldo.status, JSON.stringify(saldo.body)).toBe(200)
     expect(saldo.body.origem).toMatchObject({ chave: CHAVE_ENTRADA, numero: '4567', destinatario: 'FORNECEDOR DE PECAS LTDA' })
     expect(saldo.body.itens.map((i: { nItem: number; saldo: number; cfopSugerido: string }) => [i.nItem, i.saldo, i.cfopSugerido])).toEqual([[1, 10, '6202'], [2, 4, '6202']])
+    expect(saldo.body.finalidadeSugerida).toBe('revenda')
+    expect(saldo.body.itens[0].cfops).toEqual({ revenda: '6202', industrializacao: '6201', uso_consumo: '6556', ativo: '6553' })
+    expect(saldo.body.opcoesCfop.map((o: { cfop: string }) => o.cfop)).toEqual(['6202', '6411', '6201', '6410', '6556', '6413', '6553', '6412'])
     // O fornecedor cadastrado na importação tem o número do endereço e é contribuinte (IE no XML).
     const forn = await t.env.DB_SHARED.prepare('SELECT p.numero, p.complemento, p.ind_ie_dest, p.inscricao_estadual FROM nf_entradas n JOIN pessoas p ON p.id = n.fornecedor_id WHERE n.id = ?').bind(e.id).first()
     expect(forn).toMatchObject({ numero: '500', complemento: null, ind_ie_dest: '1', inscricao_estadual: '9012345678' })
 
     const r = await t.api('POST', `${FAT}/devolucoes`, { tipo: 'compra', origemId: e.id, itens: [{ nItem: 1, quantidade: 4 }] })
     expect(r.status, JSON.stringify(r.body)).toBe(201)
+    // CFOP fora das opções da devolução (5202 é de operação interna; o fornecedor é do PR) → 400.
+    const errado = await t.api('POST', `${FAT}/devolucoes`, { tipo: 'compra', origemId: e.id, itens: [{ nItem: 2, quantidade: 1, cfop: '5202' }] })
+    expect(errado.status).toBe(400)
+    expect(errado.body.error).toMatch(/CFOP 5202 não serve/)
+    // Finalidade "uso e consumo" sem CFOP informado → 6556 no item.
+    const uso = await t.api('POST', `${FAT}/devolucoes`, { tipo: 'compra', origemId: e.id, finalidade: 'uso_consumo', itens: [{ nItem: 2, quantidade: 1 }] })
+    expect(uso.status, JSON.stringify(uso.body)).toBe(201)
+    const cfopUso = await t.env.DB_SHARED.prepare('SELECT cfop FROM nota_fiscal_itens WHERE nota_fiscal_id = ?').bind(uso.body.id).first<{ cfop: string }>()
+    expect(cfopUso!.cfop).toBe('6556')
     const demais = await t.api('POST', `${FAT}/devolucoes`, { tipo: 'compra', origemId: e.id, itens: [{ nItem: 1, quantidade: 7 }] })
     expect(demais.status).toBe(400)
     expect(demais.body.error).toMatch(/só restam 6/)

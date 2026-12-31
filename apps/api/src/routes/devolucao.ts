@@ -30,6 +30,7 @@ const criarSchema = z.object({
     )
     .min(1)
     .max(990),
+  finalidade: z.enum(['revenda', 'industrializacao', 'uso_consumo', 'ativo']).optional().nullable(),
   motivo: z.string().max(500).optional().nullable(),
 })
 

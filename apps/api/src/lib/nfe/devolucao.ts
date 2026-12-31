@@ -34,31 +34,89 @@ const CFOP_DEVOLUCAO_OUTRAS = new Set(['1949', '2949'])
 const digitoEntrada = (d: IdDest) => (d === '2' ? '2' : d === '3' ? '3' : '1')
 const digitoSaida = (d: IdDest) => (d === '2' ? '6' : d === '3' ? '7' : '5')
 
-/** CFOP da devolução de compra (saída) pelo CFOP da venda do fornecedor. */
-export function cfopDevolucaoCompra(cfopFornecedor: string, idDest: IdDest, crt: string): string {
-  const s = onlyDigits(cfopFornecedor, 4).slice(1)
-  let sufixo = '202' // compra para comercialização
-  if (crt !== '4') {
-    if (['401', '403', '404', '405'].includes(s)) sufixo = '411' // compra para comercialização com ST
-    else if (s === '551') sufixo = '553' // ativo imobilizado
-    else if (s === '556' || s === '557') sufixo = '556' // uso e consumo
-  }
-  const d = digitoSaida(idDest)
-  return d === '7' && !SUFIXOS_DEVOLUCAO['7']!.includes(sufixo) ? '7202' : `${d}${sufixo}`
+/** Para que a empresa comprou o item: é isso (o CFOP de entrada) que o CFOP da devolução espelha. */
+export type FinalidadeCompra = 'revenda' | 'industrializacao' | 'uso_consumo' | 'ativo'
+export const FINALIDADES_COMPRA: readonly FinalidadeCompra[] = ['revenda', 'industrializacao', 'uso_consumo', 'ativo']
+
+/** Sufixo do CFOP de devolução de compra por finalidade: [sem ST, com ST]. */
+const SUFIXO_COMPRA: Record<FinalidadeCompra, [string, string]> = {
+  revenda: ['202', '411'],
+  industrializacao: ['201', '410'],
+  uso_consumo: ['556', '413'],
+  ativo: ['553', '412'],
 }
 
-/** CFOP da devolução de venda (entrada) pelo CFOP da venda original. */
-export function cfopDevolucaoVenda(cfopVenda: string, idDest: IdDest, crt: string): string {
-  const s = onlyDigits(cfopVenda, 4).slice(1)
-  let sufixo = '202' // venda de mercadoria adquirida de terceiros
-  if (crt !== '4') {
-    if (s === '101') sufixo = '201' // venda de produção do estabelecimento
-    else if (s === '401') sufixo = '410'
-    else if (s === '403' || s === '405') sufixo = '411'
-    else if (s === '551') sufixo = '553'
-  }
+/** Sufixo, rótulo curto e descrição oficial (Tabela CFOP) das opções oferecidas na tela, na ordem da tela. */
+const DESCRICAO_SAIDA: [string, string, string][] = [
+  ['202', 'Revenda', 'Devolução de compra para comercialização'],
+  ['411', 'Revenda com ST', 'Devolução de compra para comercialização em operação com mercadoria sujeita a ST'],
+  ['201', 'Industrialização', 'Devolução de compra para industrialização ou produção rural'],
+  ['410', 'Industrialização com ST', 'Devolução de compra para industrialização ou produção rural em operação com mercadoria sujeita a ST'],
+  ['556', 'Uso e consumo', 'Devolução de compra de material de uso ou consumo'],
+  ['413', 'Uso e consumo com ST', 'Devolução de mercadoria destinada ao uso ou consumo, em operação com mercadoria sujeita a ST'],
+  ['553', 'Ativo imobilizado', 'Devolução de compra de bem para o ativo imobilizado'],
+  ['412', 'Ativo imobilizado com ST', 'Devolução de bem do ativo imobilizado, em operação com mercadoria sujeita a ST'],
+]
+const DESCRICAO_ENTRADA: [string, string, string][] = [
+  ['202', 'Mercadoria de terceiros', 'Devolução de venda de mercadoria adquirida ou recebida de terceiros'],
+  ['411', 'Mercadoria de terceiros com ST', 'Devolução de venda de mercadoria adquirida ou recebida de terceiros em operação com mercadoria sujeita a ST'],
+  ['201', 'Produção própria', 'Devolução de venda de produção do estabelecimento'],
+  ['410', 'Produção própria com ST', 'Devolução de venda de produção do estabelecimento em operação com produto sujeito a ST'],
+  ['553', 'Ativo imobilizado', 'Devolução de venda de bem do ativo imobilizado'],
+]
+
+export type OpcaoCfop = { cfop: string; rotulo: string; descricao: string }
+
+const valido = (d: string, sufixo: string) => SUFIXOS_DEVOLUCAO[d]!.includes(sufixo)
+
+/** CFOPs que a tela pode oferecer na devolução, já com o dígito do destino e a regra do MEI. */
+export function opcoesCfopDevolucao(tipo: 'compra' | 'venda', idDest: IdDest, crt: string): OpcaoCfop[] {
+  const d = tipo === 'compra' ? digitoSaida(idDest) : digitoEntrada(idDest)
+  const tabela = tipo === 'compra' ? DESCRICAO_SAIDA : DESCRICAO_ENTRADA
+  return tabela
+    .map(([sufixo, rotulo, descricao]) => ({ cfop: `${d}${sufixo}`, rotulo, descricao }))
+    .filter((o) => valido(d, o.cfop.slice(1)) && (crt !== '4' || CFOP_DEVOLUCAO_MEI.has(o.cfop)))
+}
+
+/** O item de origem veio com ICMS-ST (pelo CFOP do emitente ou pelo grupo de ICMS do XML). */
+export function origemComSt(o: { cfop: string; icms?: Partial<IcmsOrigem> | null }): boolean {
+  const s = onlyDigits(o.cfop, 4).slice(1)
+  if (['401', '403', '404', '405'].includes(s)) return true
+  const i = o.icms
+  if (!i) return false
+  return ['10', '30', '60', '70'].includes(i.cst ?? '') || ['201', '202', '203', '500'].includes(i.csosn ?? '') || (i.vICMSST ?? 0) > 0 || (i.vBCST ?? 0) > 0
+}
+
+/** Finalidade provável pelo CFOP do fornecedor (5551 ativo, 5556/5557 uso e consumo); senão revenda. */
+export function finalidadeProvavel(cfopFornecedor: string): FinalidadeCompra {
+  const s = onlyDigits(cfopFornecedor, 4).slice(1)
+  if (s === '551') return 'ativo'
+  if (s === '556' || s === '557') return 'uso_consumo'
+  return 'revenda'
+}
+
+/** CFOP da devolução de compra (saída): espelha a finalidade da compra, com ST se a origem tinha. */
+export function cfopDevolucaoCompra(
+  origem: { cfop: string; icms?: Partial<IcmsOrigem> | null },
+  idDest: IdDest,
+  crt: string,
+  finalidade: FinalidadeCompra = finalidadeProvavel(origem.cfop),
+): string {
+  const d = digitoSaida(idDest)
+  if (crt === '4') return `${d}202` // MEI: só 5202/6202 (regra 1179)
+  const [semSt, comSt] = SUFIXO_COMPRA[finalidade]
+  const sufixo = origemComSt(origem) && valido(d, comSt) ? comSt : semSt
+  return valido(d, sufixo) ? `${d}${sufixo}` : `${d}202`
+}
+
+/** CFOP da devolução de venda (entrada) pelo CFOP e pelo ICMS da venda original. */
+export function cfopDevolucaoVenda(origem: { cfop: string; icms?: Partial<IcmsOrigem> | null }, idDest: IdDest, crt: string): string {
+  const s = onlyDigits(origem.cfop, 4).slice(1)
   const d = digitoEntrada(idDest)
-  return d === '3' && !SUFIXOS_DEVOLUCAO['3']!.includes(sufixo) ? '3202' : `${d}${sufixo}`
+  if (crt === '4') return `${d}${s === '551' ? '553' : '202'}` // MEI: 1202/2202/1553/2553
+  let sufixo = s === '101' || s === '401' ? '201' : s === '551' ? '553' : '202'
+  if (sufixo !== '553' && origemComSt(origem)) sufixo = sufixo === '201' ? '410' : '411'
+  return valido(d, sufixo) ? `${d}${sufixo}` : `${d}202`
 }
 
 export function naturezaDevolucao(tipo: 'compra' | 'venda'): string {
