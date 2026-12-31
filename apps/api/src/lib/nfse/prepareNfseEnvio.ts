@@ -124,11 +124,22 @@ export async function prepareNfseEnvio(
   }
 
   const ambiente = (num(empresa.nfse_ambiente, 2) === 1 ? 1 : 2) as 1 | 2
+  // Serviço cadastrado (do item da nota): código nacional, NBS, ISS e retenção padrão.
+  const servico = await db
+    .prepare(
+      `SELECT s.* FROM nota_fiscal_itens ni JOIN servicos s ON s.id = ni.servico_id AND s.tenant_id = ni.tenant_id
+       WHERE ni.nota_fiscal_id = ? AND ni.tenant_id = ? ORDER BY ni.created_at LIMIT 1`,
+    )
+    .bind(notaId, tenantId)
+    .first<Record<string, unknown>>()
   const descricao =
     str(nota.descricao_servico).trim() ||
+    str(servico?.descricao).trim() ||
     'Prestação de serviços'
+  // Prioridade: o que foi informado na nota > cadastro do serviço > padrão da empresa.
   const codigoServicoRaw =
     str(nota.codigo_servico).trim() ||
+    str(servico?.c_trib_nac).trim() ||
     str(empresa.nfse_codigo_servico_padrao).trim()
   const cTribNac = normalizeCTribNac(codigoServicoRaw)
   if (!cTribNac) {
@@ -140,7 +151,10 @@ export async function prepareNfseEnvio(
   }
   const valorServico = num(nota.valor_total, 0)
   if (valorServico <= 0) throw new Error('Valor do serviço deve ser maior que zero.')
-  const aliquotaIss = num(nota.aliquota_iss, 0)
+  const aliquotaIss = num(nota.aliquota_iss, 0) || num(servico?.aliquota_iss, 0)
+  const nbs = str(nota.nbs).trim() || str(servico?.nbs).trim() || null
+  const cTribMun = str(servico?.c_trib_mun).trim() || null
+  const issRetido = (nota.iss_retido ?? servico?.iss_retido ?? 0) === 1 || nota.iss_retido === '1'
   // Margem contra relógio adiantado em relação à Sefin (E0008: dhEmi posterior ao processamento).
   const dh = formatDhEmiSp(new Date(Date.now() - 60_000))
   const cnpj = normalizarCnpj(str(empresa.cnpj))
@@ -149,6 +163,9 @@ export async function prepareNfseEnvio(
   let unsigned: string
   let signIdAttr = ''
   const tomadorDoc = normalizarDocumento(str(pessoa?.cpf_cnpj))
+  if (issRetido && !tipoDocumento(tomadorDoc)) {
+    throw new Error('ISS retido pelo tomador exige o tomador identificado (CPF ou CNPJ) na nota.')
+  }
   const tomadorNome = str(pessoa?.nome) || 'TOMADOR'
 
   const a1KeyFilial = filialId ? str(filial?.a1_r2_object_key) : ''
@@ -189,6 +206,9 @@ export async function prepareNfseEnvio(
     cpfCnpjTomador: tomadorDoc,
     nomeTomador: tomadorNome,
     cTribNac,
+    cTribMun,
+    nbs,
+    issRetido,
     descricaoServico: descricao,
     valorServico,
     aliquotaIss,

@@ -12,6 +12,10 @@ interface Servico {
   id: string;
   descricao: string;
   preco: number;
+  c_trib_nac?: string | null;
+  aliquota_iss?: number | null;
+  nbs?: string | null;
+  iss_retido?: number | null;
 }
 
 const FIELD =
@@ -36,6 +40,10 @@ export default function NfseNovaPage() {
     observacoes: '',
     desconto: 0,
     valor: 0,
+    servicoId: '',
+    /** NBS e retenção do ISS: vêm do serviço cadastrado e podem mudar nesta nota. */
+    nbs: '',
+    issRetido: false,
   });
 
   useEffect(() => {
@@ -47,7 +55,18 @@ export default function NfseNovaPage() {
 
   const fillFromServico = (id: string) => {
     const s = servicos.find((x) => x.id === id);
-    if (s) setForm((f) => ({ ...f, descricaoServico: s.descricao, valor: s.preco ?? 0 }));
+    if (s)
+      setForm((f) => ({
+        ...f,
+        servicoId: s.id,
+        descricaoServico: s.descricao,
+        valor: s.preco ?? 0,
+        codigoServico: s.c_trib_nac ?? f.codigoServico,
+        aliquotaIss: s.aliquota_iss ?? f.aliquotaIss,
+        nbs: s.nbs ?? '',
+        issRetido: s.iss_retido === 1,
+      }));
+    else setForm((f) => ({ ...f, servicoId: '' }));
   };
 
   const valorIss = form.valor * (form.aliquotaIss / 100);
@@ -71,6 +90,8 @@ export default function NfseNovaPage() {
         descricaoServico: form.descricaoServico,
         codigoServico: form.codigoServico || undefined,
         aliquotaIss: form.aliquotaIss,
+        nbs: form.nbs || undefined,
+        issRetido: form.issRetido ? 1 : 0,
         observacoes: form.observacoes || undefined,
         desconto: form.desconto,
         itens: [
@@ -80,6 +101,7 @@ export default function NfseNovaPage() {
             valorUnitario: form.valor,
             desconto: form.desconto,
             unidade: 'SV',
+            ...(form.servicoId ? { servicoId: form.servicoId } : {}),
           },
         ],
       });
@@ -178,6 +200,28 @@ export default function NfseNovaPage() {
               placeholder="Ex: 010101"
               className={`${FIELD} font-mono`}
             />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">NBS (9 dígitos, opcional)</label>
+            <input
+              value={form.nbs}
+              onChange={(e) => setForm((f) => ({ ...f, nbs: e.target.value.replace(/\D/g, '').slice(0, 9) }))}
+              placeholder="Do serviço cadastrado"
+              inputMode="numeric"
+              className={`${FIELD} font-mono`}
+            />
+          </div>
+          <div className="flex items-center gap-2 pt-6">
+            <input
+              id="issRetido"
+              type="checkbox"
+              checked={form.issRetido}
+              onChange={(e) => setForm((f) => ({ ...f, issRetido: e.target.checked }))}
+              className="w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500"
+            />
+            <label htmlFor="issRetido" className="text-sm text-slate-700 dark:text-slate-300">
+              ISS retido pelo tomador
+            </label>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">

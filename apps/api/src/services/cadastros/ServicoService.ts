@@ -40,6 +40,13 @@ export class ServicoService {
       descricao: input.descricao,
       unidade: input.unidade,
       preco: input.preco,
+      cTribNac: input.cTribNac ?? null,
+      cTribMun: input.cTribMun ?? null,
+      nbs: input.nbs ?? null,
+      aliquotaIss: input.aliquotaIss ?? null,
+      issRetido: input.issRetido ?? null,
+      ibsCbsCst: input.ibsCbsCst ?? null,
+      cClassTrib: input.cClassTrib ?? null,
       ativo: input.ativo === false ? 0 : 1,
       createdAt: now,
       auditUserId,
@@ -58,6 +65,13 @@ export class ServicoService {
       descricao: input.descricao,
       unidade: input.unidade,
       preco: input.preco,
+      cTribNac: input.cTribNac,
+      cTribMun: input.cTribMun,
+      nbs: input.nbs,
+      aliquotaIss: input.aliquotaIss,
+      issRetido: input.issRetido,
+      ibsCbsCst: input.ibsCbsCst,
+      cClassTrib: input.cClassTrib,
       empresaId: input.empresaId,
     }
     if (input.ativo !== undefined) {
@@ -76,6 +90,13 @@ export type ServicoCreateInput = {
   descricao: string
   unidade: string
   preco: number
+  cTribNac?: string | null
+  cTribMun?: string | null
+  nbs?: string | null
+  aliquotaIss?: number | null
+  issRetido?: number | null
+  ibsCbsCst?: string | null
+  cClassTrib?: string | null
   ativo?: boolean
   empresaId?: string
 }

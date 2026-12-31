@@ -455,6 +455,9 @@ const nfSchema = z.object({
   indPres: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().int().refine((n) => [1, 2, 3, 5, 9].includes(n), 'Presença do comprador inválida.').nullable().optional()),
   /** ide/indFinal: 1 consumidor final, 0 não. null = automático pelo destinatário. */
   indFinal: z.preprocess((v) => (v === '' ? null : v), z.coerce.number().int().min(0).max(1).nullable().optional()),
+  /** NFS-e: NBS 2.0 (9 dígitos) e ISS retido pelo tomador; null = do serviço cadastrado. */
+  nbs: z.preprocess((v) => (v === '' || v == null ? null : String(v).replace(/\D/g, '')), z.string().regex(/^\d{9}$/, 'NBS com 9 dígitos.').nullable().optional()),
+  issRetido: z.preprocess((v) => (v === '' || v == null ? null : v === true || v === 1 || v === '1' ? 1 : 0), z.number().int().min(0).max(1).nullable().optional()),
   itens: z.array(nfItemSchema).default([]),
 })
 
@@ -538,8 +541,17 @@ app.post('/notas', zValidator('json', nfSchema), async (c) => {
       }>()
     if (em?.nfse_serie) serieNf = em.nfse_serie
     if (em?.nfse_ambiente != null) ambienteNf = em.nfse_ambiente
-    if (!data.codigoServico && em?.nfse_codigo_servico_padrao) {
-      ;(data as { codigoServico?: string }).codigoServico = em.nfse_codigo_servico_padrao
+    // Código de tributação: o informado na nota; senão o do serviço cadastrado no item; senão o padrão da empresa.
+    if (!data.codigoServico) {
+      const servicoId = data.itens.find((i) => i.servicoId)?.servicoId
+      const sv = servicoId
+        ? await c.env.DB_SHARED
+            .prepare('SELECT c_trib_nac FROM servicos WHERE id = ? AND tenant_id = ?')
+            .bind(servicoId, tenant.tenantId)
+            .first<{ c_trib_nac: string | null }>()
+        : null
+      const padrao = sv?.c_trib_nac || em?.nfse_codigo_servico_padrao
+      if (padrao) (data as { codigoServico?: string }).codigoServico = padrao
     }
   }
 
@@ -581,9 +593,9 @@ app.post('/notas', zValidator('json', nfSchema), async (c) => {
         (id, tenant_id, empresa_id, filial_id, pedido_id, tipo, numero, serie, destinatario_id, natureza_operacao,
          descricao_servico, aliquota_iss, valor_iss, codigo_servico,
          observacoes, valor_produtos, valor_desconto, valor_total, status,
-         ambiente, modelo, forma_pagamento, mod_frete, valor_troco, ind_pres, ind_final,
+         ambiente, modelo, forma_pagamento, mod_frete, valor_troco, ind_pres, ind_final, nbs, iss_retido,
          created_at, updated_at, created_by, updated_by)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rascunho', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'rascunho', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).bind(
       id,
       tenant.tenantId,
@@ -610,6 +622,8 @@ app.post('/notas', zValidator('json', nfSchema), async (c) => {
       valorTrocoNf,
       data.indPres ?? null,
       data.indFinal ?? null,
+      data.nbs ?? null,
+      data.issRetido ?? null,
       now,
       now,
       uid,
@@ -691,7 +705,9 @@ app.put('/notas/:id', zValidator('json', nfSchema.partial()), async (c) => {
       data.serie !== undefined ||
       data.valorTroco !== undefined ||
       data.indPres !== undefined ||
-      data.indFinal !== undefined)
+      data.indFinal !== undefined ||
+      data.nbs !== undefined ||
+      data.issRetido !== undefined)
 
   const stmts: ReturnType<typeof c.env.DB_SHARED.prepare>[] = []
 
@@ -765,6 +781,8 @@ app.put('/notas/:id', zValidator('json', nfSchema.partial()), async (c) => {
   if (data.valorTroco !== undefined) { fields.push('valor_troco = ?'); vals.push(data.valorTroco) }
   if (data.indPres !== undefined) { fields.push('ind_pres = ?'); vals.push(data.indPres) }
   if (data.indFinal !== undefined) { fields.push('ind_final = ?'); vals.push(data.indFinal) }
+  if (data.nbs !== undefined) { fields.push('nbs = ?'); vals.push(data.nbs) }
+  if (data.issRetido !== undefined) { fields.push('iss_retido = ?'); vals.push(data.issRetido) }
 
   // Totais: itens, desconto ou alíquota mudaram → recalcula (antes a nota seguia com o valor antigo
   // e a DPS/NF-e e o faturamento usavam esse valor).

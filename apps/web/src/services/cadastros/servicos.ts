@@ -7,6 +7,13 @@ export interface Servico {
   descricao: string;
   unidade: string;
   preco: number;
+  c_trib_nac?: string | null;
+  c_trib_mun?: string | null;
+  nbs?: string | null;
+  aliquota_iss?: number | null;
+  iss_retido?: number | null;
+  ibs_cbs_cst?: string | null;
+  c_class_trib?: string | null;
   ativo: number;
 }
 
@@ -15,7 +22,27 @@ export interface ServicoForm {
   descricao: string;
   unidade: string;
   preco: number;
+  /** Fiscal (NFS-e): vazio = não informado. */
+  cTribNac?: string;
+  cTribMun?: string;
+  nbs?: string;
+  aliquotaIss?: string;
+  issRetido?: boolean;
+  ibsCbsCst?: string;
+  cClassTrib?: string;
   ativo: boolean;
+}
+
+/** Campos de texto vazios viram null (limpa no servidor); alíquota com vírgula vira número. */
+function payload(d: Partial<ServicoForm>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...d };
+  for (const k of ['cTribNac', 'cTribMun', 'nbs', 'ibsCbsCst', 'cClassTrib'] as const) if (k in d) out[k] = String(d[k] ?? '').trim() || null;
+  if ('aliquotaIss' in d) {
+    const t = String(d.aliquotaIss ?? '').trim().replace(',', '.');
+    out.aliquotaIss = t ? Number(t) : null;
+  }
+  if ('issRetido' in d) out.issRetido = d.issRetido ? 1 : 0;
+  return out;
 }
 
 export type ServicosListResult = {
@@ -47,12 +74,12 @@ export const servicosService = {
   },
 
   create: async (dados: ServicoForm): Promise<{ id: string }> => {
-    const response = await api.post('/tenant/cadastros/servicos', dados);
+    const response = await api.post('/tenant/cadastros/servicos', payload(dados));
     return response.data;
   },
 
   update: async (id: string, dados: Partial<ServicoForm>): Promise<void> => {
-    await api.put(`/tenant/cadastros/servicos/${id}`, dados);
+    await api.put(`/tenant/cadastros/servicos/${id}`, payload(dados));
   },
 
   delete: async (id: string): Promise<void> => {

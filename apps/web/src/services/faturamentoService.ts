@@ -334,6 +334,8 @@ export const notasService = {
     modFrete?: number;
     indPres?: number;
     indFinal?: number;
+    nbs?: string;
+    issRetido?: number;
     ambiente?: number;
     modelo?: number;
     serie?: string;

@@ -17,6 +17,13 @@ export type ServicoInsertRow = {
   descricao: string
   unidade: string
   preco: number
+  cTribNac: string | null
+  cTribMun: string | null
+  nbs: string | null
+  aliquotaIss: number | null
+  issRetido: number | null
+  ibsCbsCst: string | null
+  cClassTrib: string | null
   ativo: number
   createdAt: string
   auditUserId: string | null
@@ -27,6 +34,13 @@ export type ServicoUpdateFields = {
   descricao?: string
   unidade?: string
   preco?: number
+  cTribNac?: string | null
+  cTribMun?: string | null
+  nbs?: string | null
+  aliquotaIss?: number | null
+  issRetido?: number | null
+  ibsCbsCst?: string | null
+  cClassTrib?: string | null
   ativo?: number
   empresaId?: string | null
 }
@@ -36,6 +50,13 @@ const SERVICO_COLUMN_MAP: Record<keyof ServicoUpdateFields, string> = {
   descricao: 'descricao',
   unidade: 'unidade',
   preco: 'preco',
+  cTribNac: 'c_trib_nac',
+  cTribMun: 'c_trib_mun',
+  nbs: 'nbs',
+  aliquotaIss: 'aliquota_iss',
+  issRetido: 'iss_retido',
+  ibsCbsCst: 'ibs_cbs_cst',
+  cClassTrib: 'c_class_trib',
   ativo: 'ativo',
   empresaId: 'empresa_id',
 }
@@ -73,7 +94,7 @@ export class ServicoRepository extends BaseTenantRepository {
 
     const { results } = await this.db
       .prepare(
-        `SELECT id, codigo, sku, descricao, unidade, preco, ativo
+        `SELECT id, codigo, sku, descricao, unidade, preco, c_trib_nac, nbs, aliquota_iss, iss_retido, ativo
          FROM servicos${where}
          ORDER BY CAST(codigo AS INTEGER)
          LIMIT ? OFFSET ?`,
@@ -95,14 +116,18 @@ export class ServicoRepository extends BaseTenantRepository {
   async insert(row: ServicoInsertRow): Promise<void> {
     await this.db
       .prepare(
-        `INSERT INTO servicos (id, tenant_id, empresa_id, codigo, sku, descricao, unidade, preco, ativo, created_at, updated_at, created_by, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO servicos (id, tenant_id, empresa_id, codigo, sku, descricao, unidade, preco,
+           c_trib_nac, c_trib_mun, nbs, aliquota_iss, iss_retido, ibs_cbs_cst, c_class_trib,
+           ativo, created_at, updated_at, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         row.id, this.tenantId,
         row.empresaId, row.codigo, row.sku,
         row.descricao, row.unidade,
-        row.preco, row.ativo,
+        row.preco,
+        row.cTribNac, row.cTribMun, row.nbs, row.aliquotaIss, row.issRetido, row.ibsCbsCst, row.cClassTrib,
+        row.ativo,
         row.createdAt, row.createdAt, row.auditUserId, row.auditUserId,
       )
       .run()

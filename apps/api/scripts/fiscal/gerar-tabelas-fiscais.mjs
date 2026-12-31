@@ -3,7 +3,7 @@
  * Gera as tabelas fiscais estáticas da API a partir das fontes oficiais (sem dependências).
  *
  * Uso:
- *   node scripts/fiscal/gerar-tabelas-fiscais.mjs --cclass <xlsx> --lc214 <htm> --cest <htm>
+ *   node scripts/fiscal/gerar-tabelas-fiscais.mjs --cclass <xlsx> --lc214 <htm> --cest <htm> [--servicos <xlsx> --correlacao <xlsx>]
  *
  * Fontes (baixe e passe os caminhos; os arquivos não ficam no repositório):
  *  --cclass  Tabela de Classificação Tributária do IBS e CBS (Informe Técnico 2025.002), xlsx.
@@ -12,7 +12,12 @@
  *            O site recusa clientes sem User-Agent de navegador.
  *  --cest    Convênio ICMS 142/2018 no CONFAZ (https://www.confaz.fazenda.gov.br/legislacao/convenios/2018/CV142_18).
  *
- * Saída: src/lib/fiscal/dados/{cclassTrib,anexosLc214,cest}.ts
+ *  --servicos   Anexo B do SN NFS-e: lista de serviços nacional (cTribNac) e NBS 2.0, xlsx (gov.br/nfse →
+ *              Documentação atual).
+ *  --correlacao Anexo VIII do SN NFS-e (RTC): correlação item LC 116 × NBS × atividade do Simples × indOp ×
+ *              cClassTrib, xlsx (gov.br/nfse → Documentação técnica → RTC).
+ *
+ * Saída: src/lib/fiscal/dados/{cclassTrib,anexosLc214,cest,servicosNacional}.ts
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
@@ -235,3 +240,71 @@ writeFileSync(
     `export const TABELA_CEST: readonly ItemCest[] = [\n${listaCest.map((x) => '  ' + JSON.stringify(x)).join(',\n')},\n]\n`,
 )
 console.log(`cest.ts: ${listaCest.length} CEST`)
+
+// ─── 4. Serviços: lista nacional (cTribNac), NBS e correlação (Anexos B e VIII do SN NFS-e) ─────
+if (args.servicos && args.correlacao) {
+  const b = lerXlsx(args.servicos)
+  const abaLista = Object.keys(b).find((n) => /LISTA\.SERV/i.test(n))
+  const abaNbs = Object.keys(b).find((n) => /NBS/i.test(n))
+  // Lista: [cTribNac, item, subitem, desdobro, descrição]; linhas sem código são títulos de item/subitem.
+  const titulos = new Map()
+  const servicos = []
+  for (const r of b[abaLista].slice(1)) {
+    const [cod, item, sub, des, desc] = r.map((x) => String(x ?? '').trim())
+    if (!/^\d+$/.test(item)) continue
+    const chaveItem = `${item.padStart(2, '0')}.${String(sub || '0').padStart(2, '0')}`
+    if (!cod) {
+      if (sub === '0') titulos.set(item.padStart(2, '0'), limpa(desc))
+      else titulos.set(chaveItem, limpa(desc))
+      continue
+    }
+    const cTribNac = cod.replace(/\D/g, '').padStart(6, '0')
+    if (!/^\d{6}$/.test(cTribNac) || des === '0') continue
+    servicos.push({
+      cTribNac,
+      item: chaveItem,
+      descricao: limpa(desc).slice(0, 400),
+      grupo: titulos.get(item.padStart(2, '0')) ?? '',
+    })
+  }
+  const nbs = b[abaNbs]
+    .slice(1)
+    .map((r) => ({ codigo: String(r[0] ?? '').trim(), descricao: limpa(r[1]).slice(0, 300) }))
+    .filter((x) => x.codigo.replace(/\D/g, '').length === 9)
+    .map((x) => ({ nbs: x.codigo.replace(/\D/g, ''), formatado: x.codigo, descricao: x.descricao }))
+
+  const c = lerXlsx(args.correlacao)
+  const abaCorr = Object.keys(c).find((n) => /geral/i.test(n)) ?? Object.keys(c)[0]
+  const corr = new Map()
+  let atual = null
+  for (const r of c[abaCorr].slice(1)) {
+    const [item, , nbsCod, , ativSN, ativSNDesc, indOp, local, cClass] = r.map((x) => String(x ?? '').trim())
+    if (item) {
+      const k = item.replace(/[^0-9.]/g, '')
+      atual = corr.get(k) ?? { item: k, nbs: [], atividadeSN: null, indOp: null, localIncidencia: null, cClassTrib: [] }
+      corr.set(k, atual)
+      if (ativSN) atual.atividadeSN = { codigo: ativSN, descricao: limpa(ativSNDesc) }
+      if (indOp) atual.indOp = indOp
+      if (local) atual.localIncidencia = limpa(local)
+    }
+    if (!atual) continue
+    const n = nbsCod.replace(/\D/g, '')
+    if (n.length === 9 && !atual.nbs.includes(n)) atual.nbs.push(n)
+    if (/^\d{6}$/.test(cClass) && !atual.cClassTrib.includes(cClass)) atual.cClassTrib.push(cClass)
+  }
+  const correlacao = [...corr.values()]
+  writeFileSync(
+    join(SAIDA, 'servicosNacional.ts'),
+    `/* eslint-disable */\n// GERADO por scripts/fiscal/gerar-tabelas-fiscais.mjs em ${hoje} — não edite à mão.\n` +
+      `// Fontes: Anexo B do Sistema Nacional NFS-e (lista de serviços nacional e NBS 2.0) e Anexo VIII (RTC):\n` +
+      `// correlação item da LC 116 × NBS × atividade do Simples Nacional × indicador de operação × cClassTrib.\n\n` +
+      `export type ServicoNacional = { cTribNac: string; item: string; descricao: string; grupo: string }\n` +
+      `export type CodigoNbs = { nbs: string; formatado: string; descricao: string }\n` +
+      `export type CorrelacaoServico = {\n  item: string; nbs: string[]; atividadeSN: { codigo: string; descricao: string } | null\n` +
+      `  indOp: string | null; localIncidencia: string | null; cClassTrib: string[]\n}\n\n` +
+      `export const LISTA_SERVICOS_NACIONAL: readonly ServicoNacional[] = [\n${servicos.map((x) => '  ' + JSON.stringify(x)).join(',\n')},\n]\n\n` +
+      `export const TABELA_NBS: readonly CodigoNbs[] = [\n${nbs.map((x) => '  ' + JSON.stringify(x)).join(',\n')},\n]\n\n` +
+      `export const CORRELACAO_SERVICOS: readonly CorrelacaoServico[] = [\n${correlacao.map((x) => '  ' + JSON.stringify(x)).join(',\n')},\n]\n`,
+  )
+  console.log(`servicosNacional.ts: ${servicos.length} serviços, ${nbs.length} NBS, ${correlacao.length} itens correlacionados`)
+}

@@ -16,6 +16,7 @@ import { CST_IBS_CBS, FONTE_CCLASSTRIB } from '../lib/fiscal/dados/cclassTrib'
 import { buscarClassTrib, normalizarNcm, sugerirCestPorNcm, sugerirClassTribPorNcm, type DocumentoFiscal } from '../lib/fiscal/sugestoes'
 import { sugerirNcm } from '../lib/fiscal/sugerirNcm'
 import { consultarGtin } from '../lib/nfe/consultaGtin'
+import { buscarNbs, buscarServicosNacionais, sugestoesDoServico } from '../lib/fiscal/servicos'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -54,6 +55,14 @@ app.get('/fiscal/sugestoes/ncm/:ncm', (c) => {
 app.post('/fiscal/ncm/sugerir', zValidator('json', z.object({ descricao: z.string().trim().min(3).max(300) })), async (c) => {
   const { descricao } = c.req.valid('json')
   return c.json(await sugerirNcm(c.env, descricao))
+})
+
+// ─── Serviços (NFS-e) ───
+app.get('/fiscal/servicos/lista', (c) => c.json({ itens: buscarServicosNacionais((c.req.query('q') ?? '').slice(0, 80)) }))
+app.get('/fiscal/servicos/nbs', (c) => c.json({ itens: buscarNbs((c.req.query('q') ?? '').slice(0, 80)) }))
+app.get('/fiscal/servicos/sugestoes/:cTribNac', (c) => {
+  const r = sugestoesDoServico(c.req.param('cTribNac'))
+  return r ? c.json(r) : c.json({ error: 'Código não está na lista de serviços nacional.' }, 404)
 })
 
 app.get('/fiscal/gtin/:gtin', async (c) => {

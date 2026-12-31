@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { servicosService, type Servico, type ServicoForm } from '../../services/cadastros/servicos';
 import { fmtBRL } from '../../utils/format';
 import CurrencyInput from '../../components/common/CurrencyInput';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
 import { formatApiError } from '../../utils/helpers';
+import api from '../../services/api';
+import { ServicoFiscalCampos } from '../../components/cadastros/ServicoFiscalCampos';
+import { formatarCTribNac } from '../../services/cadastros/fiscal';
+import { camposPorRegime, type EmpresaRegime } from '../../utils/regimeTributario';
 
 const UNIDADES = ['UN', 'HR', 'DIA', 'MES', 'KM', 'SV'];
 
@@ -13,6 +17,13 @@ const EMPTY: ServicoForm = {
   descricao: '',
   unidade: 'UN',
   preco: 0,
+  cTribNac: '',
+  cTribMun: '',
+  nbs: '',
+  aliquotaIss: '',
+  issRetido: false,
+  ibsCbsCst: '',
+  cClassTrib: '',
   ativo: true,
 };
 
@@ -28,6 +39,12 @@ export function ServicosDetail() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [empresas, setEmpresas] = useState<EmpresaRegime[]>([]);
+  const simples = useMemo(() => camposPorRegime(empresas).csosn, [empresas]);
+
+  useEffect(() => {
+    api.get('/tenant/info/empresas').then((r) => setEmpresas(r.data?.empresas ?? [])).catch(() => setEmpresas([]));
+  }, []);
 
   useEffect(() => {
     if (isNew) return;
@@ -40,6 +57,13 @@ export function ServicosDetail() {
           descricao: data.descricao,
           unidade: data.unidade,
           preco: data.preco,
+          cTribNac: data.c_trib_nac ?? '',
+          cTribMun: data.c_trib_mun ?? '',
+          nbs: data.nbs ?? '',
+          aliquotaIss: data.aliquota_iss == null ? '' : String(data.aliquota_iss).replace('.', ','),
+          issRetido: data.iss_retido === 1,
+          ibsCbsCst: data.ibs_cbs_cst ?? '',
+          cClassTrib: data.c_class_trib ?? '',
           ativo: data.ativo === 1,
         });
       })
@@ -157,6 +181,11 @@ export function ServicosDetail() {
               { label: 'Unidade', value: record.unidade },
               { label: 'Descrição', value: record.descricao },
               { label: 'Preço', value: record.preco != null ? fmtBRL(record.preco) : '—' },
+              { label: 'Código de tributação nacional', value: record.c_trib_nac ? formatarCTribNac(record.c_trib_nac) : '—' },
+              { label: 'NBS', value: record.nbs || '—' },
+              { label: 'Alíquota do ISS', value: record.aliquota_iss != null ? `${String(record.aliquota_iss).replace('.', ',')}%` : '—' },
+              { label: 'ISS retido pelo tomador', value: record.iss_retido === 1 ? 'Sim (padrão)' : 'Não' },
+              { label: 'IBS/CBS (CST · cClassTrib)', value: record.c_class_trib ? `${record.ibs_cbs_cst ?? '—'} · ${record.c_class_trib}` : '—' },
               { label: 'Situação', value: record.ativo ? 'Ativo' : 'Inativo' },
             ].map(({ label, value }) => (
               <div key={label}>
@@ -236,6 +265,10 @@ export function ServicosDetail() {
                 Serviço ativo
               </label>
             </div>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
+            <ServicoFiscalCampos form={form} set={set} simples={simples} />
           </div>
 
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-700">

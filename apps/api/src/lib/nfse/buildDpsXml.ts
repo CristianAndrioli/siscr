@@ -42,6 +42,12 @@ export type BuildDpsInput = {
   cpfCnpjTomador: string
   nomeTomador: string
   cTribNac: string
+  /** Código de tributação municipal (3 dígitos), se o município usar. */
+  cTribMun?: string | null
+  /** NBS 2.0 (9 dígitos). */
+  nbs?: string | null
+  /** ISS retido pelo tomador (tpRetISSQN 2). */
+  issRetido?: boolean
   descricaoServico: string
   valorServico: number
   aliquotaIss: number
@@ -98,13 +104,18 @@ export function buildDpsXml(input: BuildDpsInput): string {
       `</toma>`
     : ''
 
-  // ME/EPP recolhe ISS no DAS: alíquota vem da parametrização do município e indTotTrib é proibido (E0712).
+  // ME/EPP recolhe ISS no DAS: a alíquota vem da parametrização do município e indTotTrib é proibido
+  // (E0712). Com ISS retido pelo tomador, a alíquota do Simples (faixa do DAS) vai na nota.
+  const retido = !!input.issRetido
+  const informaAliq = input.aliquotaIss > 0 && (!simplesMeEpp || retido)
   const tribMun =
     `<tribMun>` +
     `<tribISSQN>1</tribISSQN>` +
-    `<tpRetISSQN>1</tpRetISSQN>` +
-    (!simplesMeEpp && input.aliquotaIss > 0 ? `<pAliq>${money(input.aliquotaIss)}</pAliq>` : '') +
+    `<tpRetISSQN>${retido ? 2 : 1}</tpRetISSQN>` +
+    (informaAliq ? `<pAliq>${money(input.aliquotaIss)}</pAliq>` : '') +
     `</tribMun>`
+  const cTribMun = onlyDigits(input.cTribMun ?? '', 3)
+  const nbs = onlyDigits(input.nbs ?? '', 9)
 
   const totTrib = simplesMeEpp
     ? `<totTrib><pTotTribSN>${money(input.aliquotaIss)}</pTotTribSN></totTrib>`
@@ -134,6 +145,8 @@ export function buildDpsXml(input: BuildDpsInput): string {
     `<locPrest><cLocPrestacao>${cMun}</cLocPrestacao></locPrest>` +
     `<cServ>` +
     `<cTribNac>${input.cTribNac}</cTribNac>` +
+    (cTribMun.length === 3 ? `<cTribMun>${cTribMun}</cTribMun>` : '') +
+    (nbs.length === 9 ? `<cNBS>${nbs}</cNBS>` : '') +
     `<xDescServ>${xmlEscape(input.descricaoServico.slice(0, 2000))}</xDescServ>` +
     `</cServ>` +
     `</serv>` +

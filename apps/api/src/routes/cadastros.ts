@@ -23,6 +23,7 @@ import type {
 } from '../services/cadastros/ServicoService'
 import { gtinValido, normalizarDocumento, normalizarGtin, tipoDocumento } from '../lib/documento'
 import { classTrib, cstIbsCbs } from '../lib/fiscal/sugestoes'
+import { nbsValido, normalizarCTribNac, normalizarNbs, servicoNacional } from '../lib/fiscal/servicos'
 
 /**
  * Rotas de cadastros básicos — Pessoas, Produtos e Serviços.
@@ -252,14 +253,35 @@ app.delete('/produtos/:id', async (c) => {
 
 // ─── Serviços ───────────────────────────────────────────────────────
 
-const servicoSchema = z.object({
+const servicoBase = z.object({
   sku: z.string().optional(),
   descricao: z.string().min(2),
   unidade: z.string().default('UN'),
   preco: z.number().nonnegative(),
+  // Fiscal (NFS-e): códigos das tabelas oficiais do Sistema Nacional NFS-e.
+  cTribNac: z.preprocess((v) => (v === '' || v == null ? null : normalizarCTribNac(String(v))), z.string().regex(/^\d{6}$/, 'Código de tributação nacional com 6 dígitos.').nullable().optional()),
+  cTribMun: z.preprocess((v) => (v === '' || v == null ? null : String(v).replace(/\D/g, '')), z.string().regex(/^\d{3}$/, 'Código de tributação municipal com 3 dígitos.').nullable().optional()),
+  nbs: z.preprocess((v) => (v === '' || v == null ? null : normalizarNbs(String(v))), z.string().regex(/^\d{9}$/, 'NBS com 9 dígitos.').nullable().optional()),
+  aliquotaIss: numeroOpcional(z.number().min(0).max(5)),
+  issRetido: z.preprocess((v) => (v === '' || v == null ? null : v === true || v === 1 || v === '1' ? 1 : 0), z.number().int().min(0).max(1).nullable().optional()),
+  ibsCbsCst: z.preprocess((v) => (v === '' || v == null ? null : String(v).replace(/\D/g, '').padStart(3, '0')), z.string().regex(/^\d{3}$/).nullable().optional()),
+  cClassTrib: z.preprocess((v) => (v === '' || v == null ? null : String(v).replace(/\D/g, '').padStart(6, '0')), z.string().regex(/^\d{6}$/).nullable().optional()),
   ativo: z.boolean().default(true),
   empresaId: z.string().uuid().optional(),
 })
+
+function validarServicoFiscal(p: { cTribNac?: string | null; nbs?: string | null; ibsCbsCst?: string | null; cClassTrib?: string | null }, ctx: z.RefinementCtx) {
+  if (p.cTribNac && !servicoNacional(p.cTribNac)) ctx.addIssue({ code: 'custom', path: ['cTribNac'], message: `Código ${p.cTribNac} não está na lista de serviços nacional.` })
+  if (p.nbs && !nbsValido(p.nbs)) ctx.addIssue({ code: 'custom', path: ['nbs'], message: `NBS ${p.nbs} não existe na tabela NBS 2.0.` })
+  if (p.ibsCbsCst && !cstIbsCbs(p.ibsCbsCst)) ctx.addIssue({ code: 'custom', path: ['ibsCbsCst'], message: `CST do IBS/CBS ${p.ibsCbsCst} não existe na tabela oficial.` })
+  if (p.cClassTrib) {
+    const c = classTrib(p.cClassTrib)
+    if (!c) ctx.addIssue({ code: 'custom', path: ['cClassTrib'], message: `cClassTrib ${p.cClassTrib} não existe na tabela oficial.` })
+    else if (p.ibsCbsCst && c.cst !== p.ibsCbsCst) ctx.addIssue({ code: 'custom', path: ['cClassTrib'], message: `cClassTrib ${p.cClassTrib} é do CST ${c.cst}, não do ${p.ibsCbsCst}.` })
+    else if (!c.nfse) ctx.addIssue({ code: 'custom', path: ['cClassTrib'], message: `cClassTrib ${p.cClassTrib} não é aceito na NFS-e.` })
+  }
+}
+const servicoSchema = servicoBase.superRefine(validarServicoFiscal)
 
 app.get('/servicos', async (c) => {
   const tenant = c.get('tenant')
@@ -292,7 +314,7 @@ app.get('/servicos/:id', async (c) => {
   return c.json(row)
 })
 
-app.put('/servicos/:id', zValidator('json', servicoSchema.partial()), async (c) => {
+app.put('/servicos/:id', zValidator('json', servicoBase.partial().superRefine(validarServicoFiscal)), async (c) => {
   const tenant = c.get('tenant')
   const data = c.req.valid('json') as ServicoUpdateInput
   const svc = createServicoService(c.env.DB_SHARED, tenant.tenantId)
