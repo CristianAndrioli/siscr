@@ -53,7 +53,20 @@ function decodificar(s: string): string {
   return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
 }
 
-export function parseRetConsGtin(xml: string, gtinConsultado: string): ResultadoGtin {
+/**
+ * O SVRS devolve o retConsGTIN como texto dentro do ccgConsGTINResult (escapado: "&lt;cStat&gt;")
+ * ou em CDATA. Desfaz isso para ler as tags normalmente.
+ */
+export function desembrulharRetorno(xml: string): string {
+  if (/<(?:[\w.-]+:)?retConsGTIN\b/i.test(xml)) return xml
+  const cdata = xml.match(/<!\[CDATA\[([\s\S]*?)\]\]>/)?.[1]
+  if (cdata && /retConsGTIN/i.test(cdata)) return cdata
+  if (/&lt;(?:[\w.-]+:)?retConsGTIN\b/i.test(xml)) return decodificar(xml)
+  return xml
+}
+
+export function parseRetConsGtin(xmlBruto: string, gtinConsultado: string): ResultadoGtin {
+  const xml = desembrulharRetorno(xmlBruto)
   const ret = xml.match(/<(?:[\w.-]+:)?retConsGTIN\b[\s\S]*?<\/(?:[\w.-]+:)?retConsGTIN>/i)?.[0] ?? xml
   const cStat = tag(ret, 'cStat') ?? ''
   const cest = [...ret.matchAll(/<(?:[\w.-]+:)?CEST>\s*(\d{7})\s*<\//gi)].map((m) => m[1]!)
@@ -110,8 +123,9 @@ export async function consultarGtin(
     cert,
     contentType: `application/soap+xml; charset=utf-8; action="${NS_WSDL}/ccgConsGTIN"`,
   })
-  if (!/<(?:[\w.-]+:)?cStat\b/.test(res.text)) {
-    throw new Error(`Falha na consulta de GTIN: HTTP ${res.status}. ${res.text.slice(0, 240)}`)
+  if (!/<(?:[\w.-]+:)?cStat\b/.test(desembrulharRetorno(res.text))) {
+    const motivo = res.text.match(/<(?:[\w.-]+:)?(?:Text|faultstring)\b[^>]*>([\s\S]*?)</i)?.[1]
+    throw new Error(`A SEFAZ não devolveu o resultado da consulta de GTIN (HTTP ${res.status})${motivo ? `: ${decodificar(motivo).trim().slice(0, 200)}` : '.'}`)
   }
   const r = parseRetConsGtin(res.text, gtin)
   // Só guarda respostas definitivas sobre o GTIN (não erros de certificado/serviço).

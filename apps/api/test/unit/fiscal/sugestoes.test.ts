@@ -109,3 +109,18 @@ describe('consulta de GTIN (NT 2022.001)', () => {
     expect(parseRetConsGtin('<html>erro</html>', '7891000315507')).toMatchObject({ cStat: '', encontrado: false })
   })
 })
+
+describe('retorno real do SVRS (retConsGTIN escapado no ccgConsGTINResult)', () => {
+  it('lê o resultado escapado e em CDATA', async () => {
+    const { parseRetConsGtin } = await import('../../../src/lib/nfe/consultaGtin')
+    const ret = '<retConsGTIN versao="1.00" xmlns="http://www.portalfiscal.inf.br/nfe"><verAplic>RS20220511</verAplic><cStat>9490</cStat><xMotivo>Consulta realizada com sucesso</xMotivo><dhResp>2026-12-31T15:40:12-03:00</dhResp><GTIN>7891150081321</GTIN><tpGTIN>13</tpGTIN><xProd>SABAO EM PO &amp; AMACIANTE</xProd><NCM>34022000</NCM></retConsGTIN>'
+    const escapado = ret.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const soap = (corpo: string) =>
+      `<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://www.w3.org/2003/05/soap-envelope"><soap:Body><ccgConsGTINResponse xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/ccgConsGtin"><ccgConsGTINResult>${corpo}</ccgConsGTINResult></ccgConsGTINResponse></soap:Body></soap:Envelope>`
+    for (const corpo of [escapado, `<![CDATA[${ret}]]>`]) {
+      expect(parseRetConsGtin(soap(corpo), '7891150081321')).toMatchObject({
+        cStat: '9490', encontrado: true, gtin: '7891150081321', ncm: '34022000', descricao: 'SABAO EM PO & AMACIANTE', cest: [],
+      })
+    }
+  })
+})
