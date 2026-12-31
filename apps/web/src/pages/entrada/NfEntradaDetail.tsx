@@ -9,6 +9,8 @@ import { fmtBRL, fmtDate } from '../../utils/format';
 import { formatApiError } from '../../utils/helpers';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
 import { DevolucaoModal } from '../../components/faturamento/DevolucaoModal';
+import { DevolucoesTab } from '../../components/faturamento/DevolucoesTab';
+import { resumoDevolucoes, type ResumoDevolucoes } from '../../services/devolucaoService';
 
 interface EmpresaRow { id: string; razao_social: string }
 interface FilialRow { id: string; nome: string; empresa_id: string }
@@ -59,6 +61,8 @@ export default function NfEntradaDetail() {
   const [data, setData] = useState<Record<string, unknown> | null>(null);
   const [gerando, setGerando] = useState(false);
   const [devolvendo, setDevolvendo] = useState(false);
+  const [aba, setAba] = useState<'nota' | 'devolucoes'>('nota');
+  const [resumoDev, setResumoDev] = useState<ResumoDevolucoes | null>(null);
   const [vincBusy, setVincBusy] = useState(false);
   const [fornecedorIdRead, setFornecedorIdRead] = useState('');
   const [fornecedorNomeRead, setFornecedorNomeRead] = useState('');
@@ -119,6 +123,18 @@ export default function NfEntradaDetail() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Devoluções feitas a partir desta entrada (a aba só aparece quando existe ao menos uma).
+  useEffect(() => {
+    if (isNew || !id || !data) return;
+    let vivo = true;
+    resumoDevolucoes('compra', id)
+      .then((r) => vivo && setResumoDev(r))
+      .catch(() => vivo && setResumoDev(null));
+    return () => {
+      vivo = false;
+    };
+  }, [id, isNew, data]);
 
   // Pedidos abertos do fornecedor (para vínculo).
   useEffect(() => {
@@ -712,58 +728,173 @@ export default function NfEntradaDetail() {
         </div>
       </div>
 
-      {!isManual && data.assinatura_valida === 0 && (
-        <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
-          Assinatura digital não validada ou ausente no arquivo — confira o XML antes de usar em produção.
+      {(resumoDev?.devolucoes.length ?? 0) > 0 && (
+        <div className="flex gap-1 border-b border-slate-200 dark:border-slate-800" role="tablist">
+          {([['nota', 'Nota'], ['devolucoes', `Devoluções (${resumoDev!.devolucoes.length})`]] as const).map(([k, rotulo]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={aba === k}
+              onClick={() => setAba(k)}
+              className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${aba === k ? 'border-brand-600 text-brand-700 dark:text-brand-300' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+            >
+              {rotulo}
+            </button>
+          ))}
         </div>
       )}
 
-      {!temFornecedor && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
-          <h2 className="font-semibold text-slate-800 dark:text-slate-100">Vincular fornecedor</h2>
-          <p className="text-sm text-slate-500">
-            Não encontramos cadastro de fornecedor com o CNPJ{' '}
-            <strong>{String(data.emitente_cnpj)}</strong>. Busque abaixo ou cadastre em Pessoas.
-          </p>
-          <PessoaBusca
-            tipoCadastro="fornecedor"
-            value={fornecedorIdRead}
-            displayValue={fornecedorNomeRead}
-            onChange={(fid, nome) => {
-              setFornecedorIdRead(fid);
-              setFornecedorNomeRead(nome);
-            }}
-          />
-          <button
-            type="button"
-            disabled={vincBusy || !fornecedorIdRead}
-            onClick={vincularFornecedor}
-            className="px-4 py-2 rounded-lg bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 text-sm font-medium disabled:opacity-50"
-          >
-            {vincBusy ? 'Salvando…' : 'Salvar vínculo'}
-          </button>
-        </div>
+      {aba === 'devolucoes' && resumoDev && resumoDev.devolucoes.length > 0 && (
+        <DevolucoesTab resumo={resumoDev} podeDevolver={podeDevolver} onNovaDevolucao={() => setDevolvendo(true)} />
       )}
 
-      {!isManual && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
+      {(aba === 'nota' || !resumoDev?.devolucoes.length) && (
+        <>
+          {!isManual && data.assinatura_valida === 0 && (
+            <div className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+              Assinatura digital não validada ou ausente no arquivo — confira o XML antes de usar em produção.
+            </div>
+          )}
+
+          {!temFornecedor && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+              <h2 className="font-semibold text-slate-800 dark:text-slate-100">Vincular fornecedor</h2>
+              <p className="text-sm text-slate-500">
+                Não encontramos cadastro de fornecedor com o CNPJ{' '}
+                <strong>{String(data.emitente_cnpj)}</strong>. Busque abaixo ou cadastre em Pessoas.
+              </p>
+              <PessoaBusca
+                tipoCadastro="fornecedor"
+                value={fornecedorIdRead}
+                displayValue={fornecedorNomeRead}
+                onChange={(fid, nome) => {
+                  setFornecedorIdRead(fid);
+                  setFornecedorNomeRead(nome);
+                }}
+              />
+              <button
+                type="button"
+                disabled={vincBusy || !fornecedorIdRead}
+                onClick={vincularFornecedor}
+                className="px-4 py-2 rounded-lg bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 text-sm font-medium disabled:opacity-50"
+              >
+                {vincBusy ? 'Salvando…' : 'Salvar vínculo'}
+              </button>
+            </div>
+          )}
+
+          {!isManual && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-medium text-amber-900 dark:text-amber-100">Devolução ao fornecedor</p>
+                <p className="text-sm text-amber-800/90 dark:text-amber-200/90">
+                  {temFornecedor
+                    ? 'Emite a NF-e de devolução referenciando esta nota, com os impostos do XML na proporção da quantidade devolvida.'
+                    : 'Vincule o fornecedor acima para poder devolver.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={!podeDevolver}
+                onClick={() => setDevolvendo(true)}
+                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium disabled:opacity-50"
+              >
+                Devolver ao fornecedor
+              </button>
+            </div>
+          )}
+
+          {podeGerarCp && (
+            <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-medium text-emerald-900 dark:text-emerald-100">Contas a pagar</p>
+                <p className="text-sm text-emerald-800/90 dark:text-emerald-200/90">
+                  Gera títulos a partir das duplicatas{isManual ? '' : ' do XML'} (ou um único título com o
+                  total, se não houver cobrança).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={gerando}
+                onClick={gerarCp}
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-50"
+              >
+                {gerando ? 'Gerando…' : 'Gerar contas a pagar'}
+              </button>
+            </div>
+          )}
+
+          {contas.length > 0 && (
+            <div>
+              <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Títulos vinculados</h2>
+              <ul className="space-y-2">
+                {contas.map((c) => (
+                  <li key={c.id}>
+                    <Link
+                      to={`/financeiro/contas-pagar/${c.id}`}
+                      className="flex justify-between gap-4 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                    >
+                      <span className="text-sm text-slate-700 dark:text-slate-200">{c.descricao}</span>
+                      <span className="text-sm tabular-nums">
+                        {fmtBRL(c.valor)} · {fmtDate(c.vencimento)} · {c.status}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div>
-            <p className="font-medium text-amber-900 dark:text-amber-100">Devolução ao fornecedor</p>
-            <p className="text-sm text-amber-800/90 dark:text-amber-200/90">
-              {temFornecedor
-                ? 'Emite a NF-e de devolução referenciando esta nota, com os impostos do XML na proporção da quantidade devolvida.'
-                : 'Vincule o fornecedor acima para poder devolver.'}
-            </p>
+            <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Itens</h2>
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <table className="min-w-full text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2">Descrição</th>
+                    <th className="px-3 py-2">Produto</th>
+                    <th className="px-3 py-2">CFOP</th>
+                    <th className="px-3 py-2 text-right">Qtd</th>
+                    <th className="px-3 py-2 text-right">Valor</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {itensRead.map((it, i) => (
+                    <tr key={i}>
+                      <td className="px-3 py-2">
+                        <div>{it.descricao}</div>
+                        {it.cProd && <div className="text-xs text-slate-500">cProd: {it.cProd}</div>}
+                      </td>
+                      <td className="px-3 py-2 text-xs">
+                        {it.produto_id ? (
+                          <span>
+                            <Link
+                              to={`/cadastros/produtos/${it.produto_id}`}
+                              className="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+                            >
+                              Abrir cadastro
+                            </Link>
+                            {it.criado_no_import && (
+                              <span className="ml-1 text-emerald-600 dark:text-emerald-400">
+                                (criado na importação)
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-3 py-2 font-mono text-xs">{it.cfop ?? '—'}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{it.quantidade}</td>
+                      <td className="px-3 py-2 text-right tabular-nums">{fmtBRL(it.valorTotal)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-          <button
-            type="button"
-            disabled={!podeDevolver}
-            onClick={() => setDevolvendo(true)}
-            className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium disabled:opacity-50"
-          >
-            Devolver ao fornecedor
-          </button>
-        </div>
+        </>
       )}
 
       {devolvendo && id && (
@@ -777,96 +908,6 @@ export default function NfEntradaDetail() {
           }}
         />
       )}
-
-      {podeGerarCp && (
-        <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="font-medium text-emerald-900 dark:text-emerald-100">Contas a pagar</p>
-            <p className="text-sm text-emerald-800/90 dark:text-emerald-200/90">
-              Gera títulos a partir das duplicatas{isManual ? '' : ' do XML'} (ou um único título com o
-              total, se não houver cobrança).
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={gerando}
-            onClick={gerarCp}
-            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-50"
-          >
-            {gerando ? 'Gerando…' : 'Gerar contas a pagar'}
-          </button>
-        </div>
-      )}
-
-      {contas.length > 0 && (
-        <div>
-          <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Títulos vinculados</h2>
-          <ul className="space-y-2">
-            {contas.map((c) => (
-              <li key={c.id}>
-                <Link
-                  to={`/financeiro/contas-pagar/${c.id}`}
-                  className="flex justify-between gap-4 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                >
-                  <span className="text-sm text-slate-700 dark:text-slate-200">{c.descricao}</span>
-                  <span className="text-sm tabular-nums">
-                    {fmtBRL(c.valor)} · {fmtDate(c.vencimento)} · {c.status}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div>
-        <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Itens</h2>
-        <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-          <table className="min-w-full text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-3 py-2">Descrição</th>
-                <th className="px-3 py-2">Produto</th>
-                <th className="px-3 py-2">CFOP</th>
-                <th className="px-3 py-2 text-right">Qtd</th>
-                <th className="px-3 py-2 text-right">Valor</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {itensRead.map((it, i) => (
-                <tr key={i}>
-                  <td className="px-3 py-2">
-                    <div>{it.descricao}</div>
-                    {it.cProd && <div className="text-xs text-slate-500">cProd: {it.cProd}</div>}
-                  </td>
-                  <td className="px-3 py-2 text-xs">
-                    {it.produto_id ? (
-                      <span>
-                        <Link
-                          to={`/cadastros/produtos/${it.produto_id}`}
-                          className="text-brand-600 dark:text-brand-400 hover:underline font-medium"
-                        >
-                          Abrir cadastro
-                        </Link>
-                        {it.criado_no_import && (
-                          <span className="ml-1 text-emerald-600 dark:text-emerald-400">
-                            (criado na importação)
-                          </span>
-                        )}
-                      </span>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="px-3 py-2 font-mono text-xs">{it.cfop ?? '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{it.quantidade}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{fmtBRL(it.valorTotal)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   );
 }

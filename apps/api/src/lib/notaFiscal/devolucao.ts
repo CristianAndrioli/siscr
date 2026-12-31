@@ -200,6 +200,86 @@ export async function saldoDevolucao(env: Env, tenantId: string, tipo: TipoDevol
   }
 }
 
+export type ResumoDevolucoes = {
+  devolucoes: {
+    id: string
+    numero: number | null
+    serie: string | null
+    status: string
+    valor_total: number
+    created_at: string
+    data_autorizacao: string | null
+    chave_acesso: string | null
+    itens: number
+  }[]
+  itens: { nItem: number; descricao: string; unidade: string; quantidade: number; devolvido: number; emAndamento: number; saldo: number }[]
+}
+
+/**
+ * Devoluções feitas a partir de uma nota (aba "Devoluções"): cada NF-e de devolução e o saldo por item.
+ * Só lê o banco (não exige XML nem as condições de criar uma devolução nova).
+ *   devolvido   = em devoluções autorizadas
+ *   emAndamento = em devoluções ainda não autorizadas (rascunho / XML gerado), que já reservam o saldo
+ */
+export async function resumoDevolucoes(env: Env, tenantId: string, tipo: TipoDevolucao, origemId: string): Promise<ResumoDevolucoes> {
+  const db = env.DB_SHARED
+  let origem: { nItem: number; descricao: string; unidade: string; quantidade: number }[]
+  if (tipo === 'compra') {
+    const e = await db.prepare('SELECT itens_json FROM nf_entradas WHERE id = ? AND tenant_id = ?').bind(origemId, tenantId).first<{ itens_json: string | null }>()
+    if (!e) throw new NotaCicloError('Nota de entrada não encontrada.', 404)
+    let lista: { nItem?: number; descricao?: string; unidade?: string; quantidade?: number }[] = []
+    try {
+      lista = JSON.parse(e.itens_json ?? '[]')
+    } catch {
+      lista = []
+    }
+    origem = lista.map((it, i) => ({ nItem: Number(it.nItem) || i + 1, descricao: String(it.descricao ?? ''), unidade: String(it.unidade ?? 'UN'), quantidade: Number(it.quantidade) || 0 }))
+  } else {
+    const n = await db.prepare("SELECT id FROM notas_fiscais WHERE id = ? AND tenant_id = ? AND tipo = 'nfe'").bind(origemId, tenantId).first()
+    if (!n) throw new NotaCicloError('NF-e de venda não encontrada.', 404)
+    const { results } = await db
+      .prepare('SELECT descricao, unidade, quantidade FROM nota_fiscal_itens WHERE nota_fiscal_id = ? ORDER BY created_at')
+      .bind(origemId)
+      .all<{ descricao: string; unidade: string | null; quantidade: number }>()
+    origem = (results ?? []).map((r, i) => ({ nItem: i + 1, descricao: r.descricao, unidade: r.unidade || 'UN', quantidade: Number(r.quantidade) || 0 }))
+  }
+
+  const { results: somas } = await db
+    .prepare(
+      `SELECT ni.origem_n_item AS n,
+              SUM(CASE WHEN nf.status IN ('autorizada', 'emitida') THEN ni.quantidade ELSE 0 END) AS devolvido,
+              SUM(CASE WHEN nf.status IN ('autorizada', 'emitida') THEN 0 ELSE ni.quantidade END) AS andamento
+       FROM nota_fiscal_itens ni JOIN notas_fiscais nf ON nf.id = ni.nota_fiscal_id
+       WHERE nf.tenant_id = ? AND nf.devolucao_origem_id = ? AND nf.finalidade = 4 AND nf.status NOT IN ('cancelada', 'inutilizada')
+       GROUP BY ni.origem_n_item`,
+    )
+    .bind(tenantId, origemId)
+    .all<{ n: number; devolvido: number; andamento: number }>()
+  const por = new Map((somas ?? []).map((r) => [Number(r.n), r]))
+  const q4 = (n: number) => Math.round(n * 10000) / 10000
+
+  const { results: devolucoes } = await db
+    .prepare(
+      `SELECT nf.id, nf.numero, nf.serie, nf.status, nf.valor_total, nf.created_at, nf.data_autorizacao, nf.chave_acesso,
+              (SELECT COUNT(*) FROM nota_fiscal_itens ni WHERE ni.nota_fiscal_id = nf.id) AS itens
+       FROM notas_fiscais nf
+       WHERE nf.tenant_id = ? AND nf.devolucao_origem_id = ? AND nf.finalidade = 4
+       ORDER BY nf.created_at`,
+    )
+    .bind(tenantId, origemId)
+    .all<ResumoDevolucoes['devolucoes'][number]>()
+
+  return {
+    devolucoes: devolucoes ?? [],
+    itens: origem.map((o) => {
+      const r = por.get(o.nItem)
+      const devolvido = q4(Number(r?.devolvido ?? 0))
+      const emAndamento = q4(Number(r?.andamento ?? 0))
+      return { ...o, devolvido, emAndamento, saldo: Math.max(0, q4(o.quantidade - devolvido - emAndamento)) }
+    }),
+  }
+}
+
 export type PedidoDevolucao = {
   tipo: TipoDevolucao
   origemId: string

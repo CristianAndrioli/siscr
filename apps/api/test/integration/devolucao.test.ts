@@ -99,8 +99,16 @@ describe('devolução de compra (ao fornecedor)', () => {
   it('autorizada: saída do estoque e abatimento da conta a pagar; cancelada: tudo volta', async () => {
     sefaz()
     const e = await importarEntrada()
+    const resumo = async () => (await t.api('GET', `${FAT}/devolucoes/compra/${e.id}/resumo`)).body
+    expect((await resumo()).devolucoes).toEqual([])
     const dev = await t.api('POST', `${FAT}/devolucoes`, { tipo: 'compra', origemId: e.id, itens: [{ nItem: 1, quantidade: 4 }], motivo: 'Peças com defeito' })
+    // Rascunho já reserva o saldo ("em andamento").
+    expect((await resumo()).itens[0]).toMatchObject({ nItem: 1, descricao: 'PARAFUSO SEXTAVADO 10MM', quantidade: 10, devolvido: 0, emAndamento: 4, saldo: 6 })
     const { tx, xml } = await emitir(dev.body.id)
+    const r1 = await resumo()
+    expect(r1.devolucoes).toHaveLength(1)
+    expect(r1.devolucoes[0]).toMatchObject({ id: dev.body.id, status: 'emitida', valor_total: 50, itens: 1 })
+    expect(r1.itens.map((i: { devolvido: number; emAndamento: number; saldo: number }) => [i.devolvido, i.emAndamento, i.saldo])).toEqual([[4, 0, 6], [0, 0, 4]])
 
     expect(tag(xml, 'finNFe')).toBe('4')
     expect(tag(xml, 'tpNF')).toBe('1')
@@ -118,6 +126,9 @@ describe('devolução de compra (ao fornecedor)', () => {
     await cancelar(dev.body.id)
     expect(await estoque(e.produtos[0]!)).toBe(10)
     expect(await pagar(e.id)).toEqual([[70.25, 'pendente'], [70.25, 'pendente']])
+    const r2 = await resumo()
+    expect(r2.devolucoes[0].status).toBe('cancelada') // continua listada, mas não consome saldo
+    expect(r2.itens[0]).toMatchObject({ devolvido: 0, emAndamento: 0, saldo: 10 })
     expect((await t.api('GET', `${FAT}/devolucoes/compra/${e.id}`)).body.itens[0].saldo).toBe(10)
   })
 
@@ -180,6 +191,8 @@ describe('devolução de venda (cliente não contribuinte)', () => {
     expect(await estoque(v.produto)).toBe(antes + 1)
     expect(await receber(v.id)).toEqual([[1550, 'pendente'], [1500, 'pendente']])
 
+    const rv = (await t.api('GET', `${FAT}/devolucoes/venda/${v.id}/resumo`)).body
+    expect(rv.itens.map((i: { descricao: string; devolvido: number; saldo: number }) => [i.descricao, i.devolvido, i.saldo])).toEqual([['Notebook', 0, 1], ['Mouse', 1, 1]])
     await cancelar(dev.body.id)
     expect(await estoque(v.produto)).toBe(antes)
     expect(await receber(v.id)).toEqual([[1550, 'pendente'], [1550, 'pendente']])
@@ -202,6 +215,9 @@ describe('devolução de venda (cliente não contribuinte)', () => {
     const cliente = await t.criarPessoa()
     const r = await t.api('POST', `${FAT}/notas`, { tipo: 'nfe', destinatarioId: cliente, itens: [{ descricao: 'X', quantidade: 1, valorUnitario: 10, ncm: '84713012', cfop: '5102' }] })
     expect((await t.api('GET', `${FAT}/devolucoes/venda/${r.body.id}`)).body.error).toMatch(/autorizada/)
+    // O resumo (aba) não exige as condições de criar: só lista o que existe.
+    expect((await t.api('GET', `${FAT}/devolucoes/venda/${r.body.id}/resumo`)).body).toMatchObject({ devolucoes: [], itens: [{ nItem: 1, saldo: 1 }] })
+    expect((await t.api('GET', `${FAT}/devolucoes/compra/${crypto.randomUUID()}/resumo`)).status).toBe(404)
     sefaz()
     const v = await vendaAutorizada()
     const dest = await t.env.DB_SHARED.prepare('SELECT destinatario_id FROM notas_fiscais WHERE id = ?').bind(v.id).first<{ destinatario_id: string }>()

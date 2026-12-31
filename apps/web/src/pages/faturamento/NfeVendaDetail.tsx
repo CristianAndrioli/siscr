@@ -24,6 +24,8 @@ import {
   type CondicaoPagamentoForm,
 } from '../../components/faturamento/NotaCicloModals';
 import { DevolucaoModal } from '../../components/faturamento/DevolucaoModal';
+import { DevolucoesTab } from '../../components/faturamento/DevolucoesTab';
+import { resumoDevolucoes, type ResumoDevolucoes } from '../../services/devolucaoService';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
 import { baixarBlob } from '../../utils/arquivo';
 
@@ -86,6 +88,7 @@ export default function NfeVendaDetail() {
   const [finLoading, setFinLoading] = useState(false);
 
   const [modal, setModal] = useState<'faturar' | 'cancel' | 'email' | 'transmitir' | 'devolucao' | null>(null);
+  const [resumoDev, setResumoDev] = useState<ResumoDevolucoes | null>(null);
   const [busyConsulta, setBusyConsulta] = useState(false);
   const [saving, setSaving] = useState(false);
   const [faturarSteps, setFaturarSteps] = useState<FaturarStep[]>([]);
@@ -886,8 +889,19 @@ export default function NfeVendaDetail() {
       </div>
     );
 
+    const devolucoes = resumoDev?.devolucoes.length ?? 0;
     return [
       { id: 'detalhes', label: 'Detalhes', content: detalhes },
+      ...(devolucoes > 0 && resumoDev
+        ? [
+            {
+              id: 'devolucoes',
+              label: 'Devoluções',
+              count: devolucoes,
+              content: <DevolucoesTab resumo={resumoDev} podeDevolver={podeDevolver} onNovaDevolucao={() => setModal('devolucao')} />,
+            },
+          ]
+        : []),
       {
         id: 'financeiro',
         label: 'Financeiro',
@@ -918,6 +932,22 @@ export default function NfeVendaDetail() {
   useEffect(() => {
     if (nota?.id) void loadFinanceiro();
   }, [nota?.id, loadFinanceiro]);
+
+  // Devoluções desta venda (a aba só aparece quando existe ao menos uma).
+  const ehVendaAutorizada = Boolean(nota?.protocolo_autorizacao) && Number(nota?.finalidade ?? 1) !== 4;
+  useEffect(() => {
+    if (!nota?.id || !ehVendaAutorizada) {
+      setResumoDev(null);
+      return;
+    }
+    let vivo = true;
+    resumoDevolucoes('venda', nota.id)
+      .then((r) => vivo && setResumoDev(r))
+      .catch(() => vivo && setResumoDev(null));
+    return () => {
+      vivo = false;
+    };
+  }, [nota?.id, nota?.status, ehVendaAutorizada]);
 
   if (loading) {
     return (

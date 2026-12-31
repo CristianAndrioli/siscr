@@ -39,3 +39,24 @@ export async function criarDevolucao(payload: {
   const res = await api.post(`${BASE}/devolucoes`, payload);
   return res.data as { id: string; numero: number };
 }
+
+export interface ResumoDevolucoes {
+  devolucoes: {
+    id: string;
+    numero: number | null;
+    serie: string | null;
+    status: string;
+    valor_total: number;
+    created_at: string;
+    data_autorizacao: string | null;
+    chave_acesso: string | null;
+    itens: number;
+  }[];
+  itens: { nItem: number; descricao: string; unidade: string; quantidade: number; devolvido: number; emAndamento: number; saldo: number }[];
+}
+
+/** Devoluções já feitas a partir da nota e o saldo por item (aba "Devoluções"). */
+export async function resumoDevolucoes(tipo: TipoDevolucao, origemId: string): Promise<ResumoDevolucoes> {
+  const res = await api.get(`${BASE}/devolucoes/${tipo}/${origemId}/resumo`);
+  return res.data as ResumoDevolucoes;
+}

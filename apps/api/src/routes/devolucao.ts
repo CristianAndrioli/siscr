@@ -1,6 +1,7 @@
 /**
  * Devolução de mercadoria (NF-e finNFe 4), montada em /api/tenant/faturamento:
- *   GET  /devolucoes/:tipo/:origemId  saldo devolvível por item e devoluções já feitas
+ *   GET  /devolucoes/:tipo/:origemId         saldo devolvível por item (lê o XML; para criar uma devolução)
+ *   GET  /devolucoes/:tipo/:origemId/resumo  devoluções já feitas e saldo por item (aba "Devoluções")
  *   POST /devolucoes                  cria a NF-e de devolução em rascunho
  * tipo = compra (origem: nf_entradas) | venda (origem: NF-e de venda autorizada).
  */
@@ -10,7 +11,7 @@ import { z } from 'zod'
 import type { Env } from '../index'
 import { auditUserId } from '../lib/audit'
 import { NotaCicloError } from '../lib/notaFiscal/ciclo'
-import { criarNotaDevolucao, saldoDevolucao } from '../lib/notaFiscal/devolucao'
+import { criarNotaDevolucao, resumoDevolucoes, saldoDevolucao } from '../lib/notaFiscal/devolucao'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -44,6 +45,16 @@ app.get('/devolucoes/:tipo/:origemId', async (c) => {
   if (!tipo.success) return c.json({ error: 'Tipo de devolução inválido (compra ou venda).' }, 400)
   try {
     return c.json(await saldoDevolucao(c.env, c.get('tenant').tenantId, tipo.data, c.req.param('origemId')))
+  } catch (e) {
+    return erro(c, e)
+  }
+})
+
+app.get('/devolucoes/:tipo/:origemId/resumo', async (c) => {
+  const tipo = tipoSchema.safeParse(c.req.param('tipo'))
+  if (!tipo.success) return c.json({ error: 'Tipo de devolução inválido (compra ou venda).' }, 400)
+  try {
+    return c.json(await resumoDevolucoes(c.env, c.get('tenant').tenantId, tipo.data, c.req.param('origemId')))
   } catch (e) {
     return erro(c, e)
   }
