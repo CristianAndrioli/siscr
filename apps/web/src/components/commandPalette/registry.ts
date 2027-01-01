@@ -144,9 +144,9 @@ export const COMMAND_PALETTE_ITEMS: CommandPaletteItem[] = [
   },
   {
     id: 'ent-dfe',
-    title: 'Distribuição DFe (NF-e destinadas)',
+    title: 'Notas recebidas (NF-e destinadas, manifestação)',
     path: '/entrada/dfe',
-    keywords: ['sefaz', 'monitor nfe', 'nsu', 'notas destinadas', 'download automático'],
+    keywords: ['sefaz', 'monitor nfe', 'nsu', 'notas destinadas', 'download automático', 'distribuição dfe', 'manifestação do destinatário', 'ciência da operação', 'confirmar operação'],
     module: 'faturamento',
   },
   {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import * as entradaService from '../../services/entradaService';
 import { fmtBRL, fmtDate } from '../../utils/format';
@@ -68,6 +68,11 @@ const CRIAR = '__criar__';
 
 export default function NfEntradaWizardPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  /** Nota recebida pela Distribuição DF-e (?dfe=id&empresaId=): o XML vem da Sefaz, sem upload. */
+  const dfeId = searchParams.get('dfe');
+  const autoAnalisar = useRef(Boolean(dfeId));
+  const [dfeCarregando, setDfeCarregando] = useState(Boolean(dfeId));
   const { reportError } = useErrorNotification();
   const [step, setStep] = useState(0);
   const [empresas, setEmpresas] = useState<EmpresaRow[]>([]);
@@ -190,6 +195,29 @@ export default function NfEntradaWizardPage() {
       setPreviewLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!dfeId) return;
+    const emp = searchParams.get('empresaId');
+    if (emp) setEmpresaId(emp);
+    entradaService
+      .dfeNotaXmlArquivo(dfeId)
+      .then((f) => setFile(f))
+      .catch(() => {
+        autoAnalisar.current = false;
+        setError('Não foi possível carregar o XML da nota recebida.');
+      })
+      .finally(() => setDfeCarregando(false));
+  }, [dfeId, searchParams]);
+
+  // Com o XML da nota recebida e a empresa definidos, já analisa (sem pedir upload).
+  useEffect(() => {
+    if (autoAnalisar.current && file && empresaId && step === 0) {
+      autoAnalisar.current = false;
+      void handlePreview();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [file, empresaId, step]);
 
   const vinculosValidos = useMemo(() => {
     if (!preview) return false;
@@ -424,15 +452,21 @@ export default function NfEntradaWizardPage() {
                 </select>
               </label>
             </div>
-            <label className="block">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Arquivo XML (NF-e autorizada)</span>
-              <input
-                type="file"
-                accept=".xml,application/xml,text/xml"
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                className="mt-1 block w-full text-sm text-slate-600 dark:text-slate-400"
-              />
-            </label>
+            {dfeId ? (
+              <p className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 px-3 py-2 text-sm text-sky-800 dark:text-sky-300">
+                {dfeCarregando ? 'Carregando o XML da nota recebida…' : `XML da nota recebida pela Sefaz${file ? ` (${file.name})` : ''}.`}
+              </p>
+            ) : (
+              <label className="block">
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Arquivo XML (NF-e autorizada)</span>
+                <input
+                  type="file"
+                  accept=".xml,application/xml,text/xml"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  className="mt-1 block w-full text-sm text-slate-600 dark:text-slate-400"
+                />
+              </label>
+            )}
             <button
               type="button"
               disabled={previewLoading || !file}

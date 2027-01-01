@@ -65,17 +65,35 @@ resumos de NF-e (`resNFe`), XMLs completos (`procNFe`) e eventos. É o que alime
 
 ```
 apps/api/src/lib/dfe/
-  distribuicaoDfe.ts   — monta distDFeInt v1.01 + envelope SOAP 1.2, faz parse do
-                         retDistDFeInt, descompacta docZip (DecompressionStream gzip)
-apps/api/src/routes/…  — /api/tenant/entrada/dfe/*  (consultar, listar, xml)
-packages/db/migrations/shared/0040_dfe_distribuicao.sql
-  dfe_sync        — estado por empresa: ult_nsu, max_nsu, última consulta/status
-  dfe_documentos  — nsu, chave, schema, tipo, emitente, valor, xml_path (R2), status
+  distribuicaoDfe.ts   — distDFeInt v1.01 (distNSU e consChNFe) + envelope SOAP 1.2, parse do
+                         retDistDFeInt, docZip (gzip), metadados de resNFe / procNFe / eventos
+  manifestacao.ts      — eventos 210210/210200/210220/210240 (NT 2020.001 v1.60) ao Ambiente
+                         Nacional (cOrgao 91), regras de prazo e sequência, lote de até 20
+  notasRecebidas.ts    — sincronização (regra de 1 h), consolidação por chave, manifestação,
+                         XML completo pela chave e vínculo com a entrada
+apps/api/src/routes/dfe.ts — /api/tenant/entrada/dfe/*  (consultar, notas, manifestar, xml)
+packages/db/migrations/shared/0040_dfe_distribuicao.sql, 0073_dfe_manifestacao.sql
+  dfe_sync           — por empresa: ult_nsu, max_nsu, próxima consulta (1 h), bloqueio por chave
+  dfe_documentos     — registro bruto por NSU (XML no R2)
+  dfe_notas          — uma linha por chave: resumo + XML completo + cancelamento + manifestação
+  dfe_manifestacoes  — histórico dos eventos enviados (cStat, protocolo, procEventoNFe no R2)
 ```
 
-Fluxo: **Entrada → Distribuição DFe** na UI → "Consultar agora" → o Worker consulta o
-Ambiente Nacional, grava resumos/XMLs em R2 + D1 → documentos `procNFe` podem ser
-importados no ERP com um clique (reusa o fluxo de importação de NF-e de entrada).
+Fluxo na UI (**Entrada → Notas recebidas**): "Buscar notas na Sefaz" traz os lotes até o
+`maxNSU`. Primeiro chega o **resumo** (resNFe); o **XML completo** (procNFe) só é liberado depois
+da manifestação. A ciência (em lote) já busca o XML pela chave; com ele, "Dar entrada" abre o
+wizard de importação com o XML da Sefaz. Ao importar, a nota recebida passa a "importada".
+
+Regras da Sefaz aplicadas antes de enviar:
+
+- **Uso indevido (NT 2014.002 §3.11.4):** depois de `137` ou de `ultNSU = maxNSU`, esperar 1 hora;
+  o `656` bloqueia o CNPJ por 1 hora (o NSU informado no 656 é aproveitado). Consulta por chave:
+  limite de 20 por hora.
+- **Prazos (Ajuste SINIEF 14/26):** ciência até 10 dias da autorização; confirmação,
+  desconhecimento e operação não realizada até 90 dias.
+- **Sequência (Ajuste SINIEF 43/23):** cada manifestação conclusiva até 2 vezes por nota (vale a
+  última); ciência uma vez e nunca depois da conclusiva; nota cancelada/denegada não aceita ciência
+  nem desconhecimento; operação não realizada exige justificativa (15 a 255 caracteres).
 
 ### 2.3 Limitação importante: mTLS
 

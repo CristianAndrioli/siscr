@@ -236,28 +236,111 @@ export interface DfeSyncStatus {
   ultima_consulta_em: string | null;
   ultimo_status: 'ok' | 'erro' | null;
   ultimo_erro: string | null;
-}
-
-export interface DfeDocumento {
-  id: string;
-  nsu: string;
-  schema_doc: string;
-  tipo: 'resumo' | 'nfe_completa' | 'evento';
-  chave_acesso: string | null;
-  emitente_cnpj: string | null;
-  emitente_nome: string | null;
-  valor_total: number | null;
-  dh_emissao: string | null;
-  status: 'novo' | 'importada' | 'ignorada';
-  created_at: string;
+  /** A Sefaz pede 1 hora entre consultas quando não há documentos novos. */
+  proxima_consulta_em?: string | null;
+  consulta_chave_bloqueada_ate?: string | null;
 }
 
 export async function dfeConsultar(empresaId: string) {
   const { data } = await api.post<{
-    cStat: string; xMotivo: string; documentos_novos: number;
-    ult_nsu: string; max_nsu: string; ha_mais: boolean; message: string;
+    cStat: string; xMotivo: string; documentos_novos: number; notas_novas: number;
+    ult_nsu: string; max_nsu: string; ha_mais: boolean; proxima_consulta_em: string | null; message: string;
   }>('/tenant/entrada/dfe/consultar', { empresaId });
   return data;
+}
+
+/** Manifestação do destinatário: 210210 ciência, 210200 confirmação, 210220 desconhecimento, 210240 não realizada. */
+export type DfeEventoManifestacao = 'ciencia' | 'confirmacao' | 'desconhecimento' | 'nao_realizada';
+
+export interface DfeNota {
+  id: string;
+  empresa_id: string;
+  chave_acesso: string;
+  emitente_cnpj: string | null;
+  emitente_nome: string | null;
+  emitente_ie: string | null;
+  valor_total: number | null;
+  dh_emissao: string | null;
+  dh_autorizacao: string | null;
+  situacao: 'autorizada' | 'denegada' | 'cancelada';
+  manifestacao: '210200' | '210210' | '210220' | '210240' | null;
+  manifestacao_em: string | null;
+  status: 'nova' | 'importada' | 'ignorada';
+  nf_entrada_id: string | null;
+  tem_xml_completo: boolean;
+  prazo_ciencia: string | null;
+  prazo_conclusiva: string | null;
+}
+
+export interface DfeManifestacaoHistorico {
+  id: string;
+  tipo_evento: string;
+  sequencia: number;
+  justificativa: string | null;
+  cstat: string | null;
+  xmotivo: string | null;
+  protocolo: string | null;
+  data_registro: string | null;
+  registrada: number;
+  created_at: string;
+}
+
+export interface DfeResultadoManifestacao {
+  id: string;
+  chave: string;
+  ok: boolean;
+  message: string;
+  cStat?: string;
+  xml_completo?: boolean;
+}
+
+export async function dfeListarNotas(empresaId: string, status?: string) {
+  const { data } = await api.get<{ notas: DfeNota[] }>('/tenant/entrada/dfe/notas', {
+    params: { empresaId, ...(status ? { status } : {}) },
+  });
+  return data.notas;
+}
+
+export async function dfeNotaDetalhe(id: string) {
+  const { data } = await api.get<{ nota: DfeNota; manifestacoes: DfeManifestacaoHistorico[] }>(`/tenant/entrada/dfe/notas/${id}`);
+  return data;
+}
+
+export async function dfeManifestar(ids: string[], evento: DfeEventoManifestacao, justificativa?: string) {
+  const { data } = await api.post<{ resultados: DfeResultadoManifestacao[]; message: string }>(
+    '/tenant/entrada/dfe/notas/manifestar',
+    { ids, evento, ...(justificativa ? { justificativa } : {}) },
+  );
+  return data;
+}
+
+export async function dfeBaixarXmlCompleto(id: string) {
+  const { data } = await api.post<{ baixado: boolean; message: string }>(`/tenant/entrada/dfe/notas/${id}/baixar-xml`);
+  return data;
+}
+
+export async function dfeNotaStatus(id: string, status: 'nova' | 'ignorada') {
+  const { data } = await api.post(`/tenant/entrada/dfe/notas/${id}/status`, { status });
+  return data;
+}
+
+/** XML da nota recebida como arquivo (o completo, quando a Sefaz já liberou). */
+export async function dfeNotaXmlArquivo(id: string): Promise<File> {
+  const res = await api.get(`/tenant/entrada/dfe/notas/${id}/xml`, { responseType: 'blob' });
+  const nome = /filename="([^"]+)"/.exec(String(res.headers['content-disposition'] ?? ''))?.[1] ?? `${id}.xml`;
+  return new File([res.data as Blob], nome, { type: 'application/xml' });
+}
+
+export async function dfeBaixarXmlNota(id: string): Promise<void> {
+  const file = await dfeNotaXmlArquivo(id);
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 export async function dfeStatus(empresaId: string) {
@@ -267,35 +350,3 @@ export async function dfeStatus(empresaId: string) {
   return data.sync;
 }
 
-export async function dfeListarDocumentos(empresaId: string, status?: string) {
-  const { data } = await api.get<{ documentos: DfeDocumento[] }>('/tenant/entrada/dfe/documentos', {
-    params: { empresaId, ...(status ? { status } : {}) },
-  });
-  return data.documentos;
-}
-
-export async function dfeBaixarXml(doc: DfeDocumento): Promise<void> {
-  const res = await api.get(`/tenant/entrada/dfe/documentos/${doc.id}/xml`, { responseType: 'blob' });
-  const url = URL.createObjectURL(res.data as Blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${doc.chave_acesso ?? doc.nsu}.xml`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
-export async function dfeAtualizarStatus(id: string, status: 'novo' | 'importada' | 'ignorada') {
-  const { data } = await api.post(`/tenant/entrada/dfe/documentos/${id}/status`, { status });
-  return data;
-}
-
-/** Importa uma NF-e completa (procNFe) do DFe no fluxo padrão de entrada. */
-export async function dfeImportarNoErp(doc: DfeDocumento, empresaId: string) {
-  const res = await api.get(`/tenant/entrada/dfe/documentos/${doc.id}/xml`, { responseType: 'blob' });
-  const file = new File([res.data as Blob], `${doc.chave_acesso ?? doc.nsu}.xml`, { type: 'application/xml' });
-  const resultado = await importarNfEntradaXml(file, empresaId);
-  await dfeAtualizarStatus(doc.id, 'importada');
-  return resultado;
-}

@@ -53,7 +53,7 @@ const ROUTE_LABELS: Record<string, string> = {
   nfse: 'NFSe',
   entrada: 'Entrada',
   notas: 'Notas de Entrada',
-  dfe: 'Distribuição DFe',
+  dfe: 'Notas recebidas',
   nova: 'Nova',
   'nf-e': 'NF-e',
   estoque: 'Estoque',

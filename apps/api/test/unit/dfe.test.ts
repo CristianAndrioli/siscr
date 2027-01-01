@@ -52,7 +52,7 @@ describe('NFeDistribuicaoDFe', () => {
   })
 
   it('metadados por tipo de documento', () => {
-    expect(extractDocMeta('resNFe_v1.01.xsd', RES_NFE)).toEqual({
+    expect(extractDocMeta('resNFe_v1.01.xsd', RES_NFE)).toMatchObject({
       tipo: 'resumo', chaveAcesso: '41261111222333000181550010000045671000045675', emitenteCnpj: '11222333000181',
       emitenteNome: 'FORNECEDOR LTDA', valorTotal: 140.5, dhEmissao: '2026-11-20T09:15:00-03:00',
     })
