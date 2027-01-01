@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import type { Env } from '../index'
 import { auditUserId } from '../lib/audit'
+import { hojeBrasilia } from '../lib/dataLocal'
 import { parseListPagination } from '../lib/listPagination'
 import {
   assertImportacaoEntradaPermitida,
@@ -224,7 +225,7 @@ async function lancarCompraContabil(
       tenantId,
       empresaId: ne.empresa_id,
       nfeId: ne.id,
-      dataEmissao: (ne.data_emissao || new Date().toISOString()).slice(0, 10),
+      dataEmissao: (ne.data_emissao || hojeBrasilia()).slice(0, 10),
       valorTotal: Number(ne.valor_total),
       tipo: 'nfe',
     })
@@ -245,7 +246,7 @@ function duplicatasParaCp(ne: {
     duplicatas = []
   }
   if (!duplicatas.length) {
-    const venc = ne.data_emissao?.slice(0, 10) || new Date().toISOString().slice(0, 10)
+    const venc = ne.data_emissao?.slice(0, 10) || hojeBrasilia()
     duplicatas = [{ vencimento: venc, valor: Number(ne.valor_total) || 0 }]
   }
   return duplicatas
@@ -307,7 +308,7 @@ function appendStmtContasPagarNfEntrada(
           `Gerado automaticamente a partir da NF-e de entrada.`,
           nrDoc,
           ne.data_emissao?.slice(0, 10) || null,
-          now.slice(0, 10),
+          hojeBrasilia(),
           ne.id,
           now,
           now,

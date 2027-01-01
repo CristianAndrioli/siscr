@@ -3,13 +3,14 @@
  * movimento bancário, lançamento contábil por baixa, dashboard e fluxo de caixa.
  */
 import { beforeEach, describe, expect, it } from 'vitest'
+import { hojeBrasilia, somarDias } from '../../src/lib/dataLocal'
 import { seedTenant, type TenantTest } from './helpers'
 
 let t: TenantTest
 let cliente: string
 const API = '/api/tenant/financeiro'
-const hoje = new Date().toISOString().slice(0, 10)
-const emDias = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+const hoje = hojeBrasilia()
+const emDias = (n: number) => somarDias(hoje, n)
 
 beforeEach(async () => {
   t = await seedTenant()
@@ -53,6 +54,20 @@ describe('contas a receber — cadastro', () => {
 
     await t.api('DELETE', `${API}/receber/${id}`)
     expect((await t.api('GET', `${API}/receber/${id}`)).status).toBe(404)
+  })
+
+  it.each(['receber', 'pagar'] as const)('%s: filtro de vencidas bate com o dashboard e ignora pagos e futuros', async (tipo) => {
+    const atrasado = await criarTitulo(tipo, { vencimento: emDias(-5), valor: 300 })
+    const parcial = await criarTitulo(tipo, { vencimento: emDias(-2), valor: 200 })
+    await t.api('PATCH', `${API}/${tipo}/${parcial}/pagar`, { dataPagamento: hoje, valorPago: 50 })
+    const pago = await criarTitulo(tipo, { vencimento: emDias(-3), valor: 100 })
+    await t.api('PATCH', `${API}/${tipo}/${pago}/pagar`, { dataPagamento: hoje, valorPago: 100 })
+    await criarTitulo(tipo, { vencimento: emDias(4) })
+
+    const r = await t.api('GET', `${API}/${tipo}?vencidas=1`)
+    expect(r.body.contas.map((c: { id: string }) => c.id)).toEqual([atrasado, parcial])
+    const dash = await t.api('GET', `${API}/dashboard`)
+    expect(dash.body[tipo]).toMatchObject({ qtd_vencido: r.body.total, vencido: 450 })
   })
 
   it('valida payload e régua de outro tenant', async () => {

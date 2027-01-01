@@ -23,11 +23,6 @@ export const QUEUE_TASK_REGUA = 'regua_cobranca_envio'
 const TEMPLATE_PADRAO =
   'Olá {cliente},\n\nEste é um lembrete sobre o título "{descricao}", no valor de {valor}, com vencimento em {vencimento}.\n\nAtenciosamente,\n{empresa}'
 
-/** Data de hoje no fuso de Brasília (AAAA-MM-DD). */
-export function hojeBrasilia(d = new Date()): string {
-  return d.toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 10)
-}
-
 export async function agendarEnviosRegua(db: D1Database, hoje: string): Promise<number> {
   const now = new Date().toISOString()
   const r = await db

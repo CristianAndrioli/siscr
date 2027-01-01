@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import type { Env } from '../index'
 import { auditUserId } from '../lib/audit'
+import { hojeBrasilia } from '../lib/dataLocal'
 import { parseListPagination } from '../lib/listPagination'
 
 const app = new Hono<{ Bindings: Env }>()
@@ -189,7 +190,7 @@ app.post('/obras/:id/maquinas', zValidator('json', obraMaquinaSchema), async (c)
   await c.env.DB_SHARED.prepare(`
     INSERT INTO obra_maquinas (id, tenant_id, obra_id, maquina_id, valor_hora, data_alocacao, data_liberacao, observacoes, created_at, updated_at, created_by, updated_by)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).bind(id, tenant.tenantId, obraId, data.maquinaId, data.valorHora ?? null, data.dataAlocacao ?? now.slice(0, 10), data.dataLiberacao ?? null, data.observacoes ?? null, now, now, uid, uid).run()
+  `).bind(id, tenant.tenantId, obraId, data.maquinaId, data.valorHora ?? null, data.dataAlocacao ?? hojeBrasilia(), data.dataLiberacao ?? null, data.observacoes ?? null, now, now, uid, uid).run()
   return c.json({ id, message: 'Máquina alocada.' }, 201)
 })
 
@@ -423,7 +424,7 @@ app.post('/obras/:id/finalizar', async (c) => {
 
   const now = new Date().toISOString()
   const uid = auditUserId(c)
-  await c.env.DB_SHARED.prepare("UPDATE obras SET status = 'concluida', data_conclusao = ?, updated_at = ?, updated_by = ? WHERE id = ? AND tenant_id = ?").bind(now.slice(0, 10), now, uid, obraId, tenant.tenantId).run()
+  await c.env.DB_SHARED.prepare("UPDATE obras SET status = 'concluida', data_conclusao = ?, updated_at = ?, updated_by = ? WHERE id = ? AND tenant_id = ?").bind(hojeBrasilia(), now, uid, obraId, tenant.tenantId).run()
 
   const pendentes = Number(pend?.c ?? 0)
   return c.json({

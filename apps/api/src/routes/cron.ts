@@ -5,9 +5,9 @@ import { applyStripeSubscription } from '../lib/stripe/tenantBilling'
 import {
   agendarEnviosRegua,
   enfileirarEnviosRegua,
-  hojeBrasilia,
   listarEnviosPendentes,
 } from '../lib/cobranca/reguaCobranca'
+import { hojeBrasilia } from '../lib/dataLocal'
 
 const app = new Hono<{ Bindings: Env }>()
 

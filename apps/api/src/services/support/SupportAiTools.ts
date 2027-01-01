@@ -1,4 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types'
+import { hojeBrasilia, somarDias } from '../../lib/dataLocal'
 
 type ToolResult = { ok: true; data: unknown } | { ok: false; error: string }
 
@@ -133,8 +134,8 @@ export class SupportAiTools {
   }
 
   private async resumoFinanceiro() {
-    const today = new Date().toISOString().slice(0, 10)
-    const week = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const today = hojeBrasilia()
+    const week = somarDias(today, 7)
 
     const totals = await this.db
       .prepare(

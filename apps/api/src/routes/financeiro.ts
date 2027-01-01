@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { Env } from '../index'
 import { auditUserId } from '../lib/audit'
 import { csvAttachment, rowsToCsv } from '../lib/csv'
+import { diaBrasiliaSql, hojeBrasilia } from '../lib/dataLocal'
 import { parseListPagination } from '../lib/listPagination'
 
 const app = new Hono<{ Bindings: Env }>()
@@ -49,7 +50,7 @@ const reguaCobrancaBodySchema = z.object({
 app.get('/receber', async (c) => {
   const tenant = c.get('tenant')
   const q = c.req.query()
-  const { empresaId, filialId, status, vencidoAte, pedidoId } = q
+  const { empresaId, filialId, status, vencidoAte, vencidas, pedidoId } = q
   const exportFmt = q.export
 
   let where = `
@@ -70,6 +71,7 @@ app.get('/receber', async (c) => {
   if (status) { where += ' AND cr.status = ?'; params.push(status) }
   if (pedidoId) { where += ' AND cr.pedido_id = ?'; params.push(pedidoId) }
   if (vencidoAte) { where += ' AND cr.vencimento <= ? AND cr.status != ?'; params.push(vencidoAte, 'pago') }
+  if (vencidas === '1') { where += ` AND cr.status IN ('pendente','parcialmente_pago') AND cr.vencimento < ?`; params.push(hojeBrasilia()) }
 
   const selectList = `
     SELECT cr.id, cr.codigo, cr.descricao, cr.valor, cr.vencimento, cr.status,
@@ -161,7 +163,7 @@ app.post('/receber', zValidator('json', contaSchema), async (c) => {
       data.pessoaId, data.descricao, data.valor, data.vencimento,
       data.categoria ?? null, data.observacoes ?? null,
       data.nr_documento ?? null, data.especie ?? 'DM',
-      data.data_emissao ?? null, data.data_lancamento ?? now.slice(0, 10),
+      data.data_emissao ?? null, data.data_lancamento ?? hojeBrasilia(),
       data.moeda ?? 'BRL',
       data.reguaId ?? null,
       now, now, uid, uid,
@@ -201,7 +203,7 @@ app.post('/receber/lote', zValidator('json', loteReceberSchema), async (c) => {
       p.pessoaId, p.descricao, p.valor, p.vencimento,
       p.categoria ?? null, p.observacoes ?? null,
       p.nr_documento ?? null, p.especie ?? 'DM',
-      p.data_emissao ?? null, p.data_lancamento ?? now.slice(0, 10),
+      p.data_emissao ?? null, p.data_lancamento ?? hojeBrasilia(),
       p.moeda ?? 'BRL', p.reguaId ?? null,
       p.parcela, p.total_parcelas,
       now, now, uid, uid,
@@ -398,7 +400,7 @@ app.get('/receber/:id/cobrancas', async (c) => {
 
 app.get('/pagar', async (c) => {
   const tenant = c.get('tenant')
-  const { empresaId, filialId, status } = c.req.query()
+  const { empresaId, filialId, status, vencidas } = c.req.query()
   const { limit, offset, page } = parseListPagination(c)
 
   let where = `
@@ -416,6 +418,7 @@ app.get('/pagar', async (c) => {
   if (empresaId) { where += ' AND cp.empresa_id = ?'; params.push(empresaId) }
   if (filialId) { where += ' AND cp.filial_id = ?'; params.push(filialId) }
   if (status) { where += ' AND cp.status = ?'; params.push(status) }
+  if (vencidas === '1') { where += ` AND cp.status IN ('pendente','parcialmente_pago') AND cp.vencimento < ?`; params.push(hojeBrasilia()) }
 
   const selectList = `
     SELECT cp.id, cp.codigo, cp.descricao, cp.valor, cp.vencimento, cp.status,
@@ -474,7 +477,7 @@ app.post('/pagar', zValidator('json', contaSchema), async (c) => {
       data.pessoaId, data.descricao, data.valor, data.vencimento,
       data.categoria ?? null, data.observacoes ?? null,
       data.nr_documento ?? null, data.especie ?? 'DM',
-      data.data_emissao ?? null, data.data_lancamento ?? now.slice(0, 10),
+      data.data_emissao ?? null, data.data_lancamento ?? hojeBrasilia(),
       data.moeda ?? 'BRL',
       now, now, uid, uid,
     )
@@ -513,7 +516,7 @@ app.post('/pagar/lote', zValidator('json', lotePagarSchema), async (c) => {
       p.pessoaId, p.descricao, p.valor, p.vencimento,
       p.categoria ?? null, p.observacoes ?? null,
       p.nr_documento ?? null, p.especie ?? 'DM',
-      p.data_emissao ?? null, p.data_lancamento ?? now.slice(0, 10),
+      p.data_emissao ?? null, p.data_lancamento ?? hojeBrasilia(),
       p.moeda ?? 'BRL',
       p.parcela, p.total_parcelas,
       now, now, uid, uid,
@@ -836,6 +839,7 @@ app.delete('/reguas-cobranca/:id', async (c) => {
 
 app.get('/dashboard', async (c) => {
   const tenant = c.get('tenant')
+  const hoje = hojeBrasilia()
 
   const [receber, pagar, vencerEm7, vencerPagar7] = await Promise.all([
     c.env.DB_SHARED.prepare(`
@@ -843,10 +847,10 @@ app.get('/dashboard', async (c) => {
         COUNT(*) as total,
         SUM(CASE WHEN status IN ('pendente','parcialmente_pago') THEN (valor - COALESCE(valor_pago,0)) ELSE 0 END) as pendente,
         SUM(CASE WHEN status = 'pago' THEN valor ELSE 0 END) + SUM(CASE WHEN status = 'parcialmente_pago' THEN COALESCE(valor_pago,0) ELSE 0 END) as recebido,
-        SUM(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < date('now') THEN (valor - COALESCE(valor_pago,0)) ELSE 0 END) as vencido,
-        COUNT(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < date('now') THEN 1 END) as qtd_vencido
-      FROM contas_receber WHERE tenant_id = ?
-    `).bind(tenant.tenantId).first(),
+        SUM(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < ?2 THEN (valor - COALESCE(valor_pago,0)) ELSE 0 END) as vencido,
+        COUNT(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < ?2 THEN 1 END) as qtd_vencido
+      FROM contas_receber WHERE tenant_id = ?1
+    `).bind(tenant.tenantId, hoje).first(),
 
     // Mesmo critério do a receber: título parcialmente pago segue com o saldo em aberto.
     c.env.DB_SHARED.prepare(`
@@ -854,29 +858,29 @@ app.get('/dashboard', async (c) => {
         COUNT(*) as total,
         SUM(CASE WHEN status IN ('pendente','parcialmente_pago') THEN (valor - COALESCE(valor_pago,0)) ELSE 0 END) as pendente,
         SUM(CASE WHEN status = 'pago' THEN valor ELSE 0 END) + SUM(CASE WHEN status = 'parcialmente_pago' THEN COALESCE(valor_pago,0) ELSE 0 END) as pago,
-        SUM(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < date('now') THEN (valor - COALESCE(valor_pago,0)) ELSE 0 END) as vencido,
-        COUNT(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < date('now') THEN 1 END) as qtd_vencido
-      FROM contas_pagar WHERE tenant_id = ?
-    `).bind(tenant.tenantId).first(),
+        SUM(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < ?2 THEN (valor - COALESCE(valor_pago,0)) ELSE 0 END) as vencido,
+        COUNT(CASE WHEN status IN ('pendente','parcialmente_pago') AND vencimento < ?2 THEN 1 END) as qtd_vencido
+      FROM contas_pagar WHERE tenant_id = ?1
+    `).bind(tenant.tenantId, hoje).first(),
 
     // Próximos vencimentos CR (7 dias)
     c.env.DB_SHARED.prepare(`
-      SELECT cr.id, cr.descricao, cr.valor, cr.vencimento, p.nome as cliente
+      SELECT cr.id, cr.descricao, cr.valor, (cr.valor - COALESCE(cr.valor_pago, 0)) as saldo, cr.vencimento, p.nome as cliente
       FROM contas_receber cr
       LEFT JOIN pessoas p ON p.id = cr.pessoa_id
-      WHERE cr.tenant_id = ? AND cr.status IN ('pendente','parcialmente_pago')
-        AND cr.vencimento BETWEEN date('now') AND date('now', '+7 days')
-      ORDER BY cr.vencimento LIMIT 5
-    `).bind(tenant.tenantId).all(),
+      WHERE cr.tenant_id = ?1 AND cr.status IN ('pendente','parcialmente_pago')
+        AND cr.vencimento BETWEEN ?2 AND date(?2, '+7 days')
+      ORDER BY cr.vencimento LIMIT 10
+    `).bind(tenant.tenantId, hoje).all(),
 
     c.env.DB_SHARED.prepare(`
-      SELECT cp.id, cp.descricao, cp.valor, cp.vencimento, p.nome as fornecedor
+      SELECT cp.id, cp.descricao, cp.valor, (cp.valor - COALESCE(cp.valor_pago, 0)) as saldo, cp.vencimento, p.nome as fornecedor
       FROM contas_pagar cp
       LEFT JOIN pessoas p ON p.id = cp.pessoa_id
-      WHERE cp.tenant_id = ? AND cp.status IN ('pendente','parcialmente_pago')
-        AND cp.vencimento BETWEEN date('now') AND date('now', '+7 days')
-      ORDER BY cp.vencimento LIMIT 5
-    `).bind(tenant.tenantId).all(),
+      WHERE cp.tenant_id = ?1 AND cp.status IN ('pendente','parcialmente_pago')
+        AND cp.vencimento BETWEEN ?2 AND date(?2, '+7 days')
+      ORDER BY cp.vencimento LIMIT 10
+    `).bind(tenant.tenantId, hoje).all(),
   ])
 
   // Saldos bancários
@@ -897,21 +901,22 @@ app.get('/dashboard', async (c) => {
     .reduce((sum, r) => sum + (r.saldo_atual ?? 0), 0)
 
   // ─── Widgets da home personalizável ──────────────────────────────
+  const diaNota = diaBrasiliaSql('created_at')
   const [faturamentoDiario, faturamentoTotais, estoqueCritico, osAbertas] = await Promise.all([
     c.env.DB_SHARED.prepare(`
-      SELECT date(created_at) as dia, SUM(valor_total) as total
+      SELECT ${diaNota} as dia, SUM(valor_total) as total
       FROM notas_fiscais
-      WHERE tenant_id = ? AND status = 'emitida' AND date(created_at) >= date('now', 'start of month')
-      GROUP BY date(created_at) ORDER BY dia
-    `).bind(tenant.tenantId).all(),
+      WHERE tenant_id = ?1 AND status = 'emitida' AND ${diaNota} >= date(?2, 'start of month')
+      GROUP BY ${diaNota} ORDER BY dia
+    `).bind(tenant.tenantId, hoje).all(),
 
     c.env.DB_SHARED.prepare(`
       SELECT
-        SUM(CASE WHEN date(created_at) >= date('now','start of month') THEN valor_total ELSE 0 END) as mes_atual,
-        SUM(CASE WHEN date(created_at) >= date('now','start of month','-1 month')
-                  AND date(created_at) < date('now','start of month') THEN valor_total ELSE 0 END) as mes_anterior
-      FROM notas_fiscais WHERE tenant_id = ? AND status = 'emitida'
-    `).bind(tenant.tenantId).first(),
+        SUM(CASE WHEN ${diaNota} >= date(?2,'start of month') THEN valor_total ELSE 0 END) as mes_atual,
+        SUM(CASE WHEN ${diaNota} >= date(?2,'start of month','-1 month')
+                  AND ${diaNota} < date(?2,'start of month') THEN valor_total ELSE 0 END) as mes_anterior
+      FROM notas_fiscais WHERE tenant_id = ?1 AND status = 'emitida'
+    `).bind(tenant.tenantId, hoje).first(),
 
     c.env.DB_SHARED.prepare(`
       SELECT e.produto_id, p.codigo, p.descricao, e.quantidade, p.estoque_minimo
@@ -956,6 +961,7 @@ app.get('/dashboard', async (c) => {
 app.get('/fluxo-caixa', async (c) => {
   const tenant = c.get('tenant')
   const dias = Math.min(365, Math.max(1, Number(c.req.query('dias') ?? 30)))
+  const hoje = hojeBrasilia()
 
   const [saldoBancario, entradas, saidas] = await Promise.all([
     c.env.DB_SHARED.prepare(`
@@ -971,20 +977,19 @@ app.get('/fluxo-caixa', async (c) => {
       SELECT vencimento, SUM(valor - COALESCE(valor_pago, 0)) as total
       FROM contas_receber
       WHERE tenant_id = ? AND status IN ('pendente', 'parcialmente_pago')
-        AND vencimento <= date('now', '+' || ? || ' days')
+        AND vencimento <= date(?, '+' || ? || ' days')
       GROUP BY vencimento
-    `).bind(tenant.tenantId, dias).all<{ vencimento: string; total: number }>(),
+    `).bind(tenant.tenantId, hoje, dias).all<{ vencimento: string; total: number }>(),
 
     c.env.DB_SHARED.prepare(`
       SELECT vencimento, SUM(valor - COALESCE(valor_pago, 0)) as total
       FROM contas_pagar
       WHERE tenant_id = ? AND status IN ('pendente', 'parcialmente_pago')
-        AND vencimento <= date('now', '+' || ? || ' days')
+        AND vencimento <= date(?, '+' || ? || ' days')
       GROUP BY vencimento
-    `).bind(tenant.tenantId, dias).all<{ vencimento: string; total: number }>(),
+    `).bind(tenant.tenantId, hoje, dias).all<{ vencimento: string; total: number }>(),
   ])
 
-  const hoje = new Date().toISOString().slice(0, 10)
   const porDia = new Map<string, { entradas: number; saidas: number }>()
   const efetiva = (venc: string) => (venc < hoje ? hoje : venc)
 

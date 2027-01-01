@@ -1,4 +1,5 @@
 import { DOMParser } from '@xmldom/xmldom'
+import { hojeBrasilia } from '../dataLocal'
 import { chaveDfeFormatoValido, normalizarChave, normalizarCnpj as normalizarCnpjDoc, soAlfanumerico } from '../documento'
 
 export type NfeEntradaItem = {
@@ -181,7 +182,7 @@ export function parseNfeEntradaXml(xmlString: string): NfeEntradaParsed {
   const ide = firstByLocalFrom(infNFe, 'ide')
   const dhEmi = ide ? text(firstByLocalFrom(ide, 'dhEmi')) : ''
   const dEmi = ide ? text(firstByLocalFrom(ide, 'dEmi')) : ''
-  const dataEmissao = (dhEmi || dEmi).slice(0, 10) || new Date().toISOString().slice(0, 10)
+  const dataEmissao = (dhEmi || dEmi).slice(0, 10) || hojeBrasilia()
   const nNF = ide ? parseInt(text(firstByLocalFrom(ide, 'nNF')) || '0', 10) : 0
   const serie = ide ? text(firstByLocalFrom(ide, 'serie')) : '1'
   const natOp = ide ? text(firstByLocalFrom(ide, 'natOp')) : ''

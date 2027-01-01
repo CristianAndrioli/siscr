@@ -10,6 +10,7 @@
  *            reembolso a pagar ao cliente.
  */
 import type { Env } from '../../index'
+import { hojeBrasilia, somarDias } from '../dataLocal'
 import { chaveDfeFormatoValido } from '../documento'
 import {
   cfopDevolucaoCompra,
@@ -494,7 +495,7 @@ export async function aplicarEfeitosDevolucao(db: D1Database, p: { tenantId: str
   // O que sobrar: crédito com o fornecedor (receber) ou reembolso ao cliente (pagar).
   let parcelasCriadas = 0
   if (restante > 0.004 && nota.destinatario_id) {
-    const venc = new Date(Date.now() + (compra ? 30 : 7) * 86_400_000).toISOString().slice(0, 10)
+    const venc = somarDias(hojeBrasilia(), compra ? 30 : 7)
     if (compra) {
       stmts.push(
         db

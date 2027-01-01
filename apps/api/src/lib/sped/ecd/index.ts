@@ -17,14 +17,13 @@
 
 import type { D1Database } from '@cloudflare/workers-types'
 import { normalizarCnpj } from '../../documento'
+import { formatDhEmiSp } from '../../nfe/formatDhEmi'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function reg(...fields: (string | number | null | undefined)[]): string {
   return '|' + fields.map(f => f == null ? '' : String(f)).join('|') + '|\n'
 }
-
-function pad2(n: number) { return String(n).padStart(2, '0') }
 
 function fmtData(iso: string) {
   // "YYYY-MM-DD" → "DDMMAAAA"
@@ -128,9 +127,9 @@ export async function gerarEcd(
   }
 
   const cnpjNum = normalizarCnpj(empresa.cnpj)
-  const now = new Date()
-  const dtGeracao = fmtData(now.toISOString().slice(0, 10))
-  const horaGeracao = `${pad2(now.getHours())}${pad2(now.getMinutes())}${pad2(now.getSeconds())}`
+  const geradoEm = formatDhEmiSp() // data e hora de Brasília
+  const dtGeracao = fmtData(geradoEm)
+  const horaGeracao = geradoEm.slice(11, 19).replace(/:/g, '')
 
   let out = ''
 

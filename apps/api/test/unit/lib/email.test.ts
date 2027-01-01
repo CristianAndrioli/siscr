@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { isValidEmail, parseEmailList, renderCobrancaTemplate, utf8ToBase64 } from '../../../src/lib/email'
-import { hojeBrasilia } from '../../../src/lib/cobranca/reguaCobranca'
 
 describe('parseEmailList', () => {
   it('separa por ; , e espaço, normaliza caixa, remove inválidos e duplicados', () => {
@@ -36,12 +35,5 @@ describe('utf8ToBase64', () => {
     const texto = '<x>Serviço em São Paulo — ção</x>'
     const decodificado = new TextDecoder().decode(Uint8Array.from(atob(utf8ToBase64(texto)), (c) => c.charCodeAt(0)))
     expect(decodificado).toBe(texto)
-  })
-})
-
-describe('hojeBrasilia', () => {
-  it('usa o fuso de Brasília: 02:00 UTC ainda é o dia anterior', () => {
-    expect(hojeBrasilia(new Date('2026-11-30T02:00:00Z'))).toBe('2026-11-29')
-    expect(hojeBrasilia(new Date('2026-11-30T03:00:00Z'))).toBe('2026-11-30')
   })
 })

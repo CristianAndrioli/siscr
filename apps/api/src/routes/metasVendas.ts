@@ -5,8 +5,8 @@
  * (montado ao lado de vendas.ts em index.ts, mesmo gate 'faturamento').
  *
  * "Realizado" é calculado a partir de pedidos_venda.status='faturado'
- * no período (por created_at — não há data_faturamento dedicada no
- * schema hoje).
+ * no período (por created_at, no mês de Brasília — não há data_faturamento
+ * dedicada no schema hoje).
  */
 
 import { Hono } from 'hono'
@@ -14,14 +14,15 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import type { Env } from '../index'
 import { auditUserId } from '../lib/audit'
+import { hojeBrasilia } from '../lib/dataLocal'
 
 const app = new Hono<{ Bindings: Env }>()
 
 app.get('/metas', async (c) => {
   const tenant = c.get('tenant')
-  const now = new Date()
-  const ano = Number(c.req.query('ano') ?? now.getFullYear())
-  const mes = Number(c.req.query('mes') ?? now.getMonth() + 1)
+  const [anoAtual, mesAtual] = hojeBrasilia().split('-')
+  const ano = Number(c.req.query('ano') ?? anoAtual)
+  const mes = Number(c.req.query('mes') ?? mesAtual)
   const mesStr = String(mes).padStart(2, '0')
 
   const { results: vendedores } = await c.env.DB_SHARED.prepare(`
@@ -30,7 +31,7 @@ app.get('/metas', async (c) => {
            COALESCE((
              SELECT SUM(pv.total) FROM pedidos_venda pv
              WHERE pv.tenant_id = p.tenant_id AND pv.vendedor_id = p.id AND pv.status = 'faturado'
-               AND strftime('%Y', pv.created_at) = ? AND strftime('%m', pv.created_at) = ?
+               AND strftime('%Y', pv.created_at, '-3 hours') = ? AND strftime('%m', pv.created_at, '-3 hours') = ?
            ), 0) as valor_realizado
     FROM pessoas p
     LEFT JOIN metas_vendas m ON m.vendedor_id = p.id AND m.tenant_id = p.tenant_id AND m.ano = ? AND m.mes = ?

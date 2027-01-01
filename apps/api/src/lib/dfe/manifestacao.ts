@@ -9,6 +9,7 @@
  */
 
 import type { Env } from '../../index'
+import { hojeBrasilia } from '../dataLocal'
 import { chaveDfeFormatoValido, normalizarChave, normalizarCnpj } from '../documento'
 import { signXmlEnvelopedWithA1 } from '../nfse/signNfseXml'
 import { postSoapViaSefazBridge, type SefazBridgeCert } from '../nfe/sefazBridgeTransport'
@@ -106,7 +107,7 @@ export function avaliarManifestacao(input: {
 
   const limite = prazoManifestacao(input.dhAutorizacao, input.tipo)
   if (limite && (input.agora ?? new Date()).getTime() > limite.getTime()) {
-    const d = limite.toISOString().slice(0, 10).split('-').reverse().join('/')
+    const d = hojeBrasilia(limite).split('-').reverse().join('/')
     erros.push(
       input.tipo === '210210'
         ? `O prazo da ciência (${def.prazoDias} dias da autorização) terminou em ${d}. Registre direto a manifestação conclusiva.`

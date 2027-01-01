@@ -8,6 +8,7 @@
 
 import type { Env } from '../../index'
 import { lcNFeSaida } from '../contabilidade/lancamentosAutomaticos'
+import { hojeBrasilia, somarDias } from '../dataLocal'
 import { NotaCicloError } from './ciclo'
 import { aplicarEfeitosDevolucao } from './devolucao'
 import { marcarOriginalSubstituida, transferirFinanceiroSubstituicao, type TransferenciaSubstituicao } from './substituicaoNfse'
@@ -131,7 +132,7 @@ export async function faturarNotaNoErp(
     const primeiroVenc =
       cond.vencimento && /^\d{4}-\d{2}-\d{2}$/.test(cond.vencimento)
         ? cond.vencimento
-        : new Date(Date.now() + intervaloDias * 86_400_000).toISOString().slice(0, 10)
+        : somarDias(hojeBrasilia(), intervaloDias)
 
     const numeroFormatado = nota.numero ? String(nota.numero).padStart(6, '0') : 'S/N'
     const descricaoBase =
@@ -177,7 +178,7 @@ export async function faturarNotaNoErp(
       tenantId,
       empresaId: nota.empresa_id ?? null,
       nfeId: id,
-      dataEmissao: now.slice(0, 10),
+      dataEmissao: hojeBrasilia(),
       valorTotal,
       tipo: nota.tipo as 'nfe' | 'nfse',
     })

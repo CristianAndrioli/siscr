@@ -1,5 +1,7 @@
 /** Núcleo operacional: baixa/estorno de estoque por pedido e regras de local padrão. */
 
+import { hojeBrasilia, somarDias } from './dataLocal'
+
 const TIPO_SAIDA_PEDIDO = 'pedido_saida'
 const TIPO_ESTORNO_PEDIDO = 'pedido_estorno'
 
@@ -212,7 +214,5 @@ export async function estornarEstoquePedido(
 }
 
 export function defaultVencimentoTitulo(dias = 30): string {
-  const d = new Date()
-  d.setDate(d.getDate() + dias)
-  return d.toISOString().slice(0, 10)
+  return somarDias(hojeBrasilia(), dias)
 }

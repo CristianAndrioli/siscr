@@ -17,6 +17,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import type { Env } from '../index'
 import { auditUserId } from '../lib/audit'
+import { diaBrasiliaSql, hojeBrasilia } from '../lib/dataLocal'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -25,7 +26,8 @@ type ColSpec = { label: string; expr: string; type: 'text' | 'number' | 'date' }
 type FonteSpec = {
   label: string
   from: string          // FROM ... JOIN ... (sem WHERE)
-  dateExpr: string       // expressão de data usada para filtrar período
+  dateExpr: string       // expressão de data usada para ordenar
+  diaExpr: string        // dia do calendário (Brasília) usado para filtrar período
   valorExpr: string | null // expressão numérica para SUM() no agrupamento (null = sem total)
   columns: Record<string, ColSpec>
   groupable: string[]    // subconjunto de columns que pode ser usado em "agrupar por"
@@ -44,6 +46,7 @@ const FONTES: Record<string, FonteSpec> = {
       FROM contas_pagar cp LEFT JOIN pessoas p ON p.id = cp.pessoa_id
     ) f`,
     dateExpr: 'f.vencimento',
+    diaExpr: 'f.vencimento',
     valorExpr: 'f.valor',
     columns: {
       vencimento: { label: 'Vencimento', expr: 'f.vencimento', type: 'date' },
@@ -60,6 +63,7 @@ const FONTES: Record<string, FonteSpec> = {
     label: 'Estoque',
     from: `FROM movimentacoes_estoque m JOIN produtos p ON p.id = m.produto_id`,
     dateExpr: 'm.created_at',
+    diaExpr: diaBrasiliaSql('m.created_at'),
     valorExpr: null,
     columns: {
       created_at: { label: 'Data', expr: 'm.created_at', type: 'date' },
@@ -75,6 +79,7 @@ const FONTES: Record<string, FonteSpec> = {
     label: 'Vendas',
     from: `FROM notas_fiscais n LEFT JOIN pessoas p ON p.id = n.destinatario_id`,
     dateExpr: 'n.created_at',
+    diaExpr: diaBrasiliaSql('n.created_at'),
     valorExpr: 'n.valor_total',
     columns: {
       created_at: { label: 'Data', expr: 'n.created_at', type: 'date' },
@@ -90,6 +95,7 @@ const FONTES: Record<string, FonteSpec> = {
     label: 'Compras',
     from: `FROM nf_entradas e`,
     dateExpr: "COALESCE(e.data_emissao, e.created_at)",
+    diaExpr: `COALESCE(e.data_emissao, ${diaBrasiliaSql('e.created_at')})`,
     valorExpr: 'e.valor_total',
     columns: {
       data_emissao: { label: 'Data', expr: 'e.data_emissao', type: 'date' },
@@ -132,7 +138,8 @@ app.post('/query', zValidator('json', querySchema), async (c) => {
     : body.fonte === 'vendas' ? 'n.tenant_id = ?'
     : 'e.tenant_id = ?'
 
-  const sqlWhere = `WHERE ${tenantWhere} AND ${fonte.dateExpr} >= date('now', '-${dias} days')`
+  const sqlWhere = `WHERE ${tenantWhere} AND ${fonte.diaExpr} >= date(?, '-${dias} days')`
+  const whereParams = [tenant.tenantId, hojeBrasilia()]
 
   if (agrupamento) {
     const groupExpr = fonte.columns[agrupamento].expr
@@ -144,7 +151,7 @@ app.post('/query', zValidator('json', querySchema), async (c) => {
       ORDER BY registros DESC
       LIMIT 200
     `
-    const { results } = await c.env.DB_SHARED.prepare(sql).bind(tenant.tenantId).all()
+    const { results } = await c.env.DB_SHARED.prepare(sql).bind(...whereParams).all()
     return c.json({
       linhas: results ?? [],
       agrupado: true,
@@ -154,13 +161,13 @@ app.post('/query', zValidator('json', querySchema), async (c) => {
 
   const selectCols = colunas.map((k) => `${fonte.columns[k].expr} as ${k}`).join(', ')
   const sql = `SELECT ${selectCols} ${fonte.from} ${sqlWhere} ORDER BY ${fonte.dateExpr} DESC LIMIT 500`
-  const { results } = await c.env.DB_SHARED.prepare(sql).bind(tenant.tenantId).all()
+  const { results } = await c.env.DB_SHARED.prepare(sql).bind(...whereParams).all()
 
   let total: number | null = null
   if (fonte.valorExpr && colunas.some(k => fonte.columns[k].type === 'number')) {
     const totalRow = await c.env.DB_SHARED
       .prepare(`SELECT SUM(${fonte.valorExpr}) as total ${fonte.from} ${sqlWhere}`)
-      .bind(tenant.tenantId)
+      .bind(...whereParams)
       .first<{ total: number | null }>()
     total = totalRow?.total ?? 0
   }

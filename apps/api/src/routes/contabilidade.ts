@@ -22,6 +22,7 @@ import { authMiddleware } from '../middleware/auth'
 import { PLANO_PADRAO, codigoPai } from '../lib/contabilidade/planoPadrao'
 import { gerarEcd } from '../lib/sped/ecd/index'
 import { estornarLancamentoContabil } from '../lib/contabilidade/lancamentosAutomaticos'
+import { diaBrasiliaSql } from '../lib/dataLocal'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -714,13 +715,18 @@ app.get('/exportar/contador', async (c) => {
   const empFilter = empresaId ? ' AND empresa_id = ?' : ''
   const empBind = empresaId ? [empresaId] : []
 
+  // Dia de emissão em Brasília. Nas notas de saída a emissão é um instante em UTC; nas entradas e
+  // nos títulos é data pura, e só a falta dela cai no created_at (UTC).
+  const emissaoSaida = diaBrasiliaSql('COALESCE(data_emissao, created_at)')
+  const emissao = (t = '') => `COALESCE(substr(${t}data_emissao, 1, 10), ${diaBrasiliaSql(`${t}created_at`)})`
+
   // ── XMLs de saída (NF-e emitidas) ──────────────────────────────────────────
   const { results: saida } = await c.env.DB_SHARED
     .prepare(`
       SELECT chave_acesso, xml_path FROM notas_fiscais
       WHERE tenant_id = ? AND xml_path IS NOT NULL AND status != 'cancelada'
-        AND substr(COALESCE(data_emissao, created_at), 1, 10) >= ?
-        AND substr(COALESCE(data_emissao, created_at), 1, 10) <= ?
+        AND ${emissaoSaida} >= ?
+        AND ${emissaoSaida} <= ?
         ${empFilter}
       ORDER BY data_emissao LIMIT ?
     `)
@@ -735,8 +741,8 @@ app.get('/exportar/contador', async (c) => {
         AND xml_path IS NOT NULL
         AND xml_path NOT LIKE 'manual/%'
         AND COALESCE(origem, 'xml') = 'xml'
-        AND substr(COALESCE(data_emissao, created_at), 1, 10) >= ?
-        AND substr(COALESCE(data_emissao, created_at), 1, 10) <= ?
+        AND ${emissao()} >= ?
+        AND ${emissao()} <= ?
         ${empFilter}
       ORDER BY data_emissao LIMIT ?
     `)
@@ -807,12 +813,12 @@ app.get('/exportar/contador', async (c) => {
       .prepare(`
         SELECT t.descricao, p.nome as pessoa_nome, t.valor, t.vencimento, t.status,
                t.data_pagamento, t.valor_pago, t.categoria,
-               substr(COALESCE(t.data_emissao, t.created_at), 1, 10) as emissao
+               ${emissao('t.')} as emissao
         FROM ${tabela} t
         LEFT JOIN pessoas p ON p.id = t.pessoa_id
         WHERE t.tenant_id = ?
-          AND substr(COALESCE(t.data_emissao, t.created_at), 1, 10) >= ?
-          AND substr(COALESCE(t.data_emissao, t.created_at), 1, 10) <= ?
+          AND ${emissao('t.')} >= ?
+          AND ${emissao('t.')} <= ?
           ${empresaId ? ' AND t.empresa_id = ?' : ''}
         ORDER BY t.vencimento
       `)

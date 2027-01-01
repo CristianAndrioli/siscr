@@ -10,6 +10,7 @@
 import { ITENS_ANEXOS_LC214, TITULOS_ANEXOS_LC214, type ItemAnexoLc214 } from './dados/anexosLc214'
 import { CCLASSTRIB_IBS_CBS, CST_IBS_CBS, type ClassTribIbsCbs } from './dados/cclassTrib'
 import { TABELA_CEST, type ItemCest } from './dados/cest'
+import { hojeBrasilia } from '../dataLocal'
 
 export type DocumentoFiscal = 'nfe' | 'nfce' | 'nfse'
 
@@ -75,7 +76,7 @@ export function sugerirClassTribPorNcm(
   opts: { documento?: DocumentoFiscal; hoje?: string } = {},
 ): SugestaoClassTrib[] {
   const doc = opts.documento ?? 'nfe'
-  const hoje = opts.hoje ?? new Date().toISOString().slice(0, 10)
+  const hoje = opts.hoje ?? hojeBrasilia()
   const out = new Map<string, SugestaoClassTrib>()
   for (const { item, especificidade } of itensDoAnexoPorNcm(ncmRaw)) {
     const codigos = new Set([
@@ -103,7 +104,7 @@ export function sugerirClassTribPorNcm(
 /** Busca na tabela de cClassTrib por código, nome ou descrição (sem acento, sem caixa). */
 export function buscarClassTrib(q: string, opts: { documento?: DocumentoFiscal; limite?: number; hoje?: string } = {}): ClassTribIbsCbs[] {
   const doc = opts.documento ?? 'nfe'
-  const hoje = opts.hoje ?? new Date().toISOString().slice(0, 10)
+  const hoje = opts.hoje ?? hojeBrasilia()
   const termos = semAcento(q).split(/\s+/).filter(Boolean)
   return CCLASSTRIB_IBS_CBS.filter((c) => vigente(c, hoje) && aceitaDocumento(c, doc))
     .filter((c) => {

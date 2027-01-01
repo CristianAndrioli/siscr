@@ -1,4 +1,5 @@
 import { onlyDigits } from './xmlEscape'
+import { hojeBrasilia } from '../dataLocal'
 import { tipoDocumento } from '../documento'
 import { errosTributosItem, tributosDaLinha } from './tributosItem'
 import { errosIbsCbs } from '../fiscal/motor/ibsCbs'
@@ -102,7 +103,7 @@ export function validateNfeBeforeXml(input: {
     }
     // IBS/CBS (só regime normal; vazio = 000 / 000001).
     if (crt === '3') {
-      for (const e of errosIbsCbs(str(ni.ibs_cbs_cst) || null, str(ni.c_class_trib) || null, new Date().toISOString())) {
+      for (const e of errosIbsCbs(str(ni.ibs_cbs_cst) || null, str(ni.c_class_trib) || null, hojeBrasilia())) {
         errors.push(`Item ${i + 1}: ${e}`)
       }
     }

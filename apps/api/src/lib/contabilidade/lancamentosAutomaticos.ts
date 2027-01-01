@@ -22,6 +22,7 @@
  */
 
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
+import { hojeBrasilia } from '../dataLocal'
 
 type DB = D1Database
 
@@ -296,7 +297,7 @@ export async function estornarLancamentoContabil(
 
   const estornoId = crypto.randomUUID()
   const now = new Date().toISOString()
-  const hoje = now.slice(0, 10)
+  const hoje = hojeBrasilia()
 
   const maxRow = await db
     .prepare(`SELECT MAX(numero) as m FROM lancamentos_contabeis WHERE tenant_id = ? AND substr(data_lancamento,1,4) = ?`)

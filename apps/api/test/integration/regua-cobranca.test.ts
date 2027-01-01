@@ -11,7 +11,7 @@ import {
 } from 'cloudflare:test'
 import { beforeEach, describe, expect, it } from 'vitest'
 import worker from '../../src/index'
-import { hojeBrasilia } from '../../src/lib/cobranca/reguaCobranca'
+import { hojeBrasilia } from '../../src/lib/dataLocal'
 import { seedTenant, type TenantTest } from './helpers'
 
 let t: TenantTest

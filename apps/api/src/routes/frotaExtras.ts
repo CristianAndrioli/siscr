@@ -15,6 +15,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import type { Env } from '../index'
 import { auditUserId } from '../lib/audit'
+import { hojeBrasilia } from '../lib/dataLocal'
 import { parseListPagination } from '../lib/listPagination'
 
 const app = new Hono<{ Bindings: Env }>()
@@ -174,7 +175,7 @@ app.post('/manutencoes', zValidator('json', manutencaoSchema), async (c) => {
 
   const id = crypto.randomUUID()
   const now = new Date().toISOString()
-  const dataRealizada = body.status === 'concluida' ? (body.dataRealizada ?? now.slice(0, 10)) : (body.dataRealizada ?? null)
+  const dataRealizada = body.status === 'concluida' ? (body.dataRealizada ?? hojeBrasilia()) : (body.dataRealizada ?? null)
 
   await c.env.DB_SHARED.prepare(`
     INSERT INTO manutencoes_frota (id, tenant_id, empresa_id, maquina_id, tipo, descricao, data_prevista, data_realizada, horimetro_previsto, status, custo, observacoes, created_at, created_by)
@@ -201,7 +202,7 @@ app.put('/manutencoes/:id', zValidator('json', manutencaoSchema.partial()), asyn
   let dataRealizada = body.dataRealizada !== undefined ? body.dataRealizada : row.data_realizada
   const novoStatus = body.status ?? row.status
   if (body.status === 'concluida' && body.dataRealizada === undefined && !row.data_realizada) {
-    dataRealizada = new Date().toISOString().slice(0, 10)
+    dataRealizada = hojeBrasilia()
   }
 
   await c.env.DB_SHARED.prepare(`
