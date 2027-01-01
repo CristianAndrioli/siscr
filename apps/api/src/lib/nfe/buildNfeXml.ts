@@ -32,6 +32,8 @@ export type EmitenteXml = {
   razaoSocial: string
   nomeFantasia?: string | null
   ie?: string | null
+  /** IE de substituto tributário na UF de destino (só na venda interestadual com ST retida). */
+  iest?: string | null
   crt: string
   logradouro?: string | null
   numero?: string | null
@@ -145,6 +147,7 @@ function emitBlock(e: EmitenteXml): string {
     `${e.nomeFantasia ? `<xFant>${xmlEscape(lim(e.nomeFantasia, 60))}</xFant>` : ''}` +
     `${enderEmit(e)}` +
     `<IE>${xmlEscape(ieTxt)}</IE>` +
+    `${onlyDigits(e.iest ?? '', 14) ? `<IEST>${onlyDigits(e.iest ?? '', 14)}</IEST>` : ''}` +
     `<CRT>${xmlEscape(e.crt || '1')}</CRT>` +
     `</emit>`
   )
@@ -292,7 +295,7 @@ function ideBlock(i: IdeXml): string {
   )
 }
 
-type TotaisTrib = { vBC: number; vICMS: number; vBCST: number; vST: number; vIPIDevol: number; vPIS: number; vCOFINS: number }
+type TotaisTrib = { vBC: number; vICMS: number; vBCST: number; vST: number; vFCPST: number; vIPIDevol: number; vPIS: number; vCOFINS: number }
 
 /** Alíquota IBS/CBS: 2 a 4 casas (TDec_0302_04RTC). */
 const pRtc = (n: number) => decVar(n, 2, 4)
@@ -325,7 +328,7 @@ function ibsCbsTotXml(t: TotaisIbsCbs, vNFTot: number): string {
 
 function totalBlock(vProd: string, vNF: string, vDesc: string, t: TotaisTrib, ibsTot = ''): string {
   const z = '0.00'
-  return `<total><ICMSTot><vBC>${t.vBC.toFixed(2)}</vBC><vICMS>${t.vICMS.toFixed(2)}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${t.vBCST.toFixed(2)}</vBCST><vST>${t.vST.toFixed(2)}</vST><vFCPST>${z}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${t.vIPIDevol.toFixed(2)}</vIPIDevol><vPIS>${t.vPIS.toFixed(2)}</vPIS><vCOFINS>${t.vCOFINS.toFixed(2)}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot>${ibsTot}</total>`
+  return `<total><ICMSTot><vBC>${t.vBC.toFixed(2)}</vBC><vICMS>${t.vICMS.toFixed(2)}</vICMS><vICMSDeson>${z}</vICMSDeson><vFCP>${z}</vFCP><vBCST>${t.vBCST.toFixed(2)}</vBCST><vST>${t.vST.toFixed(2)}</vST><vFCPST>${t.vFCPST.toFixed(2)}</vFCPST><vFCPSTRet>${z}</vFCPSTRet><vProd>${vProd}</vProd><vFrete>${z}</vFrete><vSeg>${z}</vSeg><vDesc>${vDesc}</vDesc><vII>${z}</vII><vIPI>${z}</vIPI><vIPIDevol>${t.vIPIDevol.toFixed(2)}</vIPIDevol><vPIS>${t.vPIS.toFixed(2)}</vPIS><vCOFINS>${t.vCOFINS.toFixed(2)}</vCOFINS><vOutro>${z}</vOutro><vNF>${vNF}</vNF><vTotTrib>${z}</vTotTrib></ICMSTot>${ibsTot}</total>`
 }
 
 /** Pesos totais (kg) dos itens: quantidade × peso unitário do produto. */
@@ -371,11 +374,21 @@ function respTecBlock(r: RespTec | null | undefined): string {
   )
 }
 
-/**
- * XML da NF-e (sem assinatura). Estrutura mínima 4.00 para evolução (SEFAZ / assinatura).
- * Revisar totais e impostos com contador antes de produção.
- */
+/** XML da NF-e (sem assinatura). */
 export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
+  return montarNfeXml(input).xml
+}
+
+export type NfeMontada = {
+  xml: string
+  /** Total da nota (vNF), com ICMS-ST e FCP-ST: é o que o cliente paga. */
+  vNF: number
+  vST: number
+  vFCPST: number
+}
+
+/** XML da NF-e (sem assinatura) e os totais que o ERP grava na nota. */
+export function montarNfeXml(input: BuildNfeXmlInput): NfeMontada {
   const idAttr = `NFe${input.chave44}`
   const valores = consolidarValoresItens(input.itens, input.valorDescontoGlobal)
   const vProdN = r2(valores.reduce((s, v) => s + v.vProd, 0))
@@ -385,10 +398,12 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const crt = (input.emit.crt || '1').replace(/\D/g, '').slice(0, 1) || '1'
   // Base dos impostos = valor líquido do item (após descontos).
   const tribs = input.itens.map((it, i) => montarTributosItem({ ...it, valorTotal: valores[i]!.liquido }, String(it.origem ?? 0), crt))
-  // vNF = vProd − vDesc + ST + IPI devolvido (frete, seguro, outras despesas e IPI próprio o sistema não informa).
+  // vNF = vProd − vDesc + ST + FCP-ST + IPI devolvido (frete, seguro, outras despesas e IPI próprio o sistema não informa).
   const vSTN = r2(tribs.reduce((s, t) => s + t.vST, 0))
+  const vFCPSTN = r2(tribs.reduce((s, t) => s + t.vFCPST, 0))
   const vIPIDevolN = r2(input.itens.reduce((s, it) => s + (it.ipiDevolvido?.vIPIDevol ?? 0), 0))
-  const vNF = r2(vProdN - vDescN + vSTN + vIPIDevolN).toFixed(2)
+  const vNFN = r2(vProdN - vDescN + vSTN + vFCPSTN + vIPIDevolN)
+  const vNF = vNFN.toFixed(2)
   // IBS/CBS: só no regime normal (CRT 3); Simples/MEI a partir de 2027, em NT futura (art. 348 da LC 214).
   const ibs =
     crt === '3'
@@ -411,7 +426,7 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
   const pesoB = Math.round(input.itens.reduce((s, it) => s + it.quantidade * (it.pesoBruto ?? 0), 0) * 1000) / 1000
   const soma = (k: 'vBC' | 'vICMS' | 'vBCST' | 'vPIS' | 'vCOFINS') => Math.round(tribs.reduce((s, t) => s + t[k], 0) * 100) / 100
   const totais: TotaisTrib = {
-    vBC: soma('vBC'), vICMS: soma('vICMS'), vBCST: soma('vBCST'), vST: vSTN, vIPIDevol: vIPIDevolN, vPIS: soma('vPIS'), vCOFINS: soma('vCOFINS'),
+    vBC: soma('vBC'), vICMS: soma('vICMS'), vBCST: soma('vBCST'), vST: vSTN, vFCPST: vFCPSTN, vIPIDevol: vIPIDevolN, vPIS: soma('vPIS'), vCOFINS: soma('vCOFINS'),
   }
   // Devolução e ajuste não têm pagamento: tPag 90 com vPag 0 (rejeição 871).
   const semPagamento = input.ide.finNFe === '3' || input.ide.finNFe === '4'
@@ -431,5 +446,10 @@ export function buildNfeXmlUnsigned(input: BuildNfeXmlInput): string {
     `${respTecBlock(input.respTec)}` +
     `</infNFe>`
 
-  return `<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="${NS}">${infNFe}</NFe>`
+  return {
+    xml: `<?xml version="1.0" encoding="UTF-8"?><NFe xmlns="${NS}">${infNFe}</NFe>`,
+    vNF: vNFN,
+    vST: vSTN,
+    vFCPST: vFCPSTN,
+  }
 }

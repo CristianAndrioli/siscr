@@ -282,6 +282,8 @@ export type ItemDevolvido = {
   valor_total: number
   cfop: string
   ncm: string
+  /** CEST da nota de origem (obrigatório com ST: rejeição 806). */
+  cest: string | null
   unidade: string
   origem: number
   icms_cst: string | null
@@ -323,6 +325,7 @@ export function itemDevolvido(o: ItemOrigem, quantidade: number, opts: { crt: st
     valor_total: r2((total ? o.vProd : r2(quantidade * o.vUnCom)) - desconto),
     cfop: opts.cfop,
     ncm: o.ncm,
+    cest: o.cest || null,
     unidade: o.uCom || 'UN',
     origem: o.orig,
     // Simples: CSOSN 900 (destaca só o que a origem destacou); regime normal: CST 90.

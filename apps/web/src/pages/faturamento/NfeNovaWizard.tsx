@@ -421,6 +421,7 @@ export function NfeNovaWizardPage() {
   const calcItemTotal = (item: NFItem) => item.quantidade * item.valorUnitario - (item.desconto ?? 0);
   const subtotal = form.itens.reduce((s, i) => s + calcItemTotal(i), 0);
   const total = subtotal - form.desconto;
+  const temItemComSt = form.itens.some((i) => ['201', '202', '203'].includes(String(i.icmsCsosn ?? '')));
 
   const canNext = (): boolean => {
     if (step === 0) return Boolean(empresaId);
@@ -914,6 +915,12 @@ export function NfeNovaWizardPage() {
                 <dd className="text-lg font-semibold text-brand-600 dark:text-brand-400">{fmtBRL(total)}</dd>
               </div>
             </dl>
+            {temItemComSt && (
+              <p className="text-xs rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-3 py-2 text-amber-800 dark:text-amber-300">
+                Há itens com ICMS-ST (CSOSN 201, 202 ou 203). A ST é calculada ao gerar o XML, pela regra do NCM e da UF do cliente,
+                e somada ao total. Venda a consumidor final ou para UF sem regra sai sem ST.
+              </p>
+            )}
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Ao salvar, a nota fica como <strong>rascunho</strong>. A transmissão à SEFAZ será feita em outra etapa do sistema.
             </p>

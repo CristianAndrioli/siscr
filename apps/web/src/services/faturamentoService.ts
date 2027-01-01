@@ -75,6 +75,11 @@ export interface NFItem {
   ipiBaseCalculo?: number;
   ipiAliquota?: number;
   ipiValor?: number;
+  /** Linha gravada (GET da nota): colunas do banco. */
+  valor_unitario?: number;
+  icms_st_base_calculo?: number | null;
+  icms_st_valor?: number | null;
+  icms_st_fcp_valor?: number | null;
 }
 
 /** Resposta de GET …/notas/:id/verificacao-assinatura */
@@ -636,5 +641,50 @@ export const ncmCatalogService = {
   syncBrasilApi: async (force?: boolean): Promise<NcmSyncPostResponse> => {
     const res = await api.post(`${BASE}/ncm/sync/brasilapi`, {}, { params: force ? { force: '1' } : undefined });
     return res.data as NcmSyncPostResponse;
+  },
+};
+
+// ─── ICMS-ST do Simples substituto (CSOSN 201/202/203) ─────────────────────────
+
+export type RegraIcmsSt = {
+  id: string;
+  empresaId: string;
+  ufDestino: string;
+  /** Prefixo do NCM (2 a 8 dígitos). */
+  ncm: string;
+  cest: string | null;
+  descricao: string | null;
+  mva: number;
+  aliquotaInterna: number;
+  reducaoBase: number | null;
+  fcp: number | null;
+  aliquotaPropria: number | null;
+  ativo: boolean;
+  updatedAt: string;
+};
+
+export type RegraIcmsStPayload = Omit<RegraIcmsSt, 'id' | 'updatedAt'>;
+
+export type IeSubstituto = { uf: string; inscricaoEstadual: string };
+
+export const icmsStService = {
+  listar: async (empresaId: string): Promise<{ regras: RegraIcmsSt[]; ies: IeSubstituto[] }> => {
+    const res = await api.get(`${BASE}/icms-st`, { params: { empresaId } });
+    return res.data as { regras: RegraIcmsSt[]; ies: IeSubstituto[] };
+  },
+  criar: async (p: RegraIcmsStPayload): Promise<RegraIcmsSt> => {
+    const res = await api.post(`${BASE}/icms-st/regras`, p);
+    return res.data.regra as RegraIcmsSt;
+  },
+  atualizar: async (id: string, p: RegraIcmsStPayload): Promise<RegraIcmsSt> => {
+    const res = await api.put(`${BASE}/icms-st/regras/${id}`, p);
+    return res.data.regra as RegraIcmsSt;
+  },
+  excluir: async (id: string): Promise<void> => {
+    await api.delete(`${BASE}/icms-st/regras/${id}`);
+  },
+  salvarIeSt: async (empresaId: string, uf: string, inscricaoEstadual: string | null): Promise<IeSubstituto[]> => {
+    const res = await api.put(`${BASE}/icms-st/ie-st`, { empresaId, uf, inscricaoEstadual });
+    return res.data.ies as IeSubstituto[];
   },
 };

@@ -243,6 +243,7 @@ export const HUB_MODULES: Record<string, HubModule> = {
           { label: 'Unidades de medida', to: '/cadastros/unidades-medida', description: 'UN, KG, M² e conversões' },
           { label: 'Tabelas de preço', to: '/cadastros/tabelas-preco', description: 'Preços por tipo de cliente' },
           { label: 'Tabela NCM', to: '/faturamento/ncm', description: 'Classificação fiscal usada nos produtos', permissionKey: 'faturamento' },
+          { label: 'Substituição tributária', to: '/faturamento/icms-st', description: 'Regras de ICMS-ST por NCM e UF (CSOSN 201, 202 e 203)', permissionKey: 'faturamento' },
         ],
       },
       {

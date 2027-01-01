@@ -2,7 +2,8 @@ import type { Env } from '../../index'
 import { montarChaveAcesso, randomCnf8 } from './chaveAcesso'
 import { cUfFromSigla } from './ufIbge'
 import {
-  buildNfeXmlUnsigned,
+  consolidarValoresItens,
+  montarNfeXml,
   type BuildNfeXmlInput,
   type DestinatarioXml,
   type EmitenteXml,
@@ -28,7 +29,9 @@ import {
   idDestComPresenca, indIntermedPara, resolverIndFinal, resolverIndPres } from './operacaoDestino'
 import { normalizarCnpj, tipoDocumento } from '../documento'
 import { responsavelTecnico } from './respTec'
-import { COLUNAS_PADRAO_PRODUTO, mesclarPadroesNoItem, tributosDaLinha } from './tributosItem'
+import { COLUNAS_PADRAO_PRODUTO, crtUsaCsosn, mesclarPadroesNoItem, tributosDaLinha } from './tributosItem'
+import { CSOSN_COM_ST, resolverIcmsSt } from '../fiscal/motor/icmsSt'
+import { ieStDaUf, regrasAtivasDaUf } from '../fiscal/icmsStRegras'
 
 export type PrepareNfeResult = {
   chaveAcesso: string
@@ -49,6 +52,12 @@ function num(v: unknown, d = 0): number {
 function str(v: unknown): string {
   return v == null ? '' : String(v)
 }
+
+/** Colunas do item com o resultado do cálculo da ST do Simples. */
+const COLUNAS_ST_ITEM = [
+  'icms_st_modalidade_bc', 'icms_st_mva', 'icms_st_reducao_base', 'icms_st_base_calculo', 'icms_st_aliquota', 'icms_st_valor',
+  'icms_st_fcp_aliquota', 'icms_st_fcp_valor', 'icms_st_propria_valor', 'icms_st_regra_id',
+] as const
 
 /**
  * Carrega nota + empresa (+ dest/itens), gera chave e XML.
@@ -161,6 +170,81 @@ export async function prepareNfeEnvio(
     throw new Error('Nota sem itens.')
   }
 
+  const ufEmitente = str(filial?.uf) || str(empresa.uf)
+  const ufDestinatario = pessoa ? str(pessoa.uf) : ''
+  const codigoPaisDest = pessoa ? str(pessoa.codigo_pais) || '1058' : '1058'
+  const idDestUf: IdDest = resolveIdDest({
+    ufEmitente,
+    ufDestinatario,
+    codigoPaisDestinatario: codigoPaisDest,
+  })
+  const indIeDestinatario = pessoa ? str(pessoa.ind_ie_dest) || '9' : '9'
+  const indFinal = resolverIndFinal(nota.ind_final, indIeDestinatario)
+  const indPres = resolverIndPres(nota.ind_pres, idDestUf)
+  const idDest: IdDest = idDestComPresenca(idDestUf, indPres, indFinal, indIeDestinatario)
+  // Devolução (finNFe 4): tpNF da nota (0 entrada na devolução de venda), natureza como gravada.
+  const finalidade = num(nota.finalidade, 1)
+  const tpNF: '0' | '1' = num(nota.tipo_operacao, 1) === 0 ? '0' : '1'
+
+  // ICMS-ST do Simples (CSOSN 201/202/203) na venda: regra por NCM e UF de destino. Os valores vão
+  // para os itens antes da validação; sem ST na operação, o item sai pelo CSOSN equivalente sem ST.
+  const csosnDe = (ni: Record<string, unknown>) => str(ni.icms_csosn).replace(/\D/g, '').slice(-3)
+  const itensComSt = itensList.filter((ni) => CSOSN_COM_ST.has(csosnDe(ni)))
+  const avisosSt: string[] = []
+  let ieSt: string | null = null
+  if (crtUsaCsosn(str(empresa.crt) || '1') && finalidade === 1 && itensComSt.length > 0) {
+    const ufDestinoSt = (idDest === '1' ? ufEmitente : ufDestinatario).toUpperCase()
+    const regras = await regrasAtivasDaUf(db, tenantId, empresaId, ufDestinoSt)
+    const valores = consolidarValoresItens(
+      itensList.map((ni) => ({ quantidade: num(ni.quantidade, 1), valorUnitario: num(ni.valor_unitario, 0), desconto: num(ni.desconto, 0) })),
+      num(nota.valor_desconto, 0),
+    )
+    const st = resolverIcmsSt(
+      itensList.map((ni, i) => ({
+        descricao: str(ni.descricao) || 'Produto',
+        ncm: str(ni.ncm),
+        cest: str(ni.cest) || str(ni.produto_cest),
+        csosn: csosnDe(ni),
+        origem: num(ni.origem, 0),
+        valorOperacao: valores[i]!.liquido,
+      })),
+      { aplica: true, ufEmitente, ufDestino: ufDestinoSt, idDest, indFinal, regras },
+    )
+    if (st.erros.length) throw new Error(st.erros.join(' '))
+    avisosSt.push(...st.avisos)
+    st.itens.forEach((r, i) => {
+      const ni = itensList[i]!
+      if (r.tipo === 'nao_se_aplica') return
+      if (r.tipo === 'sem_st') {
+        ni.icms_csosn = r.csosn
+        for (const k of COLUNAS_ST_ITEM) ni[k] = null
+        return
+      }
+      const c = r.calculo
+      Object.assign(ni, {
+        icms_st_modalidade_bc: c.modBCST,
+        icms_st_mva: c.pMVAST,
+        icms_st_reducao_base: c.pRedBCST || null,
+        icms_st_base_calculo: c.vBCST,
+        icms_st_aliquota: c.pICMSST,
+        icms_st_valor: c.vICMSST,
+        icms_st_fcp_aliquota: c.pFCPST || null,
+        icms_st_fcp_valor: c.pFCPST ? c.vFCPST : null,
+        icms_st_propria_valor: c.vPropria,
+        icms_st_regra_id: r.regra.id,
+      })
+    })
+    const totalSt = st.itens.reduce((s, r) => s + (r.tipo === 'st' ? r.calculo.vICMSST + r.calculo.vFCPST : 0), 0)
+    if (idDest === '2' && totalSt > 0) {
+      ieSt = await ieStDaUf(db, tenantId, empresaId, ufDestinoSt)
+      if (!ieSt) {
+        avisosSt.push(
+          `ICMS-ST de R$ ${totalSt.toFixed(2).replace('.', ',')} para ${ufDestinoSt}: a empresa não tem IE de substituto nessa UF — recolha por GNRE antes da saída da mercadoria.`,
+        )
+      }
+    }
+  }
+
   const val = validateNfeBeforeXml({
     empresa,
     filial,
@@ -219,23 +303,9 @@ export async function prepareNfeEnvio(
     cidade: str(filial?.cidade) || str(empresa.cidade),
     uf: str(filial?.uf) || str(empresa.uf),
     cep: str(filial?.cep) || str(empresa.cep),
+    iest: ieSt,
   }
 
-  const ufEmitente = str(filial?.uf) || str(empresa.uf)
-  const ufDestinatario = pessoa ? str(pessoa.uf) : ''
-  const codigoPaisDest = pessoa ? str(pessoa.codigo_pais) || '1058' : '1058'
-  const idDestUf: IdDest = resolveIdDest({
-    ufEmitente,
-    ufDestinatario,
-    codigoPaisDestinatario: codigoPaisDest,
-  })
-  const indIeDestinatario = pessoa ? str(pessoa.ind_ie_dest) || '9' : '9'
-  const indFinal = resolverIndFinal(nota.ind_final, indIeDestinatario)
-  const indPres = resolverIndPres(nota.ind_pres, idDestUf)
-  const idDest: IdDest = idDestComPresenca(idDestUf, indPres, indFinal, indIeDestinatario)
-  // Devolução (finNFe 4): tpNF da nota (0 entrada na devolução de venda), natureza como gravada.
-  const finalidade = num(nota.finalidade, 1)
-  const tpNF: '0' | '1' = num(nota.tipo_operacao, 1) === 0 ? '0' : '1'
   const natOp =
     finalidade === 4
       ? str(nota.natureza_operacao) || 'Devolução de mercadoria'
@@ -289,7 +359,7 @@ export async function prepareNfeEnvio(
       valorUnitario: vu,
       desconto: desc,
       origem: num(ni.origem, 0),
-      cest: str(ni.produto_cest) || null,
+      cest: str(ni.cest) || str(ni.produto_cest) || null,
       gtin: str(ni.produto_gtin) || null,
       gtinTributavel: str(ni.produto_gtin_tributavel) || null,
       unidadeTributavel: str(ni.produto_unidade_tributavel) || null,
@@ -321,6 +391,16 @@ export async function prepareNfeEnvio(
     await db
       .prepare(`UPDATE nota_fiscal_itens SET cfop = ? WHERE id = ? AND nota_fiscal_id = ?`)
       .bind(u.cfop, u.itemId, notaId)
+      .run()
+  }
+  // ICMS-ST calculado (ou zerado, quando a operação saiu sem ST): a tela e o DANFE de prévia leem do item.
+  for (const ni of itensComSt) {
+    if (!str(ni.id)) continue
+    await db
+      .prepare(
+        `UPDATE nota_fiscal_itens SET ${COLUNAS_ST_ITEM.map((k) => `${k} = ?`).join(', ')} WHERE id = ? AND nota_fiscal_id = ?`,
+      )
+      .bind(...COLUNAS_ST_ITEM.map((k) => (ni[k] ?? null) as string | number | null), str(ni.id), notaId)
       .run()
   }
   if (natOp !== str(nota.natureza_operacao)) {
@@ -370,7 +450,8 @@ export async function prepareNfeEnvio(
     respTec: responsavelTecnico(env, { cnpj: cnpjEmit, email: str(empresa.email), fone: str(filial?.telefone) || str(empresa.telefone) }),
   }
 
-  let xml = buildNfeXmlUnsigned(input)
+  const montada = montarNfeXml(input)
+  let xml = montada.xml
   const preSign = validateNfeXmlDocumento(xml)
   if (!preSign.ok) {
     throw Object.assign(new Error(formatNfeXmlValidationErrors(preSign.errors)), {
@@ -445,16 +526,21 @@ export async function prepareNfeEnvio(
         transmissao_tentativas = ?,
         transmissao_erro = NULL,
         status = 'pendente_emissao',
+        valor_total = CASE WHEN finalidade = 1 THEN ? ELSE valor_total END,
         updated_at = ?
       WHERE id = ? AND tenant_id = ?`,
     )
-    .bind(chave44, xmlPath, now, tent, now, notaId, tenantId)
+    .bind(chave44, xmlPath, now, tent, montada.vNF, now, notaId, tenantId)
     .run()
 
   const ajusteDestino =
-    cfopUpdates.length > 0
+    (cfopUpdates.length > 0
       ? ` Operação ${rotuloIdDest(idDest)} (idDest=${idDest}): CFOP ajustado automaticamente.`
-      : ` Operação ${rotuloIdDest(idDest)} (idDest=${idDest}).`
+      : ` Operação ${rotuloIdDest(idDest)} (idDest=${idDest}).`) +
+    (montada.vST + montada.vFCPST > 0
+      ? ` ICMS-ST de R$ ${(montada.vST + montada.vFCPST).toFixed(2).replace('.', ',')} somado ao total da nota (R$ ${montada.vNF.toFixed(2).replace('.', ',')}).`
+      : '') +
+    (avisosSt.length ? ` ${avisosSt.join(' ')}` : '')
 
   return {
     chaveAcesso: chave44,

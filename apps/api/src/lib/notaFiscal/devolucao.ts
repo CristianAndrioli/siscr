@@ -402,15 +402,15 @@ export async function criarNotaDevolucao(env: Env, tenantId: string, userId: str
       db
         .prepare(
           `INSERT INTO nota_fiscal_itens
-            (id, nota_fiscal_id, tenant_id, produto_id, descricao, quantidade, valor_unitario, desconto, valor_total, cfop, ncm, unidade, origem,
+            (id, nota_fiscal_id, tenant_id, produto_id, descricao, quantidade, valor_unitario, desconto, valor_total, cfop, ncm, cest, unidade, origem,
              icms_cst, icms_csosn, icms_modalidade_bc, icms_base_calculo, icms_aliquota, icms_valor,
              icms_st_modalidade_bc, icms_st_mva, icms_st_base_calculo, icms_st_aliquota, icms_st_valor,
              pis_cst, cofins_cst, origem_n_item, devolucao_percentual, ipi_devolvido_valor, created_at, updated_at, created_by, updated_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           crypto.randomUUID(), id, tenantId, it.produto_id, it.descricao, it.quantidade, it.valor_unitario, it.desconto, it.valor_total,
-          it.cfop, it.ncm, it.unidade, it.origem,
+          it.cfop, it.ncm, it.cest, it.unidade, it.origem,
           it.icms_cst, it.icms_csosn, it.icms_modalidade_bc, it.icms_base_calculo, it.icms_aliquota, it.icms_valor,
           it.icms_st_modalidade_bc, it.icms_st_mva, it.icms_st_base_calculo, it.icms_st_aliquota, it.icms_st_valor,
           it.pis_cst, it.cofins_cst, it.origem_n_item, it.devolucao_percentual, it.ipi_devolvido_valor, criado, criado, userId, userId,

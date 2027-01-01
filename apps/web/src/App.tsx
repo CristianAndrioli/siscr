@@ -15,6 +15,7 @@ import NFSePage from './pages/faturamento/NFSe';
 import NfseNovaPage from './pages/faturamento/NfseNovaPage';
 import NfseDetail from './pages/faturamento/NfseDetail';
 import { NcmConfigPage } from './pages/faturamento/NcmConfigPage';
+import { IcmsStPage } from './pages/faturamento/IcmsStPage';
 import Perfil from './pages/Perfil';
 import SubscriptionManagement from './pages/SubscriptionManagement';
 import ForgotPassword from './pages/ForgotPassword';
@@ -220,6 +221,7 @@ function App() {
         <Route path="/faturamento/nf-venda/nova" element={<ProtectedRoute><Layout><NfeNovaWizardPage /></Layout></ProtectedRoute>} />
         <Route path="/faturamento/nf-venda/:id" element={<ProtectedRoute><Layout><NfeVendaDetail /></Layout></ProtectedRoute>} />
         <Route path="/faturamento/ncm" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="view"><NcmConfigPage /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        <Route path="/faturamento/icms-st" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="view"><IcmsStPage /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
         <Route path="/faturamento/nfse" element={<ProtectedRoute><Layout><NFSePage /></Layout></ProtectedRoute>} />
         <Route path="/faturamento/nfse/nova" element={<ProtectedRoute><Layout><NfseNovaPage /></Layout></ProtectedRoute>} />
         <Route path="/faturamento/nfse/:id" element={<ProtectedRoute><Layout><NfseDetail /></Layout></ProtectedRoute>} />

@@ -22,6 +22,54 @@
 | Frota / Maquinário / Obras | ✅ | `routes/frota.ts` |
 | Pedidos de venda, cotações | ✅ | `routes/vendas.ts` |
 | Estoque com movimentações | ✅ | `routes/estoque.ts` |
+| NF-e — ICMS-ST do Simples substituto (CSOSN 201/202/203) | ✅ | `lib/fiscal/motor/icmsSt.ts`, `routes/icmsSt.ts` (ver 1.1) |
+| Manifestação do destinatário e notas recebidas (Distribuição DF-e) | ✅ | `lib/dfe/` (ver `integracoes-contabilidade.md` §2.2) |
+
+### 1.1 ICMS-ST do Simples Nacional como substituto tributário
+
+Produto com CSOSN 201, 202 ou 203 tem a ST calculada na geração do XML (`prepareNfeEnvio`), pela regra
+cadastrada em **Cadastros → Substituição tributária** (`/faturamento/icms-st`, tabela `icms_st_regras`,
+migration 0074). A regra é da empresa, por UF de destino e NCM (prefixo de 2 a 8 dígitos, o mais longo
+vence) e, opcionalmente, CEST.
+
+**Cálculo (modalidade 4, MVA):**
+
+- base = (vProd − vDesc) × (1 + MVA) × (1 − redução)
+- ST = base × alíquota interna do destino − ICMS próprio
+- ICMS próprio = valor da operação × alíquota interna (venda na mesma UF) ou interestadual
+  (4% importados, 7% do S/SE exceto ES para N/NE/CO/ES, 12% nos demais). Fontes: Res. CGSN 140/2018,
+  art. 28; Conv. ICMS 142/18, cláusula 13ª, § 1º. A regra pode fixar outra alíquota.
+- FCP-ST = base × % FCP, quando a UF de destino cobra.
+- O Simples usa a MVA das operações internas do destino, sem MVA ajustada, também na venda
+  interestadual (Conv. ICMS 142/18, cláusula 11ª, § 1º).
+
+**Quando não há ST:**
+
+| Situação | Comportamento |
+|---|---|
+| Consumidor final (`indFinal` 1) ou exportação | O item sai com 101/102/103 e há aviso |
+| Interestadual para UF sem regra (sem protocolo/convênio) | O item sai com 101/102/103 e há aviso |
+| Interna sem regra | Erro; a nota não é gerada até cadastrar a regra |
+| Produto sem CEST | Erro (rejeição 806). Vale também para o CSOSN 500, CST 60 e 900/90 com ST |
+
+**Efeitos na nota:**
+
+- **XML:** ICMSSN201 (com pCredSN da empresa) ou ICMSSN202 (202 e 203).
+- **Totais:** vBCST, vST e vFCPST; o vNF e o pagamento incluem a ST.
+- **Itens:** os valores calculados ficam gravados (`icms_st_*`), e `notas_fiscais.valor_total` passa a ser o vNF.
+- **Venda interestadual:** com IE de substituto na UF (`empresa_ie_st`), sai o `emit/IEST`. Sem ela, a
+  mensagem avisa para recolher a GNRE antes da saída.
+- **Financeiro e contabilidade:** o título em Contas a Receber é o total com ST. No lançamento
+  contábil, a ST vai a crédito de 2.1.02.003 (ICMS a Recolher), não da receita.
+
+**Fora do escopo por enquanto:**
+
+- Pauta e preço máximo (modBCST 0/5).
+- Frete, seguro, outras despesas e IPI na base.
+- ST do diferencial de alíquota no uso e consumo.
+- Geração da GNRE.
+- Dedução de FCP próprio.
+- ST do regime normal (CST 10/30/70).
 
 ---
 
@@ -68,18 +116,11 @@ Quando números de série forem pulados, a SEFAZ exige inutilização formal.
 
 ---
 
-#### 2.4 Manifestação do Destinatário (MD-e)
-A SEFAZ exige que destinatários de NF-e manifestem ciência ou desconhecimento das operações.
+#### 2.4 Manifestação do Destinatário (MD-e) — ✅ implementada
 
-Tipos de manifestação:
-- `210210` — Ciência da Operação
-- `210240` — Confirmação da Operação
-- `210220` — Desconhecimento da Operação
-- `210230` — Operação não Realizada
-
-- **Endpoint necessário:** `POST /notas/:id/manifestar`
-- **Integração:** Serviço de consulta automática de NF-e de entrada (DFe)
-- **Banco:** Coluna `manifestacao` em `notas_fiscais`
+Eventos 210210 (ciência), 210200 (confirmação), 210220 (desconhecimento) e 210240 (operação não
+realizada), em `lib/dfe/manifestacao.ts` e na tela **Notas recebidas**. Detalhes em
+`integracoes-contabilidade.md` §2.2.
 
 ---
 

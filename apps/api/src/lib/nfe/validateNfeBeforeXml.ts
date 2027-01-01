@@ -1,7 +1,7 @@
 import { onlyDigits } from './xmlEscape'
 import { hojeBrasilia } from '../dataLocal'
 import { tipoDocumento } from '../documento'
-import { errosTributosItem, tributosDaLinha } from './tributosItem'
+import { errosTributosItem, exigeCest, tributosDaLinha } from './tributosItem'
 import { errosIbsCbs } from '../fiscal/motor/ibsCbs'
 
 function str(v: unknown): string {
@@ -98,8 +98,15 @@ export function validateNfeBeforeXml(input: {
       errors.push(`Item ${i + 1}: quantidade deve ser maior que zero.`)
     }
     const vt = Number(ni.valor_total)
-    for (const e of errosTributosItem(tributosDaLinha(ni, Number.isFinite(vt) ? vt : 0), crt)) {
+    const trib = tributosDaLinha(ni, Number.isFinite(vt) ? vt : 0)
+    const errosTrib = errosTributosItem(trib, crt)
+    for (const e of errosTrib) {
       errors.push(`Item ${i + 1}: ${e}`)
+    }
+    // CEST: do item (devolução) ou do produto; obrigatório com ICMS-ST (rejeição 806).
+    const cest = (str(ni.cest) || str(ni.produto_cest)).replace(/\D/g, '')
+    if (!errosTrib.length && exigeCest(trib, crt) && cest.length !== 7) {
+      errors.push(`Item ${i + 1}: item com ICMS-ST (CST/CSOSN com substituição) exige o CEST de 7 dígitos no cadastro do produto (rejeição 806).`)
     }
     // IBS/CBS (só regime normal; vazio = 000 / 000001).
     if (crt === '3') {

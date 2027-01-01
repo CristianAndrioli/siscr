@@ -573,7 +573,11 @@ export default function NfeVendaDetail() {
           </div>
         </div>
 
-        {nota.itens && nota.itens.length > 0 && (
+        {nota.itens && nota.itens.length > 0 && (() => {
+          const stItem = (i: (typeof nota.itens)[number]) => (i.icms_st_valor ?? 0) + (i.icms_st_fcp_valor ?? 0);
+          const comSt = nota.itens.some((i) => stItem(i) > 0);
+          const totalSt = nota.itens.reduce((s, i) => s + stItem(i), 0);
+          return (
           <div className="card overflow-hidden">
             <h2 className="titulo-bloco px-4 pt-4 pb-2">
               Itens
@@ -581,7 +585,7 @@ export default function NfeVendaDetail() {
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800">
                 <tr>
-                  {['Descrição', 'Qtd', 'Unid', 'CFOP', 'Vlr. Unit.', 'Total'].map((h) => (
+                  {['Descrição', 'Qtd', 'Unid', 'CFOP', 'Vlr. Unit.', 'Total', ...(comSt ? ['ICMS-ST'] : [])].map((h) => (
                     <th
                       key={h}
                       className="text-left px-3 py-2 text-slate-500 dark:text-slate-400 font-semibold"
@@ -600,22 +604,35 @@ export default function NfeVendaDetail() {
                     <td className="px-3 py-2 tabular-nums">{item.quantidade}</td>
                     <td className="px-3 py-2 text-slate-500">{item.unidade}</td>
                     <td className="px-3 py-2 tabular-nums text-slate-500">{item.cfop || '—'}</td>
-                    <td className="px-3 py-2 tabular-nums">{fmtBRL(item.valorUnitario)}</td>
+                    <td className="px-3 py-2 tabular-nums">{fmtBRL(item.valorUnitario ?? item.valor_unitario ?? 0)}</td>
                     <td className="px-3 py-2 font-bold tabular-nums">
                       {fmtBRL(item.valor_total ?? 0)}
                     </td>
+                    {comSt && (
+                      <td className="px-3 py-2 tabular-nums text-slate-600 dark:text-slate-300">
+                        {stItem(item) > 0 ? fmtBRL(stItem(item)) : '—'}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
-            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex justify-end text-sm font-semibold">
-              Total NF-e:{' '}
-              <span className="text-brand-600 dark:text-brand-400 ml-2">
-                {fmtBRL(nota.valor_total)}
+            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex justify-end items-baseline gap-4 text-sm font-semibold">
+              {comSt && (
+                <span className="text-xs font-normal text-slate-500">
+                  inclui ICMS-ST de {fmtBRL(totalSt)} (recolhido por você, fora do DAS)
+                </span>
+              )}
+              <span>
+                Total NF-e:{' '}
+                <span className="text-brand-600 dark:text-brand-400 ml-2">
+                  {fmtBRL(nota.valor_total)}
+                </span>
               </span>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {nota.chave_acesso && (
           <div className="card px-4 py-3 text-xs space-y-2">

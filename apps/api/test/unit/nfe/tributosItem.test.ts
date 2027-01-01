@@ -68,7 +68,7 @@ describe('Simples Nacional (CSOSN) × XSD oficial', () => {
     expect(r.erros).toEqual([])
   })
 
-  it('CSOSN com ST, fora da tabela e 101 sem crédito são recusados com mensagem', () => {
+  it('CSOSN com ST sem o cálculo, fora da tabela e 101 sem crédito são recusados com mensagem', () => {
     expect(errosTributosItem({ valorTotal: 100, icmsCsosn: '201' }, '1')[0]).toMatch(/substituição tributária/)
     expect(errosTributosItem({ valorTotal: 100, icmsCsosn: '999' }, '1')[0]).toMatch(/inválido/)
     expect(errosTributosItem({ valorTotal: 100, icmsCsosn: '101' }, '1')[0]).toMatch(/pCredSN/)

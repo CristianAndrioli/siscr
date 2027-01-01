@@ -24,6 +24,7 @@ import devolucaoRoutes from './routes/devolucao'
 import nfeEventosRoutes from './routes/nfeEventos'
 import entradaRoutes from './routes/entrada'
 import dfeRoutes from './routes/dfe'
+import icmsStRoutes from './routes/icmsSt'
 import vendasRoutes from './routes/vendas'
 import metasVendasRoutes from './routes/metasVendas'
 import pessoaInteracoesRoutes from './routes/pessoaInteracoes'
@@ -199,6 +200,7 @@ app.route('/api/tenant/bancario', bancarioRoutes)
 app.route('/api/tenant/faturamento', faturamentoRoutes)
 app.route('/api/tenant/faturamento', devolucaoRoutes)
 app.route('/api/tenant/faturamento', nfeEventosRoutes)
+app.route('/api/tenant/faturamento', icmsStRoutes)
 app.route('/api/tenant/entrada', entradaRoutes)
 app.route('/api/tenant/entrada', dfeRoutes)
 app.route('/api/tenant/vendas', vendasRoutes)

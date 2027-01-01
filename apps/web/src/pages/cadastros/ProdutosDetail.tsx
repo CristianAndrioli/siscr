@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { produtosService, type Produto, type ProdutoForm } from '../../services/cadastros/produtos';
 import { fmtBRL } from '../../utils/format';
 import CurrencyInput from '../../components/common/CurrencyInput';
@@ -627,6 +627,16 @@ export function ProdutosDetail() {
                       placeholder="Ex.: 102"
                       className={`${INPUT_CLS} mt-2 tabular-nums`}
                     />
+                  )}
+                  {['201', '202', '203'].includes(form.icmsCsosn ?? '') && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+                      A ST é calculada na NF-e pela regra do NCM e da UF de destino, em{' '}
+                      <Link to="/faturamento/icms-st" className="text-brand-600 dark:text-brand-400 hover:underline">Substituição tributária</Link>.
+                      Informe o CEST. Venda a consumidor final ou para UF sem regra sai sem ST.
+                    </p>
+                  )}
+                  {form.icmsCsosn === '500' && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">Produto com ST já recolhida: a NF-e exige o CEST.</p>
                   )}
                 </div>
                   </>

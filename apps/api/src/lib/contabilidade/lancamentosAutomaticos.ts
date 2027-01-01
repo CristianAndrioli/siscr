@@ -134,11 +134,12 @@ export async function temPlanoDeContas(db: DB, tenantId: string): Promise<boolea
  * D: 1.1.02.001 Clientes               valor_total
  * C: 4.1.01.001 Receita Vendas         (se mercadorias)
  *    4.1.02.001 Receita Serviços       (se serviços / NFS-e)
+ * C: 2.1.02.003 ICMS a Recolher        ICMS-ST retido (o total cobrado do cliente inclui a ST, que não é receita)
  */
 export async function lcNFeSaida(
   db: DB,
   {
-    tenantId, empresaId, nfeId, dataEmissao, valorTotal, tipo,
+    tenantId, empresaId, nfeId, dataEmissao, valorTotal, tipo, valorSt = 0,
   }: {
     tenantId: string
     empresaId: string | null
@@ -146,20 +147,25 @@ export async function lcNFeSaida(
     dataEmissao: string
     valorTotal: number
     tipo: 'nfe' | 'nfse'
+    /** ICMS-ST (+ FCP-ST) retido na nota, já incluído em valorTotal. */
+    valorSt?: number
   }
 ): Promise<void> {
   if (!(await temPlanoDeContas(db, tenantId))) return
   const contaReceita = tipo === 'nfse' ? '4.1.02.001' : '4.1.01.001'
   const descTipo = tipo === 'nfse' ? 'Prestação de Serviços' : 'Venda de Mercadorias'
+  const st = Math.round(Math.max(0, Math.min(valorSt, valorTotal)) * 100) / 100
+  const receita = Math.round((valorTotal - st) * 100) / 100
   await inserirLancamento(db, {
     tenantId, empresaId,
     data: dataEmissao,
-    historico: `${descTipo} — NF-e emitida`,
+    historico: `${descTipo} — NF-e emitida${st > 0 ? ' (com ICMS-ST retido)' : ''}`,
     origemTipo: 'nfe_saida',
     origemId: nfeId,
     partidas: [
       { contaCodigo: '1.1.02.001', debito: valorTotal, credito: 0 },
-      { contaCodigo: contaReceita, debito: 0, credito: valorTotal },
+      { contaCodigo: contaReceita, debito: 0, credito: receita },
+      ...(st > 0 ? [{ contaCodigo: '2.1.02.003', debito: 0, credito: st }] : []),
     ],
   })
 }

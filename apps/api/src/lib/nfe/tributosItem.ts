@@ -4,8 +4,9 @@
  * Não calcula imposto (isso é do motor tributário): usa CST/CSOSN, base, alíquota e valor do item;
  * quando há alíquota e falta o valor, calcula base × alíquota. Monta o grupo certo do leiaute
  * (ex.: PIS CST 01 → PISAliq, 49 → PISOutr, 07 → PISNT) e recusa, com mensagem clara, o que ainda
- * não é suportado (substituição tributária, redução de base, PIS/COFINS por quantidade), em vez de
- * gerar um XML que a SEFAZ rejeitaria.
+ * não é suportado (ST do regime normal, redução de base, PIS/COFINS por quantidade), em vez de
+ * gerar um XML que a SEFAZ rejeitaria. A ST do Simples (CSOSN 201/202/203) vem calculada pelo motor
+ * (../fiscal/motor/icmsSt) antes de chegar aqui.
  */
 
 export type TributosItemInput = {
@@ -18,12 +19,16 @@ export type TributosItemInput = {
   icmsValor?: number | null
   icmsCreditoAliquota?: number | null
   icmsCreditoValor?: number | null
-  /** ICMS-ST (só no CSOSN 900 / CST 90, como na devolução de compra com ST). */
+  /** ICMS-ST: CSOSN 201/202/203 (calculado pelo motor) e CSOSN 900 / CST 90 (devolução de compra com ST). */
   icmsStModalidadeBc?: number | null
   icmsStMva?: number | null
+  icmsStReducaoBase?: number | null
   icmsStBaseCalculo?: number | null
   icmsStAliquota?: number | null
   icmsStValor?: number | null
+  /** FCP sobre a ST: base = vBCST. */
+  icmsStFcpAliquota?: number | null
+  icmsStFcpValor?: number | null
   pisCst?: string | null
   pisBaseCalculo?: number | null
   pisAliquota?: number | null
@@ -42,6 +47,7 @@ export type TributosItem = {
   vICMS: number
   vBCST: number
   vST: number
+  vFCPST: number
   vPIS: number
   vCOFINS: number
   /** Crédito de ICMS do Simples (CSOSN 101/900), para o texto do infCpl. */
@@ -102,12 +108,12 @@ export function errosTributosItem(it: TributosItemInput, crt: string): string[] 
   const { csosn, cstIcms, cstPis, cstCofins, simples } = cstsDoItem(it, crt)
   const erros: string[] = []
   if (simples) {
-    if (CSOSN_ST.has(csosn)) {
-      erros.push(`CSOSN ${csosn} (com substituição tributária) ainda não é suportado na emissão — use 102/500 ou fale com o suporte.`)
-    } else if (!CSOSN_SUPORTADOS.has(csosn)) {
+    if (CSOSN_ST.has(csosn) && !(temNumero(it.icmsStBaseCalculo) && it.icmsStBaseCalculo > 0)) {
+      erros.push(`CSOSN ${csosn} (com substituição tributária) sem o cálculo do ICMS-ST: falta a regra de ST do NCM para a UF de destino.`)
+    } else if (!CSOSN_SUPORTADOS.has(csosn) && !CSOSN_ST.has(csosn)) {
       erros.push(`CSOSN ${csosn} inválido para o Simples Nacional.`)
-    } else if (csosn === '101' && !(temNumero(it.icmsCreditoAliquota) && it.icmsCreditoAliquota > 0)) {
-      erros.push('CSOSN 101 exige a alíquota de crédito do ICMS (pCredSN) no item.')
+    } else if ((csosn === '101' || csosn === '201') && !(temNumero(it.icmsCreditoAliquota) && it.icmsCreditoAliquota > 0)) {
+      erros.push(`CSOSN ${csosn} exige a alíquota de crédito do ICMS (pCredSN): informe-a na empresa (Configurações → Faturamento) ou no item.`)
     }
   } else if (!String(it.icmsCst ?? '').trim() && String(it.icmsCsosn ?? '').trim()) {
     erros.push('O item tem CSOSN (Simples Nacional), mas a empresa é do regime normal: informe o CST do ICMS no produto.')
@@ -139,36 +145,58 @@ export function errosTributosItem(it: TributosItemInput, crt: string): string[] 
 }
 
 /**
- * Grupo do ICMS-ST (modBCST, pMVAST?, vBCST, pICMSST, vICMSST) quando o item traz ST — na devolução,
- * os valores proporcionais da nota de origem. Sem base nem valor de ST, vazio.
+ * Grupo do ICMS-ST (modBCST, pMVAST?, pRedBCST?, vBCST, pICMSST, vICMSST, FCP-ST?) quando o item traz
+ * ST: no CSOSN 201/202/203, o cálculo do motor; na devolução, os valores proporcionais da nota de
+ * origem. Sem base nem valor de ST, vazio.
  */
-function grupoSt(it: TributosItemInput): { xml: string; vBCST: number; vST: number } {
+function grupoSt(it: TributosItemInput): { xml: string; vBCST: number; vST: number; vFCPST: number } {
   const vBCST = r2(temNumero(it.icmsStBaseCalculo) ? it.icmsStBaseCalculo : 0)
   const vST = r2(temNumero(it.icmsStValor) ? it.icmsStValor : 0)
-  if (vBCST <= 0 && vST <= 0) return { xml: '', vBCST: 0, vST: 0 }
+  if (vBCST <= 0 && vST <= 0) return { xml: '', vBCST: 0, vST: 0, vFCPST: 0 }
   const mod = String(temNumero(it.icmsStModalidadeBc) ? it.icmsStModalidadeBc : 4)
   const mva = temNumero(it.icmsStMva) && it.icmsStMva > 0 ? `<pMVAST>${aliq(it.icmsStMva)}</pMVAST>` : ''
+  const red = temNumero(it.icmsStReducaoBase) && it.icmsStReducaoBase > 0 ? `<pRedBCST>${aliq(it.icmsStReducaoBase)}</pRedBCST>` : ''
   const p = temNumero(it.icmsStAliquota) ? it.icmsStAliquota : 0
+  const pFcp = temNumero(it.icmsStFcpAliquota) ? it.icmsStFcpAliquota : 0
+  const vFCPST = pFcp > 0 ? r2(temNumero(it.icmsStFcpValor) ? it.icmsStFcpValor : (vBCST * pFcp) / 100) : 0
+  const fcp = pFcp > 0 ? `<vBCFCPST>${dec2(vBCST)}</vBCFCPST><pFCPST>${aliq(pFcp)}</pFCPST><vFCPST>${dec2(vFCPST)}</vFCPST>` : ''
   return {
-    xml: `<modBCST>${mod}</modBCST>${mva}<vBCST>${dec2(vBCST)}</vBCST><pICMSST>${aliq(p)}</pICMSST><vICMSST>${dec2(vST)}</vICMSST>`,
+    xml: `<modBCST>${mod}</modBCST>${mva}${red}<vBCST>${dec2(vBCST)}</vBCST><pICMSST>${aliq(p)}</pICMSST><vICMSST>${dec2(vST)}</vICMSST>${fcp}`,
     vBCST,
     vST,
+    vFCPST,
   }
+}
+
+/** Crédito de ICMS do Simples (pCredSN/vCredICMSSN) sobre o valor do item. */
+function creditoSn(it: TributosItemInput): { pCred: number; vCred: number; xml: string } {
+  const pCred = it.icmsCreditoAliquota ?? 0
+  const vCred = r2(temNumero(it.icmsCreditoValor) ? it.icmsCreditoValor : (it.valorTotal * pCred) / 100)
+  return { pCred, vCred, xml: `<pCredSN>${aliq(pCred)}</pCredSN><vCredICMSSN>${dec2(vCred)}</vCredICMSSN>` }
 }
 
 function icmsXml(it: TributosItemInput, orig: string, crt: string) {
   const { csosn, cstIcms, simples } = cstsDoItem(it, crt)
   const modBC = String(temNumero(it.icmsModalidadeBc) ? it.icmsModalidadeBc : 3)
-  const base = { vBC: 0, vICMS: 0, vBCST: 0, vST: 0, vCredSN: 0, pCredSN: 0 }
+  const base = { vBC: 0, vICMS: 0, vBCST: 0, vST: 0, vFCPST: 0, vCredSN: 0, pCredSN: 0 }
 
   if (simples) {
     if (csosn === '101') {
-      const pCred = it.icmsCreditoAliquota ?? 0
-      const vCred = r2(temNumero(it.icmsCreditoValor) ? it.icmsCreditoValor : (it.valorTotal * pCred) / 100)
+      const c = creditoSn(it)
+      return { ...base, vCredSN: c.vCred, pCredSN: c.pCred, xml: `<ICMSSN101><orig>${orig}</orig><CSOSN>101</CSOSN>${c.xml}</ICMSSN101>` }
+    }
+    if (csosn === '201') {
+      const st = grupoSt(it)
+      const c = creditoSn(it)
       return {
-        ...base, vCredSN: vCred, pCredSN: pCred,
-        xml: `<ICMSSN101><orig>${orig}</orig><CSOSN>101</CSOSN><pCredSN>${aliq(pCred)}</pCredSN><vCredICMSSN>${dec2(vCred)}</vCredICMSSN></ICMSSN101>`,
+        ...base, vBCST: st.vBCST, vST: st.vST, vFCPST: st.vFCPST, vCredSN: c.vCred, pCredSN: c.pCred,
+        xml: `<ICMSSN201><orig>${orig}</orig><CSOSN>201</CSOSN>${st.xml}${c.xml}</ICMSSN201>`,
       }
+    }
+    // 202 e 203 compartilham o grupo ICMSSN202 (sem crédito).
+    if (csosn === '202' || csosn === '203') {
+      const st = grupoSt(it)
+      return { ...base, vBCST: st.vBCST, vST: st.vST, vFCPST: st.vFCPST, xml: `<ICMSSN202><orig>${orig}</orig><CSOSN>${csosn}</CSOSN>${st.xml}</ICMSSN202>` }
     }
     if (csosn === '500') return { ...base, xml: `<ICMSSN500><orig>${orig}</orig><CSOSN>500</CSOSN></ICMSSN500>` }
     if (csosn === '900') {
@@ -181,12 +209,11 @@ function icmsXml(it: TributosItemInput, orig: string, crt: string) {
       }
       const st = grupoSt(it)
       corpo += st.xml
-      out = { ...out, vBCST: st.vBCST, vST: st.vST }
+      out = { ...out, vBCST: st.vBCST, vST: st.vST, vFCPST: st.vFCPST }
       if (temNumero(it.icmsCreditoAliquota) && it.icmsCreditoAliquota > 0) {
-        const pCred = it.icmsCreditoAliquota
-        const vCred = r2(temNumero(it.icmsCreditoValor) ? it.icmsCreditoValor : (it.valorTotal * pCred) / 100)
-        corpo += `<pCredSN>${aliq(pCred)}</pCredSN><vCredICMSSN>${dec2(vCred)}</vCredICMSSN>`
-        out = { ...out, vCredSN: vCred, pCredSN: pCred }
+        const c = creditoSn(it)
+        corpo += c.xml
+        out = { ...out, vCredSN: c.vCred, pCredSN: c.pCred }
       }
       return { ...out, xml: `<ICMSSN900><orig>${orig}</orig><CSOSN>900</CSOSN>${corpo}</ICMSSN900>` }
     }
@@ -211,11 +238,11 @@ function icmsXml(it: TributosItemInput, orig: string, crt: string) {
   if (temNumero(it.icmsAliquota) && it.icmsAliquota > 0) {
     const { vBC, p, v } = bav(it.icmsBaseCalculo, it.icmsAliquota, it.icmsValor, it.valorTotal)
     return {
-      ...base, vBC, vICMS: v, vBCST: st.vBCST, vST: st.vST,
+      ...base, vBC, vICMS: v, vBCST: st.vBCST, vST: st.vST, vFCPST: st.vFCPST,
       xml: `<ICMS90><orig>${orig}</orig><CST>90</CST><modBC>${modBC}</modBC><vBC>${dec2(vBC)}</vBC><pICMS>${aliq(p)}</pICMS><vICMS>${dec2(v)}</vICMS>${st.xml}</ICMS90>`,
     }
   }
-  return { ...base, vBCST: st.vBCST, vST: st.vST, xml: `<ICMS90><orig>${orig}</orig><CST>90</CST>${st.xml}</ICMS90>` }
+  return { ...base, vBCST: st.vBCST, vST: st.vST, vFCPST: st.vFCPST, xml: `<ICMS90><orig>${orig}</orig><CST>90</CST>${st.xml}</ICMS90>` }
 }
 
 function pisCofinsXml(
@@ -253,11 +280,23 @@ export function montarTributosItem(it: TributosItemInput, orig: string, crt: str
     vICMS: icms.vICMS,
     vBCST: icms.vBCST,
     vST: icms.vST,
+    vFCPST: icms.vFCPST,
     vPIS: pis.v,
     vCOFINS: cofins.v,
     vCredSN: icms.vCredSN,
     pCredSN: icms.pCredSN,
   }
+}
+
+/**
+ * Itens com ICMS-ST exigem o CEST (rejeição 806, NT 2015.003): CST 10, 30, 60, 70 e CSOSN 201, 202,
+ * 203 e 500; CST 90 e CSOSN 900 só quando informam vICMSST.
+ */
+export function exigeCest(it: TributosItemInput, crt: string): boolean {
+  const { csosn, cstIcms, simples } = cstsDoItem(it, crt)
+  const comSt = temNumero(it.icmsStValor) && it.icmsStValor > 0
+  if (simples) return CSOSN_ST.has(csosn) || csosn === '500' || (csosn === '900' && comSt)
+  return CST_ICMS_ST.has(cstIcms) || cstIcms === '60' || (cstIcms === '90' && comSt)
 }
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -300,9 +339,12 @@ export function tributosDaLinha(ni: Record<string, unknown>, valorTotal: number)
     icmsCreditoValor: n('icms_credito_valor'),
     icmsStModalidadeBc: n('icms_st_modalidade_bc'),
     icmsStMva: n('icms_st_mva'),
+    icmsStReducaoBase: n('icms_st_reducao_base'),
     icmsStBaseCalculo: n('icms_st_base_calculo'),
     icmsStAliquota: n('icms_st_aliquota'),
     icmsStValor: n('icms_st_valor'),
+    icmsStFcpAliquota: n('icms_st_fcp_aliquota'),
+    icmsStFcpValor: n('icms_st_fcp_valor'),
     pisCst: s('pis_cst'),
     pisBaseCalculo: n('pis_base_calculo'),
     pisAliquota: n('pis_aliquota'),
@@ -322,7 +364,7 @@ export const COLUNAS_PADRAO_PRODUTO = [
 
 /**
  * Item da nota com os padrões do cadastro: o que o item não trouxe vem do produto
- * (CST/CSOSN e alíquotas) e, no CSOSN 101, a alíquota de crédito vem da empresa (pCredSN).
+ * (CST/CSOSN e alíquotas) e, no CSOSN 101/201, a alíquota de crédito vem da empresa (pCredSN).
  */
 export function mesclarPadroesNoItem(ni: Record<string, unknown>, empresa: Record<string, unknown>): Record<string, unknown> {
   const vazio = (v: unknown) => v == null || v === ''
@@ -341,7 +383,7 @@ export function mesclarPadroesNoItem(ni: Record<string, unknown>, empresa: Recor
     if ((c === '01' || c === '02') && vazio(out[aliq]) && v != null) out[aliq] = v
   }
   const csosn = String(out.icms_csosn ?? '').replace(/\D/g, '').slice(-3)
-  if (csosn === '101' && vazio(out.icms_credito_aliquota) && !vazio(empresa.icms_credito_sn_aliquota)) {
+  if ((csosn === '101' || csosn === '201') && vazio(out.icms_credito_aliquota) && !vazio(empresa.icms_credito_sn_aliquota)) {
     out.icms_credito_aliquota = empresa.icms_credito_sn_aliquota
   }
   return out

@@ -174,6 +174,13 @@ export async function faturarNotaNoErp(
   await db.batch(stmts)
 
   try {
+    // ICMS-ST retido (Simples substituto): está no total cobrado do cliente, mas vai para o passivo.
+    const st = nota.tipo === 'nfe'
+      ? await db
+          .prepare('SELECT COALESCE(SUM(COALESCE(icms_st_valor, 0) + COALESCE(icms_st_fcp_valor, 0)), 0) AS v FROM nota_fiscal_itens WHERE nota_fiscal_id = ?')
+          .bind(id)
+          .first<{ v: number }>()
+      : null
     await lcNFeSaida(db, {
       tenantId,
       empresaId: nota.empresa_id ?? null,
@@ -181,6 +188,7 @@ export async function faturarNotaNoErp(
       dataEmissao: hojeBrasilia(),
       valorTotal,
       tipo: nota.tipo as 'nfe' | 'nfse',
+      valorSt: Number(st?.v ?? 0),
     })
   } catch (e) {
     console.warn('[contabilidade] Falha ao gerar lançamento automático (NF-e saída):', e)

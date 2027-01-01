@@ -61,6 +61,7 @@ const SINONIMOS: Record<string, string[]> = {
   '/cadastros/categorias-financeiras': ['receita', 'despesa', 'plano financeiro'],
   '/cadastros/condicoes-pagamento': ['prazo', 'parcelas'],
   '/faturamento/ncm': ['classificação fiscal', 'faturamento'],
+  '/faturamento/icms-st': ['icms-st', 'st', 'mva', 'substituto tributário', 'cest', 'iest', 'gnre'],
   '/configuracoes/filiais': ['matriz', 'cnpj empresa', 'certificado digital'],
   '/configuracoes/faturamento': ['certificado digital', 'sefaz', 'série', 'faturamento'],
   '/configuracoes/nfse': ['série', 'município', 'faturamento'],
