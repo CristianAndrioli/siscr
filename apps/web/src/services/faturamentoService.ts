@@ -158,6 +158,16 @@ export interface NotaFiscal {
   xmotivo_ultimo?: string | null;
   transmissao_erro?: string | null;
   ambiente?: number | null;
+  /** 1 normal · 6 SVC-AN · 7 SVC-RS (contingência). */
+  tp_emis?: number | null;
+  contingencia_inicio?: string | null;
+  contingencia_justificativa?: string | null;
+  /** 1 = o último envio ficou sem resposta da Sefaz (pode ter sido autorizada). */
+  transmissao_sem_resposta?: number | null;
+  /** Nota reemitida em contingência com número novo: o número anterior e o que foi feito com ele. */
+  contingencia_anterior_numero?: number | null;
+  contingencia_anterior_situacao?: 'pendente' | 'cancelada' | 'inutilizada' | 'denegada' | null;
+  contingencia_anterior_protocolo?: string | null;
   protocolo_cancelamento?: string | null;
   data_cancelamento?: string | null;
   email_enviado_em?: string | null;
@@ -686,5 +696,75 @@ export const icmsStService = {
   salvarIeSt: async (empresaId: string, uf: string, inscricaoEstadual: string | null): Promise<IeSubstituto[]> => {
     const res = await api.put(`${BASE}/icms-st/ie-st`, { empresaId, uf, inscricaoEstadual });
     return res.data.ies as IeSubstituto[];
+  },
+};
+
+// ─── Contingência SVC da NF-e ────────────────────────────────────────────────
+
+export interface PendenciaContingencia {
+  notaId: string;
+  numero: number | null;
+  serie: string | null;
+  status: string;
+  tpEmis: number;
+  destinatario: string | null;
+  valorTotal: number | null;
+  semResposta: boolean;
+  numeroAnterior: number | null;
+  updatedAt: string | null;
+}
+
+export interface EstadoContingencia {
+  empresaId: string;
+  uf: string;
+  ambiente: 1 | 2;
+  ativa: boolean;
+  inicio: string | null;
+  justificativa: string | null;
+  tpEmis: 6 | 7;
+  servidor: string;
+  emitidasNaContingencia: number;
+  pendencias: PendenciaContingencia[];
+}
+
+export interface StatusServicoNfe {
+  cStat: string;
+  xMotivo: string;
+  emOperacao: boolean;
+  tMed: string | null;
+  dhRetorno: string | null;
+  xObs: string | null;
+  servidor: string;
+  uf: string;
+  ambiente: 1 | 2;
+}
+
+export interface RegularizacaoNumeroAnterior {
+  numeroAnterior: number;
+  situacao: 'cancelada' | 'inutilizada' | 'denegada';
+  protocolo: string | null;
+  mensagem: string;
+}
+
+export const contingenciaNfeService = {
+  estado: async (empresaId?: string): Promise<EstadoContingencia> => {
+    const res = await api.get(`${BASE}/nfe/contingencia`, { params: empresaId ? { empresaId } : {} });
+    return res.data as EstadoContingencia;
+  },
+  ativar: async (empresaId: string, justificativa: string): Promise<EstadoContingencia> => {
+    const res = await api.post(`${BASE}/nfe/contingencia/ativar`, { empresaId, justificativa });
+    return res.data as EstadoContingencia;
+  },
+  desativar: async (empresaId: string): Promise<EstadoContingencia> => {
+    const res = await api.post(`${BASE}/nfe/contingencia/desativar`, { empresaId });
+    return res.data as EstadoContingencia;
+  },
+  statusServico: async (empresaId: string, alvo: 'uf' | 'svc'): Promise<StatusServicoNfe> => {
+    const res = await api.get(`${BASE}/nfe/status-servico`, { params: { empresaId, alvo } });
+    return res.data as StatusServicoNfe;
+  },
+  regularizar: async (notaId: string): Promise<RegularizacaoNumeroAnterior> => {
+    const res = await api.post(`${BASE}/notas/${notaId}/regularizar-contingencia`);
+    return res.data as RegularizacaoNumeroAnterior;
   },
 };

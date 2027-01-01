@@ -32,6 +32,7 @@ import { responsavelTecnico } from './respTec'
 import { COLUNAS_PADRAO_PRODUTO, crtUsaCsosn, mesclarPadroesNoItem, tributosDaLinha } from './tributosItem'
 import { CSOSN_COM_ST, resolverIcmsSt } from '../fiscal/motor/icmsSt'
 import { ieStDaUf, regrasAtivasDaUf } from '../fiscal/icmsStRegras'
+import { ehSvc, nomeServidor, tpEmisDaChave, tpEmisSvc, type TpEmis } from './contingencia'
 
 export type PrepareNfeResult = {
   chaveAcesso: string
@@ -266,9 +267,47 @@ export async function prepareNfeEnvio(
 
   const mod = String(num(nota.modelo, 55)).padStart(2, '0').slice(-2)
   const serie = str(nota.serie) || '1'
-  const nNF = String(num(nota.numero, 1))
+  let nNF = String(num(nota.numero, 1))
   const cNF8 = randomCnf8()
-  const tpEmis = '1'
+
+  // Contingência SVC (empresa em contingência, NF-e modelo 55): tpEmis 6/7 com dhCont e xJust.
+  const contInicio = str(empresa.nfe_contingencia_inicio)
+  const contJust = str(empresa.nfe_contingencia_justificativa)
+  const emContingencia = Boolean(contInicio && contJust) && mod === '55'
+  const tpEmisN: TpEmis = emContingencia ? tpEmisSvc(ufEmitente) : 1
+  const tpEmis = String(tpEmisN)
+  const chaveAtual = str(nota.chave_acesso)
+  const semResposta = num(nota.transmissao_sem_resposta, 0) === 1 && Boolean(chaveAtual)
+  const tpEmisAtual = tpEmisDaChave(chaveAtual)
+  if (semResposta && tpEmisAtual === tpEmisN) {
+    throw new Error(
+      'O último envio desta nota ficou sem resposta da Sefaz e ela pode ter sido autorizada: transmita de novo (o mesmo XML) ou use "Consultar situação". Gerar outro XML agora poderia duplicar a nota.',
+    )
+  }
+  if (semResposta && ehSvc(tpEmisAtual) && !emContingencia) {
+    throw new Error(
+      `O último envio desta nota pelo ${nomeServidor(tpEmisAtual)} ficou sem resposta e ela pode ter sido autorizada: use "Consultar situação" antes de gerar o XML de novo.`,
+    )
+  }
+  // Enviada em emissão normal sem resposta: a Sefaz da UF pode ter autorizado, e o SVC não sabe disso.
+  // No SVC a nota sai com outro número; o anterior é conferido no retorno (autorizada → cancelar;
+  // não consta → inutilizar).
+  let anterior: { chave: string; numero: number } | null = null
+  if (emContingencia && semResposta && tpEmisAtual === 1) {
+    if (str(nota.contingencia_anterior_situacao) === 'pendente') {
+      throw new Error('Esta nota já tem uma numeração anterior a conferir e outro envio sem resposta: use "Consultar situação" antes de gerar de novo.')
+    }
+    const r = await db
+      .prepare(
+        `UPDATE empresas SET nfe_proximo_numero = COALESCE(NULLIF(nfe_proximo_numero, 0), 1) + 1
+         WHERE id = ? AND tenant_id = ? RETURNING (nfe_proximo_numero - 1) AS num`,
+      )
+      .bind(empresaId, tenantId)
+      .first<{ num: number }>()
+    if (!r?.num || r.num < 1) throw new Error('Não foi possível reservar um número novo para a emissão em contingência.')
+    anterior = { chave: chaveAtual, numero: num(nota.numero, 1) }
+    nNF = String(r.num)
+  }
 
   const chave44 = montarChaveAcesso({
     cUF,
@@ -433,6 +472,8 @@ export async function prepareNfeEnvio(
     indPres,
     indIntermed: indIntermedPara(indPres),
     verProc: 'SISCR-api',
+    dhCont: emContingencia ? contInicio : null,
+    xJust: emContingencia ? contJust : null,
     refNFe: finalidade === 4 ? str(nota.chave_referenciada) || null : null,
   }
 
@@ -527,10 +568,23 @@ export async function prepareNfeEnvio(
         transmissao_erro = NULL,
         status = 'pendente_emissao',
         valor_total = CASE WHEN finalidade = 1 THEN ? ELSE valor_total END,
+        numero = ?,
+        tp_emis = ?,
+        contingencia_inicio = ?,
+        contingencia_justificativa = ?,
+        transmissao_sem_resposta = 0,
+        contingencia_anterior_chave = COALESCE(?, contingencia_anterior_chave),
+        contingencia_anterior_numero = COALESCE(?, contingencia_anterior_numero),
+        contingencia_anterior_situacao = COALESCE(?, contingencia_anterior_situacao),
         updated_at = ?
       WHERE id = ? AND tenant_id = ?`,
     )
-    .bind(chave44, xmlPath, now, tent, montada.vNF, now, notaId, tenantId)
+    .bind(
+      chave44, xmlPath, now, tent, montada.vNF, Number(nNF), tpEmisN,
+      emContingencia ? contInicio : null, emContingencia ? contJust : null,
+      anterior?.chave ?? null, anterior?.numero ?? null, anterior ? 'pendente' : null,
+      now, notaId, tenantId,
+    )
     .run()
 
   const ajusteDestino =
@@ -540,7 +594,11 @@ export async function prepareNfeEnvio(
     (montada.vST + montada.vFCPST > 0
       ? ` ICMS-ST de R$ ${(montada.vST + montada.vFCPST).toFixed(2).replace('.', ',')} somado ao total da nota (R$ ${montada.vNF.toFixed(2).replace('.', ',')}).`
       : '') +
-    (avisosSt.length ? ` ${avisosSt.join(' ')}` : '')
+    (avisosSt.length ? ` ${avisosSt.join(' ')}` : '') +
+    (emContingencia ? ` Emissão em contingência (${nomeServidor(tpEmisN)}).` : '') +
+    (anterior
+      ? ` O envio anterior (nº ${anterior.numero}) ficou sem resposta da Sefaz: a nota saiu com o nº ${nNF}. Quando a Sefaz voltar, use "Regularizar" para conferir o nº ${anterior.numero}.`
+      : '')
 
   return {
     chaveAcesso: chave44,

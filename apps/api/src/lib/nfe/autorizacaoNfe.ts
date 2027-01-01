@@ -8,6 +8,7 @@
 import type { Env } from '../../index'
 import { DFE_CONEXAO_NOME } from '../dfe/constants'
 import { postSoapViaSefazBridge, type SefazBridgeCert } from './sefazBridgeTransport'
+import { ehSvc, urlSvc } from './contingencia'
 
 /** URLs NFeAutorizacao4 por UF (homologação / produção). Expandir conforme necessidade. */
 const URLS_AUTORIZACAO: Record<string, { prod: string; hom: string }> = {
@@ -46,7 +47,9 @@ export function extractNfeElement(xmlAssinado: string): string {
   return m[0]
 }
 
-export function resolveAutorizacaoUrl(uf: string, tpAmb: 1 | 2): string {
+/** URL de autorização: Sefaz da UF (tpEmis 1) ou SVC-AN/SVC-RS (tpEmis 6/7, contingência). */
+export function resolveAutorizacaoUrl(uf: string, tpAmb: 1 | 2, tpEmis = 1): string {
+  if (ehSvc(tpEmis)) return urlSvc(tpEmis, 'autorizacao', tpAmb)
   const u = (uf || 'SP').trim().toUpperCase()
   const entry = URLS_AUTORIZACAO[u]
   if (!entry) {
@@ -151,7 +154,9 @@ export async function enviarNfeAutorizacao(
 ): Promise<AutorizacaoNfeResult> {
   const idLote = params.idLote ?? String(Date.now()).slice(-15)
   const envelope = buildNfeAutorizacaoSoapEnvelope(params.xmlAssinado, idLote)
-  const sefazUrl = resolveAutorizacaoUrl(params.ufEmitente, params.tpAmb)
+  // O próprio XML diz para onde vai: tpEmis 6/7 = contingência no SVC.
+  const tpEmis = Number(tag(extractNfeElement(params.xmlAssinado), 'tpEmis') ?? 1)
+  const sefazUrl = resolveAutorizacaoUrl(params.ufEmitente, params.tpAmb, tpEmis)
 
   const res = await postSoapViaSefazBridge(env, tenantId, {
     sefazUrl,

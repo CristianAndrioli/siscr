@@ -191,6 +191,10 @@ export async function gerarDanfePdf(xml: string, opcoes: OpcoesDanfe = {}): Prom
   const info = [
     tpAmb === '2' ? 'NF-e EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL' : '',
     !autorizada ? 'DOCUMENTO SEM PROTOCOLO DE AUTORIZAÇÃO - PRÉ-VISUALIZAÇÃO' : '',
+    // Contingência SVC (tpEmis 6/7): o DANFE é o comum; o aviso diz desde quando e por quê.
+    ['6', '7'].includes(tx(ide, 'tpEmis'))
+      ? `EMITIDA EM CONTINGÊNCIA (${tx(ide, 'tpEmis') === '6' ? 'SVC-AN' : 'SVC-RS'}) - ENTRADA EM ${F.dataHora(tx(ide, 'dhCont'))} - MOTIVO: ${tx(ide, 'xJust')}`
+      : '',
     tx(infAdic, 'infAdFisco') && `Inf. fisco: ${tx(infAdic, 'infAdFisco')}`,
     tx(infAdic, 'infCpl'),
     ...todos(infAdic, 'obsCont').map((o) => `${o.getAttribute('xCampo') ?? ''}: ${tx(o, 'xTexto')}`),

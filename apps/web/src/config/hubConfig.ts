@@ -78,6 +78,7 @@ export const HUB_MODULES: Record<string, HubModule> = {
         items: [
           { label: 'NF-e de venda', to: '/faturamento/nf-venda', description: 'Emitir, transmitir e cancelar NF-e de mercadorias' },
           { label: 'NFS-e', to: '/faturamento/nfse', description: 'Emitir e substituir notas de serviço' },
+          { label: 'Contingência NF-e', to: '/faturamento/contingencia-nfe', description: 'Sefaz fora do ar: emitir pelo SVC e conferir as notas sem resposta', permissionKey: 'faturamento' },
         ],
       },
     ],

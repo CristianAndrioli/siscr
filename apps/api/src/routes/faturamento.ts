@@ -38,11 +38,13 @@ import {
   NotaCicloError,
   registrarAutorizacaoNota,
   registrarCancelamentoNota,
+  servidorNota,
   titulosComBaixa,
   tpAmbNota,
   ufEmitenteNota,
   type NotaFiscalCiclo,
 } from '../lib/notaFiscal/ciclo'
+import { explicarRejeicaoSvc, nomeServidor, tpEmisDaChave, tpEmisSvc } from '../lib/nfe/contingencia'
 import { faturarAposAutorizacao, faturarNotaNoErp, type CondicaoPagamento } from '../lib/notaFiscal/faturamento'
 import {
   EmailQuotaExceededError,
@@ -131,7 +133,7 @@ const NFE_CSTAT_CONSULTAR = new Set(['103', '105', '204'])
 async function recuperarNfePorConsulta(
   env: Env,
   tenantId: string,
-  params: { tpAmb: 1 | 2; ufEmitente: string; chave: string; xmlAssinado: string; cert: NfseCert },
+  params: { tpAmb: 1 | 2; ufEmitente: string; chave: string; xmlAssinado: string; cert: NfseCert; servidor?: number },
 ): Promise<AutorizacaoNfeResult | null> {
   try {
     const r = await consultarSituacaoNfe(env, tenantId, {
@@ -140,6 +142,7 @@ async function recuperarNfePorConsulta(
       chave: params.chave,
       xmlAssinadoLocal: params.xmlAssinado,
       cert: params.cert,
+      servidor: params.servidor,
     })
     if (r.situacao !== 'autorizada' || !r.nProt) return null
     return {
@@ -941,6 +944,7 @@ app.post('/notas/:id/cancelar', async (c) => {
         nProt: nota.protocolo_autorizacao,
         xJust: motivo,
         cert,
+        servidor: servidorNota(nota),
       })
       cancelada = r.cancelada
       jaCancelada = r.jaCancelada
@@ -1105,9 +1109,14 @@ app.post('/notas/:id/consultar-situacao', async (c) => {
         chave,
         xmlAssinadoLocal: local ? await local.text() : null,
         cert,
+        servidor: servidorNota(nota),
       })
       situacao = r.situacao
       mensagem = r.xMotivo
+      // Resposta definitiva: o envio sem resposta deixou de ser dúvida.
+      if (situacao !== 'outra') {
+        await c.env.DB_SHARED.prepare('UPDATE notas_fiscais SET transmissao_sem_resposta = 0 WHERE id = ? AND tenant_id = ?').bind(id, tenant.tenantId).run()
+      }
       cStat = r.cStat
 
       if ((situacao === 'autorizada' || situacao === 'cancelada') && !nota.protocolo_autorizacao && r.nProt) {
@@ -1744,10 +1753,11 @@ app.post('/notas/:id/transmitir', async (c) => {
   const now = new Date().toISOString()
   const bodyTx = await c.req.json<{ condicao?: CondicaoPagamento }>().catch(() => ({}) as { condicao?: CondicaoPagamento })
 
-  const nota = await c.env.DB_SHARED
+  let nota = await c.env.DB_SHARED
     .prepare(
-      `SELECT nf.id, nf.tipo, nf.status, nf.xml_path, nf.chave_acesso, nf.ambiente,
+      `SELECT nf.id, nf.tipo, nf.status, nf.xml_path, nf.chave_acesso, nf.ambiente, COALESCE(nf.modelo, 55) AS modelo,
               nf.empresa_id, nf.filial_id, nf.transmissao_tentativas, nf.protocolo_autorizacao,
+              e.nfe_contingencia_inicio AS empresa_contingencia_inicio,
               e.uf AS empresa_uf, e.a1_r2_object_key AS empresa_a1_key,
               f.uf AS filial_uf, f.a1_r2_object_key AS filial_a1_key
        FROM notas_fiscais nf
@@ -1763,10 +1773,12 @@ app.post('/notas/:id/transmitir', async (c) => {
       xml_path: string | null
       chave_acesso: string | null
       ambiente: number | null
+      modelo: number
       empresa_id: string | null
       filial_id: string | null
       transmissao_tentativas: number | null
       protocolo_autorizacao: string | null
+      empresa_contingencia_inicio: string | null
       empresa_uf: string | null
       empresa_a1_key: string | null
       filial_uf: string | null
@@ -1787,6 +1799,24 @@ app.post('/notas/:id/transmitir', async (c) => {
   }
   if (!c.env.R2_STORAGE) {
     return c.json({ error: 'R2_STORAGE não configurado.' }, 503)
+  }
+
+  // A empresa entrou ou saiu da contingência depois de gerar o XML: gera de novo com o tpEmis certo
+  // (o prepare cuida do número quando o envio anterior ficou sem resposta).
+  const ufNota = (nota.filial_uf || nota.empresa_uf || 'SP').trim().toUpperCase()
+  const tpEmisDesejado = nota.empresa_contingencia_inicio && Number(nota.modelo) === 55 ? tpEmisSvc(ufNota) : 1
+  if (tpEmisDaChave(nota.chave_acesso) !== tpEmisDesejado) {
+    try {
+      await prepareNfeEnvio(c.env, tenant.tenantId, id, { devMode: c.env.NFE_DEV_MODE === '1', force: true })
+    } catch (e) {
+      return c.json({ error: e instanceof Error ? e.message : 'Erro ao gerar o XML para a contingência.' }, 400)
+    }
+    const nova = await c.env.DB_SHARED
+      .prepare('SELECT xml_path, chave_acesso FROM notas_fiscais WHERE id = ? AND tenant_id = ?')
+      .bind(id, tenant.tenantId)
+      .first<{ xml_path: string | null; chave_acesso: string | null }>()
+    nota = { ...nota, xml_path: nova?.xml_path ?? null, chave_acesso: nova?.chave_acesso ?? null }
+    if (!nota.xml_path || !nota.chave_acesso) return c.json({ error: 'Não foi possível gerar o XML de novo.' }, 400)
   }
 
   try {
@@ -1826,6 +1856,8 @@ app.post('/notas/:id/transmitir', async (c) => {
   const tpAmb = (nota.ambiente === 1 ? 1 : 2) as 1 | 2
   const ufEmitente = (nota.filial_uf || nota.empresa_uf || 'SP').trim().toUpperCase()
   const tent = Number(nota.transmissao_tentativas ?? 0) + 1
+  /** true enquanto o lote está na Sefaz: uma exceção aí = envio sem resposta. */
+  let enviando = false
 
   if (!c.env.CERT_BLOB_SECRET?.trim()) {
     return c.json({ error: 'CERT_BLOB_SECRET não configurado — impossível usar o certificado A1.' }, 503)
@@ -1860,15 +1892,20 @@ app.post('/notas/:id/transmitir', async (c) => {
     )
 
     const certNfe = { pfxBytes: bundle.pfxBytes, password: bundle.password }
+    // Nota do SVC com a contingência ainda ativa: a consulta de recuperação vai ao SVC.
+    const servidorConsulta = servidorNota({ tp_emis: tpEmisDaChave(nota.chave_acesso), empresa_contingencia_inicio: nota.empresa_contingencia_inicio })
+    const chaveTx = nota.chave_acesso
     const recuperar = () =>
       recuperarNfePorConsulta(c.env, tenant.tenantId, {
         tpAmb,
         ufEmitente,
-        chave: nota.chave_acesso!,
+        chave: chaveTx,
         xmlAssinado,
         cert: certNfe,
+        servidor: servidorConsulta,
       })
     let r: AutorizacaoNfeResult
+    enviando = true
     try {
       r = await enviarNfeAutorizacao(c.env, tenant.tenantId, {
         tpAmb,
@@ -1883,6 +1920,7 @@ app.post('/notas/:id/transmitir', async (c) => {
       if (!rec) throw err
       r = rec
     }
+    enviando = false
     // 204 = duplicidade (já autorizada num envio anterior); 103/105 = lote ainda em processamento.
     if (!r.autorizada && NFE_CSTAT_CONSULTAR.has(r.cStat)) {
       const rec = await recuperar()
@@ -1914,6 +1952,7 @@ app.post('/notas/:id/transmitir', async (c) => {
           xml_path = COALESCE(?, xml_path),
           transmissao_tentativas = ?,
           transmissao_erro = ?,
+          transmissao_sem_resposta = 0,
           status = ?,
           updated_at = ?
          WHERE id = ? AND tenant_id = ?`,
@@ -1934,9 +1973,10 @@ app.post('/notas/:id/transmitir', async (c) => {
       .run()
 
     if (!r.autorizada) {
+      const dica = tpEmisDesejado !== 1 ? explicarRejeicaoSvc(r.cStat) : null
       return c.json(
         {
-          error: `SEFAZ rejeitou ou não autorizou: ${r.cStat} — ${r.xMotivo}`,
+          error: `${tpEmisDesejado !== 1 ? nomeServidor(tpEmisDesejado) : 'SEFAZ'} rejeitou ou não autorizou: ${r.cStat} — ${r.xMotivo}${dica ? `. ${dica}` : ''}`,
           cStat: r.cStat,
           xMotivo: r.xMotivo,
           autorizada: false,
@@ -1981,12 +2021,19 @@ app.post('/notas/:id/transmitir', async (c) => {
         `UPDATE notas_fiscais SET
           transmissao_tentativas = ?,
           transmissao_erro = ?,
+          transmissao_sem_resposta = CASE WHEN ? = 1 THEN 1 ELSE transmissao_sem_resposta END,
           updated_at = ?
          WHERE id = ? AND tenant_id = ?`,
       )
-      .bind(tent, msg.slice(0, 500), now, id, tenant.tenantId)
+      .bind(tent, msg.slice(0, 500), enviando ? 1 : 0, now, id, tenant.tenantId)
       .run()
-    return c.json({ error: msg }, 400)
+    // Sem resposta: a Sefaz pode ter autorizado. A nota fica marcada para conferir.
+    const dica = enviando
+      ? tpEmisDesejado === 1
+        ? ' A Sefaz não respondeu. Veja o status do serviço em Contingência NF-e: se ela estiver fora e o SVC estiver ativo, entre em contingência e transmita de novo.'
+        : ` O ${nomeServidor(tpEmisDesejado)} não respondeu: tente de novo em instantes.`
+      : ''
+    return c.json({ error: msg + dica, semResposta: enviando }, 400)
   }
 })
 

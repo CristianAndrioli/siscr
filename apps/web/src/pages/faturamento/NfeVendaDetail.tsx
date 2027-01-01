@@ -2,6 +2,7 @@ import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  contingenciaNfeService,
   notasService,
   type NotaFiscal,
   type NFStatus,
@@ -213,6 +214,23 @@ export default function NfeVendaDetail() {
       }
     } finally {
       setBusyXml(false);
+    }
+  };
+
+  const [busyRegularizar, setBusyRegularizar] = useState(false);
+  const handleRegularizar = async () => {
+    if (!nota) return;
+    setBusyRegularizar(true);
+    try {
+      const r = await contingenciaNfeService.regularizar(nota.id);
+      notify(r.mensagem, 'success');
+      await load();
+      void loadNotaLogs();
+    } catch (err: unknown) {
+      reportError('Erro ao conferir o número anterior da nota.', err, 'Faturamento NF-e');
+      void loadNotaLogs();
+    } finally {
+      setBusyRegularizar(false);
     }
   };
 
@@ -550,6 +568,45 @@ export default function NfeVendaDetail() {
           <div className="rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
             Última tentativa SEFAZ: {nota.transmissao_erro}
           </div>
+        )}
+
+        {Number(nota.transmissao_sem_resposta ?? 0) === 1 && !nota.protocolo_autorizacao && (
+          <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">
+            O último envio ficou sem resposta e a nota pode ter sido autorizada. Transmita de novo ou use <strong>Consultar situação</strong>.
+            Se a Sefaz estiver fora, veja a <Link to="/faturamento/contingencia-nfe" className="underline">Contingência NF-e</Link>.
+          </div>
+        )}
+
+        {(nota.tp_emis === 6 || nota.tp_emis === 7) && (
+          <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-3 py-2 text-xs text-slate-700 dark:text-slate-300">
+            Emitida em contingência pelo <strong>{nota.tp_emis === 6 ? 'SVC-AN' : 'SVC-RS'}</strong>
+            {nota.contingencia_justificativa ? ` — ${nota.contingencia_justificativa}` : ''}.
+          </div>
+        )}
+
+        {nota.contingencia_anterior_numero != null && nota.contingencia_anterior_situacao && (
+          nota.contingencia_anterior_situacao === 'pendente' ? (
+            <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-sm text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center gap-2 justify-between">
+              <span>
+                Esta nota saiu em contingência com número novo. O envio anterior (nº {nota.contingencia_anterior_numero}) ficou sem resposta:
+                quando a Sefaz voltar, confira para cancelar ou inutilizar esse número.
+              </span>
+              <button
+                type="button"
+                className="btn-secondary shrink-0"
+                disabled={busyRegularizar}
+                onClick={() => void handleRegularizar()}
+                title="Consulta o número anterior na Sefaz: autorizado → cancela; não consta → inutiliza"
+              >
+                {busyRegularizar ? 'Conferindo…' : `Regularizar nº ${nota.contingencia_anterior_numero}`}
+              </button>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Número anterior {nota.contingencia_anterior_numero}: {nota.contingencia_anterior_situacao}
+              {nota.contingencia_anterior_protocolo ? ` (protocolo ${nota.contingencia_anterior_protocolo})` : ''}.
+            </p>
+          )
         )}
 
         <div className="grid sm:grid-cols-2 gap-4 text-sm">

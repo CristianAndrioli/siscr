@@ -24,6 +24,7 @@
 | Estoque com movimentações | ✅ | `routes/estoque.ts` |
 | NF-e — ICMS-ST do Simples substituto (CSOSN 201/202/203) | ✅ | `lib/fiscal/motor/icmsSt.ts`, `routes/icmsSt.ts` (ver 1.1) |
 | Manifestação do destinatário e notas recebidas (Distribuição DF-e) | ✅ | `lib/dfe/` (ver `integracoes-contabilidade.md` §2.2) |
+| NF-e — contingência SVC-AN/SVC-RS e status do serviço | ✅ | `lib/nfe/contingencia.ts`, `lib/notaFiscal/contingenciaNfe.ts` (ver 1.2) |
 
 ### 1.1 ICMS-ST do Simples Nacional como substituto tributário
 
@@ -70,6 +71,37 @@ vence) e, opcionalmente, CEST.
 - Geração da GNRE.
 - Dedução de FCP próprio.
 - ST do regime normal (CST 10/30/70).
+
+### 1.2 Contingência da NF-e pelo SVC (NT 2013.007)
+
+Quando a Sefaz da UF cai e ela própria ativa o SVC, a empresa entra em contingência na tela
+**Contingência NF-e** (`/faturamento/contingencia-nfe`), com o motivo (xJust, 15 a 256 caracteres).
+
+- **Servidor por UF:** AM, BA, GO, MA, MS, MT, PE e PR usam o SVC-RS (tpEmis 7). As demais usam o
+  SVC-AN (tpEmis 6). As URLs de produção e homologação vêm do Portal da NF-e.
+- **XML:** o XML sai com tpEmis 6/7 na chave e no `ide`, e com `dhCont` (entrada na contingência) e
+  `xJust` depois de `verProc`. A emissão normal não leva esses campos (rejeição 556).
+- **Transmissão:** o XML vai ao SVC. Se a empresa entrou ou saiu da contingência depois de gerar o
+  XML, a transmissão gera o XML de novo com o tpEmis certo.
+- **Consulta e cancelamento:** de nota do SVC vão ao SVC enquanto a contingência dura, e depois à
+  Sefaz da UF. CC-e e inutilização vão sempre à Sefaz da UF.
+- **Envio sem resposta:** timeout ou ponte fora deixam a nota com `transmissao_sem_resposta`.
+  - Não se gera outro XML no mesmo modo, porque duplicaria a nota. Primeiro é preciso transmitir de
+    novo ou consultar.
+  - Em contingência, a nota sai com **número novo**, e o número anterior fica em
+    `contingencia_anterior_*`.
+  - Na volta, **Regularizar** consulta o número anterior na Sefaz da UF. Se foi autorizado, é
+    cancelado; se não consta, é inutilizado.
+- **Status do serviço:** consulta o NFeStatusServico4 da Sefaz da UF (só SP mapeada) e do SVC. O
+  retorno 107 significa em operação; 108 e 109, paralisado.
+- **DANFE:** é o comum, com a linha "EMITIDA EM CONTINGÊNCIA (SVC-xx)", a data de entrada e o motivo.
+
+**Fora do escopo por enquanto:**
+
+- EPEC (tpEmis 4), que exige retransmissão em até 168 h e o controle desse prazo.
+- FS-DA (tpEmis 5).
+- Contingência da NFC-e.
+- Detecção automática da queda: o usuário decide, com base no status.
 
 ---
 
@@ -453,6 +485,11 @@ nota_fiscal_itens:
 notas_fiscais:
   manifestacao     TEXT   — ciencia | confirmada | desconhecida | nao_realizada
   manifestacao_dt  TEXT   — data da manifestação
+  tp_emis, contingencia_inicio, contingencia_justificativa, transmissao_sem_resposta,
+  contingencia_anterior_(chave|numero|situacao|protocolo|xml_path)   — 0075 (contingência SVC)
+
+empresas:
+  nfe_contingencia_inicio, nfe_contingencia_justificativa           — 0075 (NULL = emissão normal)
 ```
 
 ### Novos arquivos de código

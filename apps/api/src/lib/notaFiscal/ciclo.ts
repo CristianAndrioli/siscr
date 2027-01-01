@@ -46,6 +46,10 @@ export type NotaFiscalCiclo = {
   filial_uf: string | null
   filial_cmun: string | null
   filial_a1_key: string | null
+  /** 1 normal · 6 SVC-AN · 7 SVC-RS. */
+  tp_emis: number | null
+  /** dhCont da empresa: não nulo = empresa em contingência agora. */
+  empresa_contingencia_inicio: string | null
 }
 
 export async function carregarNotaCiclo(db: D1Database, tenantId: string, id: string): Promise<NotaFiscalCiclo> {
@@ -53,7 +57,8 @@ export async function carregarNotaCiclo(db: D1Database, tenantId: string, id: st
     .prepare(
       `SELECT nf.id, nf.tipo, nf.status, nf.numero, nf.serie, nf.xml_path, nf.chave_acesso, nf.ambiente,
               nf.empresa_id, nf.filial_id, nf.destinatario_id, nf.valor_total,
-              nf.protocolo_autorizacao, nf.data_autorizacao, nf.transmissao_tentativas,
+              nf.protocolo_autorizacao, nf.data_autorizacao, nf.transmissao_tentativas, nf.tp_emis,
+              e.nfe_contingencia_inicio AS empresa_contingencia_inicio,
               e.cnpj AS empresa_cnpj, e.uf AS empresa_uf, e.codigo_municipio AS empresa_cmun,
               e.a1_r2_object_key AS empresa_a1_key,
               f.cnpj AS filial_cnpj, f.uf AS filial_uf, f.codigo_municipio AS filial_cmun,
@@ -75,6 +80,15 @@ export function tpAmbNota(nota: Pick<NotaFiscalCiclo, 'ambiente'>): 1 | 2 {
 
 export function ufEmitenteNota(nota: NotaFiscalCiclo): string {
   return (nota.filial_uf || nota.empresa_uf || 'SP').trim().toUpperCase()
+}
+
+/**
+ * Onde consultar e cancelar a NF-e: no SVC (6/7) se ela saiu em contingência e a empresa continua em
+ * contingência; senão na Sefaz da UF, que recebe do SVC as notas autorizadas lá.
+ */
+export function servidorNota(nota: Pick<NotaFiscalCiclo, 'tp_emis' | 'empresa_contingencia_inicio'>): 1 | 6 | 7 {
+  const t = Number(nota.tp_emis ?? 1)
+  return (t === 6 || t === 7) && nota.empresa_contingencia_inicio ? t : 1
 }
 
 /** CNPJ do emitente/prestador: da chave quando possível (garante o mesmo autor do documento). */

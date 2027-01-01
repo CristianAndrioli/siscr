@@ -113,6 +113,9 @@ export type IdeXml = {
   /** Indicador de intermediador (NT 2020.006): só nas vendas não presenciais. */
   indIntermed?: string | null
   verProc: string
+  /** Contingência (tpEmis ≠ 1): data/hora de entrada e justificativa (15 a 256). */
+  dhCont?: string | null
+  xJust?: string | null
   /** NF-e referenciada (NFref/refNFe): a nota de origem na devolução (uma só, no cabeçalho). */
   refNFe?: string | null
 }
@@ -290,6 +293,7 @@ function ideBlock(i: IdeXml): string {
     (i.indIntermed != null ? `<indIntermed>${i.indIntermed}</indIntermed>` : '') +
     `<procEmi>0</procEmi>` +
     `<verProc>${xmlEscape(lim(i.verProc, 20))}</verProc>` +
+    (i.tpEmis !== '1' && i.dhCont && i.xJust ? `<dhCont>${i.dhCont}</dhCont><xJust>${xmlEscape(lim(i.xJust, 256))}</xJust>` : '') +
     (i.refNFe ? `<NFref><refNFe>${onlyDigits(i.refNFe, 44)}</refNFe></NFref>` : '') +
     `</ide>`
   )

@@ -1,7 +1,7 @@
 import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { notasService, type NotaFiscal, type NFStatus } from '../../services/faturamentoService';
+import { contingenciaNfeService, notasService, type EstadoContingencia, type NotaFiscal, type NFStatus } from '../../services/faturamentoService';
 import Resumo from '../../components/common/Resumo';
 import Alert from '../../components/common/Alert';
 import { fmtBRL, fmtDate } from '../../utils/format';
@@ -52,6 +52,12 @@ export function NFVendaPage() {
   useEffect(() => {
     void carregarNumeracao();
   }, [carregarNumeracao]);
+
+  // Contingência SVC ativa ou notas sem resposta a conferir (empresa principal).
+  const [contingencia, setContingencia] = useState<EstadoContingencia | null>(null);
+  useEffect(() => {
+    contingenciaNfeService.estado().then(setContingencia).catch(() => setContingencia(null));
+  }, []);
 
   const inutilizar = async (faixa: { inicio: number; fim: number }, justificativa: string) => {
     if (!numeracao) return;
@@ -122,6 +128,27 @@ export function NFVendaPage() {
           Nova NF-e
         </Link>
       </div>
+
+      {contingencia && (contingencia.ativa || contingencia.pendencias.length > 0) && (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-amber-900 dark:text-amber-200">
+            {contingencia.ativa ? (
+              <>
+                <strong>Em contingência pelo {contingencia.servidor}</strong>: as NF-e saem pelo servidor de contingência.
+                {contingencia.pendencias.length > 0 && ` ${plural(contingencia.pendencias.length, 'nota a conferir', 'notas a conferir')}.`}
+              </>
+            ) : (
+              <>
+                <strong>{plural(contingencia.pendencias.length, 'nota a conferir', 'notas a conferir')}</strong>: envio sem resposta da Sefaz ou número
+                anterior de nota emitida em contingência.
+              </>
+            )}
+          </p>
+          <Link to="/faturamento/contingencia-nfe" className="btn-secondary">
+            Contingência NF-e
+          </Link>
+        </div>
+      )}
 
       {numeracao && pulados > 0 && (
         <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">

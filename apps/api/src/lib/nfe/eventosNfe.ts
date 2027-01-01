@@ -12,6 +12,7 @@ import { buildProcNfeXml } from './autorizacaoNfe'
 import { postSoapViaSefazBridge, type SefazBridgeCert } from './sefazBridgeTransport'
 import { onlyDigits, xmlEscape } from './xmlEscape'
 import { chaveDfeFormatoValido, normalizarChave, normalizarCnpj, normalizarDocumento } from '../documento'
+import { ehSvc, urlSvc } from './contingencia'
 
 const NFE_NS = 'http://www.portalfiscal.inf.br/nfe'
 
@@ -30,7 +31,9 @@ const URLS_CONSULTA: Record<string, { prod: string; hom: string }> = {
   },
 }
 
-function resolveUrl(map: Record<string, { prod: string; hom: string }>, uf: string, tpAmb: 1 | 2, servico: string): string {
+/** Sefaz da UF ou, com `servidor` 6/7, o SVC (nota emitida em contingência, com o SVC ainda ativo). */
+function resolveUrl(map: Record<string, { prod: string; hom: string }>, uf: string, tpAmb: 1 | 2, servico: string, servidor?: number): string {
+  if (ehSvc(servidor)) return urlSvc(servidor, map === URLS_CONSULTA ? 'consulta' : 'evento', tpAmb)
   const u = (uf || 'SP').trim().toUpperCase()
   const entry = map[u]
   if (!entry) {
@@ -156,6 +159,8 @@ export async function enviarCancelamentoNfe(
     nProt: string
     xJust: string
     cert: SefazBridgeCert
+    /** 6/7: cancelar no SVC (nota do SVC com a contingência ativa). */
+    servidor?: number
   },
 ): Promise<CancelamentoNfeResult> {
   const { xml, id } = buildEventoCancelamentoNfe({
@@ -174,14 +179,14 @@ export async function enviarCancelamentoNfe(
 async function enviarEvento(
   env: Env,
   tenantId: string,
-  p: { tpAmb: 1 | 2; ufEmitente: string; xml: string; id: string; cert: SefazBridgeCert },
+  p: { tpAmb: 1 | 2; ufEmitente: string; xml: string; id: string; cert: SefazBridgeCert; servidor?: number },
   rotulo: string,
 ): Promise<{ eventoAssinado: string; rawSoap: string }> {
   const eventoAssinado = stripXmlDecl(await signXmlEnvelopedWithA1(p.xml, p.id, p.cert.pfxBytes, p.cert.password))
   const idLote = String(Date.now()).slice(-15)
   const envEvento = `<envEvento xmlns="${NFE_NS}" versao="1.00"><idLote>${idLote}</idLote>${eventoAssinado}</envEvento>`
   const res = await postSoapViaSefazBridge(env, tenantId, {
-    sefazUrl: resolveUrl(URLS_EVENTO, p.ufEmitente, p.tpAmb, 'recepção de evento'),
+    sefazUrl: resolveUrl(URLS_EVENTO, p.ufEmitente, p.tpAmb, 'recepção de evento', p.servidor),
     soapBody: soap12('NFeRecepcaoEvento4', envEvento),
     cert: p.cert,
     contentType:
@@ -359,6 +364,8 @@ export async function consultarSituacaoNfe(
     /** XML assinado local, para montar o nfeProc quando autorizada. */
     xmlAssinadoLocal: string | null
     cert: SefazBridgeCert
+    /** 6/7: consultar no SVC (nota do SVC com a contingência ativa). */
+    servidor?: number
   },
 ): Promise<ConsultaNfeResult> {
   const chave = normalizarChave(params.chave)
@@ -370,7 +377,7 @@ export async function consultarSituacaoNfe(
     `<chNFe>${chave}</chNFe>` +
     `</consSitNFe>`
   const res = await postSoapViaSefazBridge(env, tenantId, {
-    sefazUrl: resolveUrl(URLS_CONSULTA, params.ufEmitente, params.tpAmb, 'consulta de protocolo'),
+    sefazUrl: resolveUrl(URLS_CONSULTA, params.ufEmitente, params.tpAmb, 'consulta de protocolo', params.servidor),
     soapBody: soap12('NFeConsultaProtocolo4', cons),
     cert: params.cert,
     contentType:

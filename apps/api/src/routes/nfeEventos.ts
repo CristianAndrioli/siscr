@@ -9,6 +9,11 @@
  *   GET  /nfe/inutilizacao/:id/xml               procInutNFe
  *   GET  /notas/:id/substituicao                 NFS-e: dados para substituir (motivos, campos travados)
  *   POST /notas/:id/substituir                   NFS-e: cria a substituta em rascunho
+ *   GET  /nfe/contingencia?empresaId=            contingência SVC: estado e notas a conferir
+ *   POST /nfe/contingencia/ativar  {justificativa}   entra em contingência (NF-e passam a sair pelo SVC)
+ *   POST /nfe/contingencia/desativar             volta à emissão normal
+ *   GET  /nfe/status-servico?alvo=uf|svc         status do serviço de autorização (107/108/109)
+ *   POST /notas/:id/regularizar-contingencia     confere o número anterior (cancela ou inutiliza)
  */
 import { Hono, type Context } from 'hono'
 import { zValidator } from '@hono/zod-validator'
@@ -26,6 +31,13 @@ import {
   xmlInutilizacao,
 } from '../lib/notaFiscal/eventosFiscais'
 import { criarSubstituta, infoSubstituicao } from '../lib/notaFiscal/substituicaoNfse'
+import {
+  ativarContingencia,
+  desativarContingencia,
+  estadoContingencia,
+  regularizarNumeroAnterior,
+  statusServicoEmpresa,
+} from '../lib/notaFiscal/contingenciaNfe'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -132,5 +144,55 @@ app.post(
     }
   },
 )
+
+// ─── Contingência SVC ─────────────────────────────────────────────────────────
+
+const empresaQ = (c: Context) => c.req.query('empresaId') || null
+
+app.get('/nfe/contingencia', async (c) => {
+  try {
+    return c.json(await estadoContingencia(c.env.DB_SHARED, c.get('tenant').tenantId, empresaQ(c)))
+  } catch (e) {
+    return erro(c, e)
+  }
+})
+
+app.post(
+  '/nfe/contingencia/ativar',
+  zValidator('json', z.object({ empresaId: z.string().nullish(), justificativa: z.string().max(600) })),
+  async (c) => {
+    const b = c.req.valid('json')
+    try {
+      return c.json(await ativarContingencia(c.env.DB_SHARED, c.get('tenant').tenantId, auditUserId(c), b))
+    } catch (e) {
+      return erro(c, e)
+    }
+  },
+)
+
+app.post('/nfe/contingencia/desativar', zValidator('json', z.object({ empresaId: z.string().nullish() })), async (c) => {
+  try {
+    return c.json(await desativarContingencia(c.env.DB_SHARED, c.get('tenant').tenantId, auditUserId(c), c.req.valid('json').empresaId))
+  } catch (e) {
+    return erro(c, e)
+  }
+})
+
+app.get('/nfe/status-servico', async (c) => {
+  const alvo = c.req.query('alvo') === 'svc' ? 'svc' : 'uf'
+  try {
+    return c.json(await statusServicoEmpresa(c.env, c.get('tenant').tenantId, { empresaId: empresaQ(c), alvo }))
+  } catch (e) {
+    return erro(c, e)
+  }
+})
+
+app.post('/notas/:id/regularizar-contingencia', async (c) => {
+  try {
+    return c.json(await regularizarNumeroAnterior(c.env, c.get('tenant').tenantId, auditUserId(c), c.req.param('id')))
+  } catch (e) {
+    return erro(c, e)
+  }
+})
 
 export default app

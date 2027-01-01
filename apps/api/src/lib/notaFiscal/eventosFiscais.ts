@@ -232,6 +232,11 @@ export type PedidoInutilizarFaixa = {
   justificativa: string
   /** Inutilizar o número desta nota do sistema (que nunca foi autorizada). */
   notaId?: string | null
+  /**
+   * O número é o anterior da nota (reemitida em contingência com outro número): só vincula e registra
+   * o evento na nota, sem marcá-la como inutilizada.
+   */
+  numeroAnterior?: boolean
 }
 
 /** Inutiliza a faixa na Sefaz e registra. Recusa números que estejam em notas do sistema. */
@@ -306,7 +311,7 @@ export async function inutilizarFaixa(env: Env, tenantId: string, userId: string
   if (String(e.nfe_serie || '1') === serie && p.fim >= Number(e.nfe_proximo_numero || 1)) {
     stmts.push(db.prepare('UPDATE empresas SET nfe_proximo_numero = ? WHERE id = ? AND tenant_id = ?').bind(p.fim + 1, e.id, tenantId))
   }
-  if (p.notaId) {
+  if (p.notaId && !p.numeroAnterior) {
     stmts.push(
       db
         .prepare("UPDATE notas_fiscais SET status = 'inutilizada', cstat_ultimo = ?, xmotivo_ultimo = ?, transmissao_erro = NULL, updated_at = ?, updated_by = ? WHERE id = ? AND tenant_id = ?")
