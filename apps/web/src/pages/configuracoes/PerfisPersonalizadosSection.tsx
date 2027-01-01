@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback } from 'react';
 import {
   permissoesApi,
@@ -9,7 +10,7 @@ import {
 const MODULOS: { id: ModuleKey; label: string; desc: string }[] = [
   { id: 'cadastros', label: 'Cadastros', desc: 'Pessoas, produtos, serviços' },
   { id: 'financeiro', label: 'Financeiro', desc: 'Contas a pagar/receber, dashboard' },
-  { id: 'faturamento', label: 'Faturamento', desc: 'Cotações, NF-e, NFS-e' },
+  { id: 'faturamento', label: 'CRM, Vendas e Compras', desc: 'Funil, cotações, pedidos, notas emitidas e de entrada' },
   { id: 'estoque', label: 'Estoque', desc: 'Posição, movimentações, locais' },
   { id: 'configuracoes', label: 'Configurações', desc: 'Usuários, empresas, permissões' },
 ];
@@ -157,7 +158,7 @@ export function PerfisPersonalizadosSection({ isAdmin, onChanged }: Props) {
         <button
           type="button"
           onClick={openNew}
-          className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg"
+          className="btn-primary"
         >
           Novo perfil personalizado
         </button>
@@ -180,12 +181,12 @@ export function PerfisPersonalizadosSection({ isAdmin, onChanged }: Props) {
           {perfis.map((p) => (
             <div
               key={p.id}
-              className="flex items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3"
+              className="card flex items-center justify-between gap-3 px-4 py-3"
             >
               <div>
                 <p className="font-medium text-slate-800 dark:text-slate-100">{p.nome}</p>
                 <p className="text-xs text-slate-400">
-                  {p.usuarios_count} usuário(s) · criado em{' '}
+                  {plural(p.usuarios_count ?? 0, 'usuário')}, criado em{' '}
                   {p.created_at ? new Date(p.created_at).toLocaleDateString('pt-BR') : '—'}
                 </p>
               </div>
@@ -211,9 +212,9 @@ export function PerfisPersonalizadosSection({ isAdmin, onChanged }: Props) {
       )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <h3 className="text-base font-semibold text-slate-800 dark:text-slate-100">
               {editingId ? 'Editar perfil' : 'Novo perfil personalizado'}
             </h3>
             {error && (
@@ -226,12 +227,12 @@ export function PerfisPersonalizadosSection({ isAdmin, onChanged }: Props) {
               <input
                 value={nome}
                 onChange={(e) => setNome(e.target.value)}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="input"
                 placeholder="Ex.: Vendas — só leitura financeiro"
               />
             </div>
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Módulos</p>
+              <h2 className="titulo-bloco">Módulos</h2>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-slate-400">
@@ -278,7 +279,7 @@ export function PerfisPersonalizadosSection({ isAdmin, onChanged }: Props) {
                   setModalOpen(false);
                   setError('');
                 }}
-                className="flex-1 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl"
+                className="btn-secondary flex-1"
               >
                 Cancelar
               </button>
@@ -286,7 +287,7 @@ export function PerfisPersonalizadosSection({ isAdmin, onChanged }: Props) {
                 type="button"
                 disabled={saving}
                 onClick={save}
-                className="flex-1 py-2.5 text-sm bg-brand-600 text-white font-semibold rounded-xl disabled:opacity-50"
+                className="btn-primary flex-1"
               >
                 {saving ? 'Salvando…' : 'Salvar'}
               </button>
@@ -296,17 +297,17 @@ export function PerfisPersonalizadosSection({ isAdmin, onChanged }: Props) {
       )}
 
       {deleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border p-6 max-w-sm space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border p-6 max-w-sm space-y-4 shadow-pop">
             <p className="text-slate-800 dark:text-slate-100 font-medium">Excluir este perfil?</p>
             <p className="text-sm text-slate-500">
               Usuários vinculados perderão o perfil personalizado e voltarão às permissões do perfil padrão (Gerente, Usuário, etc.).
             </p>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setDeleteId(null)} className="flex-1 py-2 border rounded-lg text-sm">
+              <button type="button" onClick={() => setDeleteId(null)} className="btn-secondary flex-1">
                 Cancelar
               </button>
-              <button type="button" onClick={del} className="flex-1 py-2 bg-red-600 text-white rounded-lg text-sm">
+              <button type="button" onClick={del} className="btn-danger flex-1">
                 Excluir
               </button>
             </div>

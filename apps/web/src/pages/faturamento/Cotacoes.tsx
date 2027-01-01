@@ -1,5 +1,8 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Resumo from '../../components/common/Resumo';
+import Alert from '../../components/common/Alert';
 import {
   cotacoesService,
   type Cotacao,
@@ -8,15 +11,13 @@ import {
   type CotacaoTipo,
 } from '../../services/faturamentoService';
 import api from '../../services/api';
-import { fmtBRL } from '../../utils/format';
+import { fmtBRL, fmtDate } from '../../utils/format';
 import { formatApiError } from '../../utils/helpers';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
 
-const fmtDate = (s?: string) => (s ? new Date(s).toLocaleDateString('pt-BR') : '—');
-
 const STATUS_STYLE: Record<CotacaoStatus, string> = {
   rascunho: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-  enviada: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
+  enviada: 'bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300',
   aprovada: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   recusada: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
   expirada: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
@@ -185,62 +186,46 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
   const openNew = () => navigate(`${basePath}/nova`);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">{titulo}</h1>
+          <h1 className="titulo-pagina">{titulo}</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{descricao}</p>
         </div>
         <button
           type="button"
           onClick={openNew}
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors"
+          className="btn-primary"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
-          Nova Cotação
+          Nova cotação
         </button>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {(
-          [
-            ['Total', qtdPorStatus.total, ''],
-            ['Aprovadas', fmtBRL(qtdPorStatus.aprovadasValor), 'text-emerald-600 dark:text-emerald-400'],
-            ['Aguardando', qtdPorStatus.enviada, 'text-blue-600 dark:text-blue-400'],
-            ['Rascunhos', qtdPorStatus.rascunho, ''],
-          ] as const
-        ).map(([label, val, cls]) => (
-          <div
-            key={label}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4"
-          >
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-              {label}
-            </p>
-            <p className={`text-xl font-bold mt-1 text-slate-800 dark:text-slate-100 ${cls}`}>{val}</p>
-          </div>
-        ))}
-      </div>
+      <Resumo
+        itens={[
+          { rotulo: 'Todas', valor: qtdPorStatus.total, ativo: !statusFiltro, onClick: () => setStatusFiltro('') },
+          { rotulo: 'Rascunhos', valor: qtdPorStatus.rascunho, ativo: statusFiltro === 'rascunho', onClick: () => setStatusFiltro('rascunho') },
+          { rotulo: 'Aguardando resposta', valor: qtdPorStatus.enviada, ativo: statusFiltro === 'enviada', onClick: () => setStatusFiltro('enviada') },
+          { rotulo: 'Valor aprovado', valor: fmtBRL(qtdPorStatus.aprovadasValor) },
+        ]}
+      />
 
-      {error && (
-        <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
-          {error}
-        </div>
-      )}
+      <Alert type="error" message={error} className="mb-0" />
 
       <div className="flex flex-wrap gap-3">
         <input
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           placeholder={`Buscar por ${pessoaLabel.toLowerCase()} ou número...`}
-          className="flex-1 min-w-[200px] border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="input flex-1 min-w-[200px]"
         />
         <select
           value={empresaFiltro}
           onChange={(e) => setEmpresaFiltro(e.target.value)}
-          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+          className="input w-auto"
         >
           <option value="">Todas as empresas</option>
           {empresas.map((e) => (
@@ -252,9 +237,9 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
         <select
           value={statusFiltro}
           onChange={(e) => setStatusFiltro(e.target.value)}
-          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+          className="input w-auto"
         >
-          <option value="">Todos os status</option>
+          <option value="">Todas as situações</option>
           {Object.entries(STATUS_LABEL).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -266,12 +251,12 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
       {selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 bg-brand-50 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800 rounded-xl px-4 py-3">
           <span className="text-sm font-medium text-brand-800 dark:text-brand-200">
-            {selectedIds.size} selecionada(s)
+            {plural(selectedIds.size, 'selecionada')}
           </span>
           <select
             value={bulkStatus}
             onChange={(e) => setBulkStatus(e.target.value as CotacaoStatus | '')}
-            className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-1.5 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+            className="input h-8 px-2 w-auto"
           >
             <option value="">Alterar status para…</option>
             {Object.entries(STATUS_LABEL).map(([k, v]) => (
@@ -284,7 +269,7 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
             type="button"
             disabled={!bulkStatus || bulkBusy}
             onClick={handleBulkStatus}
-            className="px-3 py-1.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg disabled:opacity-50"
+            className="btn-primary h-8 px-3 text-[13px]"
           >
             {bulkBusy ? 'Aplicando…' : 'Aplicar'}
           </button>
@@ -301,7 +286,7 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
         </div>
       )}
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <div className="card overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <svg className="animate-spin w-7 h-7 text-brand-500" fill="none" viewBox="0 0 24 24">
@@ -314,7 +299,7 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
             </svg>
           </div>
         ) : cotacoes.length === 0 ? (
-          <div className="text-center py-16 text-slate-400 dark:text-slate-500 text-sm">
+          <div className="text-center py-16 text-slate-500 dark:text-slate-400 text-sm">
             Nenhuma cotação encontrada.
           </div>
         ) : (
@@ -335,7 +320,7 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
                     (h) => (
                       <th
                         key={h || 'acoes'}
-                        className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide"
+                        className="text-left px-4 py-2 text-xs font-medium text-slate-500 dark:text-slate-400"
                       >
                         {h}
                       </th>
@@ -356,36 +341,36 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
                       />
                     </td>
                     <td
-                      className="px-4 py-3 font-mono text-xs font-bold text-brand-600 dark:text-brand-400 cursor-pointer"
+                      className="px-4 py-2 tabular-nums text-xs font-semibold text-brand-600 dark:text-brand-400 cursor-pointer"
                       onClick={() => openDetail(c.id)}
                     >
                       {c.numero}
                     </td>
                     <td
-                      className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100 cursor-pointer"
+                      className="px-4 py-2 font-medium text-slate-800 dark:text-slate-100 cursor-pointer"
                       onClick={() => openDetail(c.id)}
                     >
                       {c.cliente || (
                         <span className="text-slate-400 italic">Sem {pessoaLabel.toLowerCase()}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                    <td className="px-4 py-2 text-xs text-slate-500 dark:text-slate-400">
                       <div className="font-medium text-slate-700 dark:text-slate-200">
                         {c.empresa_nome || '—'}
                       </div>
                       <div>{c.filial_nome || 'Matriz'}</div>
                     </td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs">
+                    <td className="px-4 py-2 text-slate-500 dark:text-slate-400 text-xs">
                       {fmtDate(c.validade)}
                     </td>
-                    <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-100 tabular-nums">
+                    <td className="px-4 py-2 font-bold text-slate-800 dark:text-slate-100 tabular-nums">
                       {fmtBRL(c.valor_total)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <select
                         value={c.status}
                         onChange={(e) => handleQuickStatus(c.id, e.target.value as CotacaoStatus)}
-                        className={`border-0 rounded-full text-xs font-semibold px-2.5 py-1 cursor-pointer focus:ring-2 focus:ring-brand-500 ${STATUS_STYLE[c.status]}`}
+                        className={`border-0 rounded text-xs font-medium px-1.5 py-0.5 cursor-pointer focus:ring-2 focus:ring-brand-500 ${STATUS_STYLE[c.status]}`}
                         title="Alterar status sem abrir a cotação"
                       >
                         {Object.entries(STATUS_LABEL).map(([k, v]) => (
@@ -395,10 +380,10 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
                         ))}
                       </select>
                     </td>
-                    <td className="px-4 py-3 text-slate-400 dark:text-slate-500 text-xs">
+                    <td className="px-4 py-2 text-slate-500 dark:text-slate-400 text-xs">
                       {fmtDate(c.created_at)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <div className="flex items-center gap-2 justify-end">
                         {tipo === 'venda' && c.status === 'aprovada' && (
                           <button
@@ -435,14 +420,14 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
         {total > PAGE_SIZE && (
           <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-slate-100 dark:border-slate-800 text-sm">
             <span className="text-slate-500 dark:text-slate-400">
-              {total} cotação(ões) · página {page + 1} de {totalPages}
+              {plural(total, 'cotação', 'cotações')}, página {page + 1} de {totalPages}
             </span>
             <div className="flex gap-2">
               <button
                 type="button"
                 disabled={page <= 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 rounded-lg disabled:opacity-40"
+                className="btn-secondary"
               >
                 Anterior
               </button>
@@ -450,7 +435,7 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
                 type="button"
                 disabled={page + 1 >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="px-3 py-1.5 border border-slate-300 dark:border-slate-600 rounded-lg disabled:opacity-40"
+                className="btn-secondary"
               >
                 Próxima
               </button>
@@ -460,15 +445,15 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
       </div>
 
       {deleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-sm space-y-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Excluir cotação?</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-sm space-y-4">
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Excluir cotação?</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">Esta ação não pode ser desfeita.</p>
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() => setDeleteConfirm(null)}
-                className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg"
+                className="btn-secondary flex-1"
               >
                 Cancelar
               </button>
@@ -486,7 +471,7 @@ function CotacoesPageBase({ tipo, titulo, descricao, pessoaLabel, basePath }: Co
                     setDeleteConfirm(null);
                   }
                 }}
-                className="flex-1 px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg"
+                className="btn-danger flex-1"
               >
                 Excluir
               </button>
@@ -503,7 +488,7 @@ export function CotacoesPage() {
     <CotacoesPageBase
       tipo="venda"
       titulo="Cotações"
-      descricao="Propostas comerciais para clientes — controle de status e faturamento"
+      descricao="Propostas enviadas aos clientes, da elaboração ao faturamento"
       pessoaLabel="Cliente"
       basePath="/faturamento/cotacoes"
     />
@@ -514,7 +499,7 @@ export function CotacoesFornecedorPage() {
   return (
     <CotacoesPageBase
       tipo="compra"
-      titulo="Cotações de Fornecedores"
+      titulo="Cotações de fornecedores"
       descricao="Pedido de cotação (RFQ) para fornecedores"
       pessoaLabel="Fornecedor"
       basePath="/compras/cotacoes"

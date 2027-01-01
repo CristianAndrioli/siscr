@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
@@ -66,21 +67,21 @@ export function FiliaisPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
-            Empresas e Filiais
+          <h1 className="titulo-pagina">
+            Empresas e filiais
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            {empresas.length} empresa(s) · {filiais.length} filial(is)
+            {plural(empresas.length, 'empresa')}, {plural(filiais.length, 'filial', 'filiais')}
           </p>
         </div>
         <button
           onClick={() => navigate('/configuracoes/filiais/empresas/novo')}
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors"
+          className="btn-primary"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
-          Nova Empresa
+          Nova empresa
         </button>
       </div>
 
@@ -116,10 +117,10 @@ export function FiliaisPage() {
               d="M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21"
             />
           </svg>
-          <p className="text-slate-400 dark:text-slate-500 mb-4 text-sm">Nenhuma empresa cadastrada</p>
+          <p className="text-slate-500 dark:text-slate-400 mb-4 text-sm">Nenhuma empresa cadastrada</p>
           <button
             onClick={() => navigate('/configuracoes/filiais/empresas/novo')}
-            className="px-4 py-2 bg-brand-600 text-white text-sm rounded-lg hover:bg-brand-700"
+            className="btn-primary"
           >
             Cadastrar primeira empresa
           </button>
@@ -161,18 +162,18 @@ export function FiliaisPage() {
                       <p className="font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-2 min-w-0">
                         <span className="truncate">{empresa.razao_social}</span>
                         {empresa.ativo === 0 && (
-                          <span className="flex-none text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-semibold">
+                          <span className="flex-none text-xs px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400 font-medium">
                             Desativada
                           </span>
                         )}
                       </p>
-                      <p className="text-xs text-slate-400 dark:text-slate-500 flex flex-wrap items-center gap-2">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
                         <span>
                           {empresa.nome_fantasia || empresa.cnpj || 'CNPJ não informado'} ·{' '}
-                          {filiaisE.length} filial(is)
+                          {plural(filiaisE.length, 'filial', 'filiais')}
                         </span>
                         {empresa.a1_cert_uploaded_at && (
-                          <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-semibold">
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 font-medium">
                             A1 matriz
                           </span>
                         )}
@@ -181,7 +182,7 @@ export function FiliaisPage() {
                             const h = certValidityHint(empresaCertMeta.validTo);
                             return (
                               <span
-                                className={`text-[10px] ${h.expired ? 'text-red-600 dark:text-red-400' : h.soon ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}
+                                className={`text-xs ${h.expired ? 'text-red-600 dark:text-red-400' : h.soon ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}
                               >
                                 {h.expired || h.soon ? h.text : `até ${fmtDate(empresaCertMeta.validTo)}`}
                               </span>
@@ -239,7 +240,7 @@ export function FiliaisPage() {
 
                     <div className="px-5 py-4">
                       <div className="flex items-center justify-between mb-3">
-                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                           Filiais ({filiaisE.length})
                         </p>
                         {empresa.ativo !== 0 && (
@@ -258,12 +259,12 @@ export function FiliaisPage() {
                           >
                             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                           </svg>
-                          Nova Filial
+                          Nova filial
                         </button>
                         )}
                       </div>
                       {filiaisE.length === 0 ? (
-                        <p className="text-xs text-slate-400 dark:text-slate-500 italic">
+                        <p className="text-xs text-slate-500 dark:text-slate-400 italic">
                           Nenhuma filial cadastrada para esta empresa.
                         </p>
                       ) : (
@@ -283,14 +284,14 @@ export function FiliaisPage() {
                                     <p className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
                                       {filial.nome}
                                     </p>
-                                    <p className="text-xs text-slate-400 dark:text-slate-500 flex flex-wrap items-center gap-2">
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
                                       <span>
                                         {filial.cidade && filial.uf
                                           ? `${filial.cidade}/${filial.uf}`
                                           : filial.cnpj || '—'}
                                       </span>
                                       {filial.a1_cert_uploaded_at && (
-                                        <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 font-semibold">
+                                        <span className="text-xs px-1.5 py-0.5 rounded bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300 font-medium">
                                           A1 filial
                                         </span>
                                       )}
@@ -299,7 +300,7 @@ export function FiliaisPage() {
                                           const h = certValidityHint(filialCertMeta.validTo);
                                           return (
                                             <span
-                                              className={`text-[10px] ${h.expired ? 'text-red-600 dark:text-red-400' : h.soon ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}
+                                              className={`text-xs ${h.expired ? 'text-red-600 dark:text-red-400' : h.soon ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}`}
                                             >
                                               {h.expired || h.soon
                                                 ? h.text
@@ -312,7 +313,7 @@ export function FiliaisPage() {
                                 </div>
                                 <div className="flex items-center gap-2 ml-4 flex-none">
                                   <span
-                                    className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${filial.ativa === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}
+                                    className={`text-xs px-1.5 py-0.5 rounded font-medium ${filial.ativa === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}
                                   >
                                     {filial.ativa === 1 ? 'Ativa' : 'Inativa'}
                                   </span>
@@ -346,9 +347,9 @@ export function FiliaisPage() {
       )}
 
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-sm space-y-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-sm space-y-4">
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
               Excluir {deleteTarget.tipo === 'empresa' ? 'empresa' : 'filial'}?
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -360,13 +361,13 @@ export function FiliaisPage() {
             <div className="flex gap-3">
               <button
                 onClick={() => setDeleteTarget(null)}
-                className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="btn-secondary flex-1"
               >
                 Cancelar
               </button>
               <button
                 onClick={confirmDelete}
-                className="flex-1 px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors"
+                className="btn-danger flex-1"
               >
                 Excluir
               </button>

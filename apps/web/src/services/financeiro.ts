@@ -128,7 +128,7 @@ export type ContasPagarListPage = {
 };
 
 export const contasReceberService = {
-  list: async (params?: { status?: string; page?: number; limit?: number }): Promise<ContasListPage> => {
+  list: async (params?: { status?: string; vencidas?: 1; page?: number; limit?: number }): Promise<ContasListPage> => {
     const res = await api.get(`${BASE}/receber`, { params });
     const d = res.data;
     return {
@@ -171,7 +171,7 @@ export const contasReceberService = {
 };
 
 export const contasPagarService = {
-  list: async (params?: { status?: string; page?: number; limit?: number }): Promise<ContasPagarListPage> => {
+  list: async (params?: { status?: string; vencidas?: 1; page?: number; limit?: number }): Promise<ContasPagarListPage> => {
     const res = await api.get(`${BASE}/pagar`, { params });
     const d = res.data;
     return {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import PageContainer from '../../components/common/PageContainer';
 import Button from '../../components/common/Button';
 import Alert from '../../components/common/Alert';
@@ -10,9 +10,10 @@ import {
   type CentroCusto,
   type CentroCustoForm,
 } from '../../services/cadastros/centrosCusto';
+import Voltar from '../../components/common/Voltar';
 
 const FIELD =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 const LABEL = 'block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1';
 const LIST_PATH = '/cadastros/centros-custo';
 
@@ -99,13 +100,8 @@ export default function CentrosCustoDetail() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to={LIST_PATH}
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar aos centros de custo
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
+        <Voltar to={LIST_PATH}>Centros de custo</Voltar>
+        <h1 className="titulo-pagina">
           {isNew ? 'Novo centro de custo' : 'Editar centro de custo'}
         </h1>
       </div>

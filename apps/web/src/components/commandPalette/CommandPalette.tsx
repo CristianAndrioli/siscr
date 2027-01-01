@@ -111,7 +111,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[min(15vh,120px)] px-4">
       <button
         type="button"
-        className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-slate-950/50"
         aria-label="Fechar busca"
         onClick={onClose}
       />
@@ -119,7 +119,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="command-palette-title"
-        className="relative w-full max-w-xl rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl shadow-slate-900/20 overflow-hidden"
+        className="relative w-full max-w-xl rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-pop overflow-hidden"
       >
         <div className="border-b border-slate-100 dark:border-slate-800 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -136,7 +136,7 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
               onChange={(e) => setQuery(e.target.value)}
               className="flex-1 min-w-0 bg-transparent text-slate-900 dark:text-slate-100 placeholder:text-slate-400 text-base outline-none"
             />
-            <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-[10px] font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-600">
+            <kbd className="hidden sm:inline-flex items-center gap-0.5 px-2 py-1 rounded-md text-xs font-mono text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-600">
               esc
             </kbd>
           </div>
@@ -165,13 +165,13 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 }`}
               >
                 <span className="font-medium">{item.title}</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">{item.path}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 truncate">{item.local}</span>
               </button>
             ))
           )}
         </div>
 
-        <div className="border-t border-slate-100 dark:border-slate-800 px-4 py-2 flex flex-wrap gap-3 text-[11px] text-slate-400 dark:text-slate-500">
+        <div className="border-t border-slate-100 dark:border-slate-800 px-4 py-2 flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span>
             <kbd className="font-mono px-1 rounded bg-slate-100 dark:bg-slate-800">↑</kbd>{' '}
             <kbd className="font-mono px-1 rounded bg-slate-100 dark:bg-slate-800">↓</kbd> navegar

@@ -199,7 +199,7 @@ function DynamicForm({
       {Object.entries(groupedFields).map(([section, sectionFields]) => (
         <div key={section} className="space-y-4">
           {Object.keys(groupedFields).length > 1 && (
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 pb-2">
+            <h3 className="text-xs font-medium text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 pb-2">
               {section}
             </h3>
           )}
@@ -232,7 +232,7 @@ function DynamicForm({
             onClick={() => onSaveAndNew(formData)}
             disabled={loading}
           >
-            Salvar e Novo
+            Salvar e novo
           </Button>
         )}
         <Button

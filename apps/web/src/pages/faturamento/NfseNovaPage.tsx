@@ -7,6 +7,7 @@ import { fmtBRL } from '../../utils/format';
 import CurrencyInput from '../../components/common/CurrencyInput';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
 import PageContainer from '../../components/common/PageContainer';
+import Voltar from '../../components/common/Voltar';
 
 interface Servico {
   id: string;
@@ -19,7 +20,7 @@ interface Servico {
 }
 
 const FIELD =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 
 /**
  * Página fixa de criação de NFS-e (rascunho) — mesmo padrão da nova NF-e assistida
@@ -121,18 +122,12 @@ export default function NfseNovaPage() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to="/faturamento/nfse"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar à lista de NFS-e
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
+        <Voltar to="/faturamento/nfse">NFS-e</Voltar>
+        <h1 className="titulo-pagina">
           Nova NFS-e
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Preencha o rascunho e salve. Em seguida: Gerar XML/DPS → Transmitir no Emissor Nacional → Faturar no
-          ERP.
+          Preencha e salve o rascunho. Depois, na tela da nota, gere a declaração e envie ao Emissor Nacional.
         </p>
       </div>
 
@@ -142,7 +137,7 @@ export default function NfseNovaPage() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm space-y-5">
+      <div className="card p-6 space-y-5">
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
             Tomador (cliente)
@@ -198,7 +193,7 @@ export default function NfseNovaPage() {
               value={form.codigoServico}
               onChange={(e) => setForm((f) => ({ ...f, codigoServico: e.target.value }))}
               placeholder="Ex: 010101"
-              className={`${FIELD} font-mono`}
+              className={`${FIELD} tabular-nums`}
             />
           </div>
           <div>
@@ -208,7 +203,7 @@ export default function NfseNovaPage() {
               onChange={(e) => setForm((f) => ({ ...f, nbs: e.target.value.replace(/\D/g, '').slice(0, 9) }))}
               placeholder="Do serviço cadastrado"
               inputMode="numeric"
-              className={`${FIELD} font-mono`}
+              className={`${FIELD} tabular-nums`}
             />
           </div>
           <div className="flex items-center gap-2 pt-6">
@@ -297,7 +292,7 @@ export default function NfseNovaPage() {
       <div className="flex flex-wrap gap-3">
         <Link
           to="/faturamento/nfse"
-          className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="btn-secondary"
         >
           Cancelar
         </Link>
@@ -305,13 +300,13 @@ export default function NfseNovaPage() {
           type="button"
           onClick={() => void handleSave()}
           disabled={saving}
-          className="px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl disabled:opacity-50"
+          className="btn-primary"
         >
           {saving ? 'Salvando…' : 'Salvar rascunho e abrir'}
         </button>
         <Link
           to="/configuracoes/nfse"
-          className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="btn-secondary"
         >
           Configurar emissão
         </Link>

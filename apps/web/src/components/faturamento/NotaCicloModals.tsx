@@ -1,3 +1,5 @@
+import { plural } from '../../utils/format';
+import { hojeLocal, somarDias } from '../../utils/dataLocal';
 import { useState } from 'react';
 
 const MOTIVO_MIN = 15;
@@ -37,9 +39,9 @@ export function CancelarNotaModal({
   const motivoOk = !autorizada || (len >= MOTIVO_MIN && len <= MOTIVO_MAX);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-xl p-6 w-full max-w-md space-y-4">
-        <h2 className="text-lg font-bold">Cancelar {rotulo}</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-pop p-6 w-full max-w-md space-y-4">
+        <h2 className="text-base font-semibold">Cancelar {rotulo}</h2>
         {autorizada ? (
           <div className="text-sm text-slate-600 dark:text-slate-300 space-y-2">
             <p>
@@ -68,7 +70,7 @@ export function CancelarNotaModal({
             <select
               value={cMotivo}
               onChange={(e) => setCMotivo(Number(e.target.value) as 1 | 2 | 9)}
-              className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+              className="input"
             >
               {MOTIVOS_NFSE.map((m) => (
                 <option key={m.value} value={m.value}>
@@ -88,25 +90,25 @@ export function CancelarNotaModal({
             onChange={(e) => setMotivo(e.target.value.slice(0, MOTIVO_MAX))}
             rows={3}
             placeholder="Ex.: Nota emitida com valor incorreto"
-            className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+            className="input h-auto py-2"
           />
           {autorizada && (
-            <p className={`text-[11px] mt-1 ${motivoOk ? 'text-slate-500' : 'text-red-600 dark:text-red-400'}`}>
+            <p className={`text-xs mt-1 ${motivoOk ? 'text-slate-500' : 'text-red-600 dark:text-red-400'}`}>
               {len}/{MOTIVO_MAX}
-              {len < MOTIVO_MIN ? ` — faltam ${MOTIVO_MIN - len} caractere(s)` : ''}
+              {len < MOTIVO_MIN ? `, faltam ${plural(MOTIVO_MIN - len, 'caractere')}` : ''}
             </p>
           )}
         </div>
 
         <div className="flex gap-3">
-          <button type="button" onClick={onClose} disabled={saving} className="flex-1 border rounded-lg py-2 text-sm">
+          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary flex-1">
             Voltar
           </button>
           <button
             type="button"
             onClick={() => onConfirm(motivo.trim(), autorizada && tipo === 'nfse' ? cMotivo : undefined)}
             disabled={saving || !motivoOk}
-            className="flex-1 bg-red-600 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50"
+            className="btn-danger flex-1"
           >
             {saving ? (autorizada ? 'Enviando ao Fisco…' : 'Cancelando…') : 'Confirmar cancelamento'}
           </button>
@@ -142,9 +144,9 @@ export function EnviarEmailNotaModal({
   const rotulo = tipo === 'nfse' ? 'NFS-e' : 'NF-e';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-xl p-6 w-full max-w-md space-y-4">
-        <h2 className="text-lg font-bold">Enviar {rotulo} por e-mail</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-pop p-6 w-full max-w-md space-y-4">
+        <h2 className="text-base font-semibold">Enviar {rotulo} por e-mail</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">
           Vão anexados o XML autorizado e a {tipo === 'nfse' ? 'DANFSe' : 'DANFE'} para impressão. Respostas do cliente
           chegam no e-mail cadastrado da empresa.
@@ -156,13 +158,13 @@ export function EnviarEmailNotaModal({
             value={para}
             onChange={(e) => setPara(e.target.value)}
             placeholder="cliente@empresa.com.br; financeiro@empresa.com.br"
-            className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+            className="input"
           />
           {!emailPadrao && (
-            <p className="text-[11px] mt-1 text-slate-500">O destinatário não tem e-mail no cadastro.</p>
+            <p className="text-xs mt-1 text-slate-500">O destinatário não tem e-mail no cadastro.</p>
           )}
           {lista.length > 0 && !ok && (
-            <p className="text-[11px] mt-1 text-red-600 dark:text-red-400">Revise os endereços (máximo 5).</p>
+            <p className="text-xs mt-1 text-red-600 dark:text-red-400">Revise os endereços (máximo 5).</p>
           )}
         </div>
         {ultimoEnvio?.em && (
@@ -172,14 +174,14 @@ export function EnviarEmailNotaModal({
           </p>
         )}
         <div className="flex gap-3">
-          <button type="button" onClick={onClose} disabled={saving} className="flex-1 border rounded-lg py-2 text-sm">
+          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary flex-1">
             Voltar
           </button>
           <button
             type="button"
             onClick={() => onConfirm(validos)}
             disabled={saving || !ok}
-            className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50"
+            className="btn-primary flex-1"
           >
             {saving ? 'Enviando…' : 'Enviar'}
           </button>
@@ -194,7 +196,7 @@ export type CondicaoPagamentoForm = { parcelas: number; vencimento: string; inte
 export function condicaoPadrao(): CondicaoPagamentoForm {
   return {
     parcelas: 1,
-    vencimento: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+    vencimento: somarDias(hojeLocal(), 30),
     intervalo_dias: 30,
   };
 }
@@ -224,10 +226,10 @@ export function TransmitirFaturarModal({
   const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-md space-y-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-md space-y-5">
         <div className="space-y-1">
-          <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">Transmitir ao {fisco} e faturar</h2>
+          <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Transmitir ao {fisco} e faturar</h2>
           <p className="text-xs text-slate-500">
             Se a nota for autorizada, o ERP gera na hora as parcelas no Contas a Receber
             {tipo === 'nfe' ? ', a baixa de estoque' : ''} e o lançamento contábil. Se for rejeitada, nada é criado.
@@ -244,7 +246,7 @@ export function TransmitirFaturarModal({
             <select
               value={cond.parcelas}
               onChange={(e) => setCond((c) => ({ ...c, parcelas: Number(e.target.value) }))}
-              className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+              className="input"
             >
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                 <option key={n} value={n}>
@@ -254,12 +256,12 @@ export function TransmitirFaturarModal({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">1º Venc.</label>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">1º venc.</label>
             <input
               type="date"
               value={cond.vencimento}
               onChange={(e) => setCond((c) => ({ ...c, vencimento: e.target.value }))}
-              className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+              className="input"
             />
           </div>
           <div>
@@ -267,7 +269,7 @@ export function TransmitirFaturarModal({
             <select
               value={cond.intervalo_dias}
               onChange={(e) => setCond((c) => ({ ...c, intervalo_dias: Number(e.target.value) }))}
-              className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+              className="input"
             >
               <option value={7}>7 dias</option>
               <option value={14}>14 dias</option>
@@ -282,14 +284,14 @@ export function TransmitirFaturarModal({
           </p>
         )}
         <div className="flex gap-3">
-          <button type="button" onClick={onClose} disabled={saving} className="flex-1 px-4 py-2.5 text-sm border rounded-xl">
+          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary flex-1">
             Voltar
           </button>
           <button
             type="button"
             onClick={() => onConfirm(cond)}
             disabled={saving || !/^\d{4}-\d{2}-\d{2}$/.test(cond.vencimento)}
-            className="flex-1 px-4 py-2.5 text-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl disabled:opacity-50"
+            className="btn-primary flex-1"
           >
             {saving ? 'Transmitindo…' : 'Transmitir e faturar'}
           </button>
@@ -310,7 +312,7 @@ export function AvisoSemFinanceiro({ onFaturar }: { onFaturar: () => void }) {
       <button
         type="button"
         onClick={onFaturar}
-        className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+        className="btn-primary h-8 px-3 text-[13px]"
       >
         Faturar no ERP agora
       </button>

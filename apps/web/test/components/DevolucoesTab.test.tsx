@@ -29,7 +29,7 @@ describe('DevolucoesTab', () => {
   it('lista cada nota de devolução com situação e link, e o saldo por item', async () => {
     const onNova = vi.fn()
     abrir(resumo(), onNova)
-    expect(screen.getByText(/3 nota\(s\) de devolução · R\$ 50,00 autorizados/)).toBeInTheDocument()
+    expect(screen.getByText(/3 notas de devolução, R\$ 50,00 autorizados/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Nº 31/1' })).toHaveAttribute('href', '/faturamento/nf-venda/d1')
     expect(screen.getByText('Cancelada')).toBeInTheDocument()
     expect(screen.getByText('Rascunho')).toBeInTheDocument()

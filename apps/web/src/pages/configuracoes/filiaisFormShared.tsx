@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import type { ComponentProps } from 'react';
 import { regimeDoCrt } from '../../utils/regimeTributario';
 import MaskedInput from '../../components/common/MaskedInput';
@@ -42,7 +43,7 @@ export function certValidityHint(validTo: string): { text: string; expired: bool
   const now = new Date();
   if (end < now) return { text: 'Certificado expirado', expired: true, soon: false };
   const days = Math.ceil((end.getTime() - now.getTime()) / 864e5);
-  if (days <= 30) return { text: `Expira em ${days} dia(s)`, expired: false, soon: true };
+  if (days <= 30) return { text: `Expira em ${plural(days, 'dia')}`, expired: false, soon: true };
   return { text: `Válido até ${fmtDate(validTo)}`, expired: false, soon: false };
 }
 
@@ -78,7 +79,7 @@ export function CertMetaDetails({ meta }: { meta: A1CertMeta }) {
         </p>
       )}
       {meta.serialNumber && (
-        <p className="font-mono text-[10px] text-slate-400 dark:text-slate-500 break-all">
+        <p className="tabular-nums text-xs text-slate-500 dark:text-slate-400 break-all">
           Série: {meta.serialNumber}
         </p>
       )}
@@ -260,7 +261,7 @@ export const emptyFilial = (): FilialForm => ({
 });
 
 export const FIELD_CLS =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 
 export function Field({
   label,
@@ -330,7 +331,7 @@ export function SelectField({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        className="input"
       >
         {options.map((o) => (
           <option key={o} value={o}>

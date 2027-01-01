@@ -22,11 +22,12 @@ import {
   PIS_COFINS_CST_SUGESTOES,
   labelOrigemMercadoria,
 } from '../../utils/nfeProdutoTaxOptions';
+import Voltar from '../../components/common/Voltar';
 
 const UNIDADES = ['UN', 'CX', 'KG', 'LT', 'MT', 'PC', 'PAR', 'RL', 'SC', 'TON'];
 
 const INPUT_CLS =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 
 const STEPS = [
   { id: 0, title: 'Dados básicos', subtitle: 'Identificação, unidade e preços' },
@@ -102,7 +103,7 @@ function Campo(props: {
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         placeholder={props.placeholder}
-        className={`${INPUT_CLS}${props.mono ? ' font-mono' : ''}`}
+        className={`${INPUT_CLS}${props.mono ? ' tabular-nums' : ''}`}
       />
     </div>
   );
@@ -215,7 +216,7 @@ export function ProdutosDetail() {
       }
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao salvar produto. Verifique os dados e tente novamente.');
-      reportError(msg, err, 'Cadastro de Produto');
+      reportError(msg, err, 'Cadastro de produto');
       setError(msg);
     } finally {
       setSaving(false);
@@ -229,7 +230,7 @@ export function ProdutosDetail() {
       navigate('/cadastros/produtos');
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao excluir produto.');
-      reportError(msg, err, 'Cadastro de Produto');
+      reportError(msg, err, 'Cadastro de produto');
       setError(msg);
     }
   };
@@ -248,20 +249,12 @@ export function ProdutosDetail() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 pb-10">
+    <div className="max-w-4xl space-y-6 pb-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <button
-            onClick={() => navigate('/cadastros/produtos')}
-            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            Produtos
-          </button>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-            {isNew ? 'Novo Produto' : (record?.descricao ?? 'Detalhe')}
+          <Voltar to="/cadastros/produtos">Produtos</Voltar>
+          <h1 className="titulo-pagina">
+            {isNew ? 'Novo produto' : (record?.descricao ?? 'Detalhe')}
           </h1>
         </div>
         {!isNew && !isEditing && (
@@ -271,7 +264,7 @@ export function ProdutosDetail() {
                 setIsEditing(true);
                 setStep(0);
               }}
-              className="flex items-center gap-1.5 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="btn-secondary"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
@@ -280,7 +273,7 @@ export function ProdutosDetail() {
             </button>
             <button
               onClick={handleDelete}
-              className="flex items-center gap-1.5 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="btn-danger-outline"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
@@ -298,9 +291,9 @@ export function ProdutosDetail() {
       )}
 
       {!isNew && !isEditing && record && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
+        <div className="card p-6">
           <div className="mb-4">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs font-mono font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs tabular-nums font-semibold">
               # {record.codigo}
             </span>
           </div>
@@ -322,12 +315,12 @@ export function ProdutosDetail() {
               { label: 'Pesos líquido / bruto (kg)', value: `${txtNum(record.peso_liquido) || '—'} / ${txtNum(record.peso_bruto) || '—'}` },
               { label: 'cBenef', value: record.c_benef || '—' },
               { label: 'IBS/CBS (CST · cClassTrib)', value: record.c_class_trib ? `${record.ibs_cbs_cst ?? '—'} · ${record.c_class_trib}` : '—' },
-              { label: 'Preço de Venda', value: record.preco_venda != null ? fmtBRL(record.preco_venda) : '—' },
-              { label: 'Preço de Custo', value: record.preco_custo != null ? fmtBRL(record.preco_custo) : '—' },
+              { label: 'Preço de venda', value: record.preco_venda != null ? fmtBRL(record.preco_venda) : '—' },
+              { label: 'Preço de custo', value: record.preco_custo != null ? fmtBRL(record.preco_custo) : '—' },
               { label: 'Situação', value: record.ativo === 1 ? 'Ativo' : 'Inativo' },
             ].map(({ label, value }) => (
               <div key={label}>
-                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">{label}</dt>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
                 <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{value}</dd>
               </div>
             ))}
@@ -340,17 +333,17 @@ export function ProdutosDetail() {
           {!isNew && record && (
             <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
               <span>Código:</span>
-              <span className="font-mono font-semibold text-slate-700 dark:text-slate-200">#{record.codigo}</span>
+              <span className="tabular-nums font-semibold text-slate-700 dark:text-slate-200">#{record.codigo}</span>
             </div>
           )}
 
-          <nav aria-label="Etapas do cadastro" className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+          <nav aria-label="Etapas do cadastro" className="flex gap-2 overflow-x-auto sm:flex-wrap pb-1 sm:pb-0">
             {STEPS.map((s, i) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => i <= step && setStep(i)}
-                className={`flex-1 min-w-[140px] text-left rounded-xl border px-3 py-2.5 transition-colors ${
+                className={`flex-1 min-w-[132px] sm:min-w-[140px] text-left rounded-xl border px-3 py-2.5 transition-colors ${
                   i === step
                     ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40 ring-1 ring-brand-500/30'
                     : i < step
@@ -358,17 +351,17 @@ export function ProdutosDetail() {
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 opacity-70'
                 }`}
               >
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Passo {i + 1}</span>
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Passo {i + 1}</span>
                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{s.title}</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{s.subtitle}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">{s.subtitle}</p>
               </button>
             ))}
           </nav>
 
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-5">
+          <div className="card p-6 space-y-5">
             {step === 0 && (
               <>
-                <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Identificação e preços</h2>
+                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Identificação e preços</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
                     <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -446,7 +439,7 @@ export function ProdutosDetail() {
                   </div>
                   <div>
                     <label className="flex items-center text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                      Preço de Custo
+                      Preço de custo
                       <FieldHelp text="Custo de aquisição ou produção — uso interno e margem; não é enviado na NF-e de venda." />
                     </label>
                     <CurrencyInput value={form.precoCusto} onChange={(v) => set('precoCusto', v)} />
@@ -470,7 +463,7 @@ export function ProdutosDetail() {
 
             {step === 1 && (
               <>
-                <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">NCM e origem</h2>
+                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">NCM e origem</h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   O NCM classifica a mercadoria para a NF-e; a origem indica se o item é nacional ou importado. Os valores
                   gravados são os códigos exigidos pela SEFAZ.
@@ -554,7 +547,7 @@ export function ProdutosDetail() {
 
             {step === 2 && (
               <>
-                <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">ICMS no produto</h2>
+                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">ICMS no produto</h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   {regimeUi.rotulos.length ? (
                     <>
@@ -597,7 +590,7 @@ export function ProdutosDetail() {
                       value={form.icmsCst ?? ''}
                       onChange={(e) => set('icmsCst', e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 3))}
                       placeholder="Ex.: 61"
-                      className={`${INPUT_CLS} mt-2 font-mono`}
+                      className={`${INPUT_CLS} mt-2 tabular-nums`}
                     />
                   )}
                 </div>
@@ -632,7 +625,7 @@ export function ProdutosDetail() {
                       value={form.icmsCsosn ?? ''}
                       onChange={(e) => set('icmsCsosn', e.target.value.replace(/\D/g, '').slice(0, 3))}
                       placeholder="Ex.: 102"
-                      className={`${INPUT_CLS} mt-2 font-mono`}
+                      className={`${INPUT_CLS} mt-2 tabular-nums`}
                     />
                   )}
                 </div>
@@ -655,7 +648,7 @@ export function ProdutosDetail() {
 
             {step === 3 && (
               <>
-                <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">PIS, COFINS e CEST</h2>
+                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">PIS, COFINS e CEST</h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   PIS e COFINS usam CST próprio na NF-e. O CEST identifica mercadorias sujeitas à substituição tributária de
                   ICMS/ST quando aplicável.
@@ -671,7 +664,7 @@ export function ProdutosDetail() {
                       onChange={(e) => set('pisCst', e.target.value)}
                       className={INPUT_CLS}
                     >
-                      <option value="">— Padrão do regime da empresa —</option>
+                      <option value="">Padrão do regime da empresa</option>
                       {PIS_COFINS_CST_SUGESTOES.map((o) => (
                         <option key={o.value} value={o.value}>
                           {o.label}
@@ -689,7 +682,7 @@ export function ProdutosDetail() {
                       onChange={(e) => set('cofinsCst', e.target.value)}
                       className={INPUT_CLS}
                     >
-                      <option value="">— Padrão do regime da empresa —</option>
+                      <option value="">Padrão do regime da empresa</option>
                       {PIS_COFINS_CST_SUGESTOES.map((o) => (
                         <option key={`c-${o.value}`} value={o.value}>
                           {o.label}
@@ -726,7 +719,7 @@ export function ProdutosDetail() {
                       onChange={(e) => set('cest', e.target.value.replace(/\D/g, '').slice(0, 7))}
                       maxLength={7}
                       placeholder="7 dígitos (se aplicável)"
-                      className={`${INPUT_CLS} font-mono`}
+                      className={`${INPUT_CLS} tabular-nums`}
                     />
                     <div className="mt-2">
                       <SugestoesCest ncm={form.ncm ?? ''} atual={form.cest ?? ''} onAplicar={(cest) => set('cest', cest)} />
@@ -738,7 +731,7 @@ export function ProdutosDetail() {
 
             {step === 4 && (
               <>
-                <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">IBS e CBS</h2>
+                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">IBS e CBS</h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   Na reforma tributária, o IBS e a CBS substituem gradualmente ICMS, ISS, PIS e COFINS. O CST e o
                   cClassTrib dizem se o produto tem tributação integral, redução de alíquota (30%, 60%, 100%) ou outro
@@ -764,7 +757,7 @@ export function ProdutosDetail() {
                   <button
                     type="button"
                     onClick={() => setStep((s) => s - 1)}
-                    className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
+                    className="btn-secondary"
                   >
                     Voltar
                   </button>
@@ -772,7 +765,7 @@ export function ProdutosDetail() {
                 <button
                   type="button"
                   onClick={() => isNew ? navigate('/cadastros/produtos') : setIsEditing(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700"
+                  className="btn-secondary"
                 >
                   Cancelar
                 </button>
@@ -786,7 +779,7 @@ export function ProdutosDetail() {
                       setError('');
                       setStep((s) => s + 1);
                     }}
-                    className="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-lg"
+                    className="btn-primary"
                   >
                     Continuar
                   </button>
@@ -795,7 +788,7 @@ export function ProdutosDetail() {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 disabled:bg-slate-400 rounded-lg"
+                    className="btn-primary"
                   >
                     {saving ? 'Salvando...' : 'Salvar'}
                   </button>

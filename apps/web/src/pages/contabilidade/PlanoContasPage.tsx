@@ -2,9 +2,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { planoContasService, type PlanoConta } from '../../services/contabilidade'
 
 const TIPO_COLOR: Record<string, string> = {
-  ativo:    'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
-  passivo:  'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300',
-  pl:       'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  ativo:    'bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300',
+  passivo:  'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
+  pl:       'bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300',
   receita:  'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   custo:    'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
   despesa:  'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
@@ -80,14 +80,14 @@ export function PlanoContasPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Plano de Contas</h1>
+          <h1 className="titulo-pagina">Plano de contas</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Estrutura hierárquica de contas contábeis</p>
         </div>
         {contas.length === 0 && !loading && (
           <button
             onClick={handleSeed}
             disabled={seeding}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-sm font-semibold rounded-lg hover:bg-brand-700 disabled:opacity-50"
+            className="btn-primary"
           >
             {seeding ? 'Importando…' : 'Importar Plano Padrão (Simples Nacional)'}
           </button>
@@ -100,17 +100,17 @@ export function PlanoContasPage() {
           value={search}
           onChange={e => setSearch(e.target.value)}
           placeholder="Buscar por código ou descrição…"
-          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 w-64 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="input w-64"
         />
         <select
           value={filtroTipo}
           onChange={e => setFiltroTipo(e.target.value)}
-          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="input w-auto"
         >
           <option value="">Todos os tipos</option>
           <option value="ativo">Ativo</option>
           <option value="passivo">Passivo</option>
-          <option value="pl">Patrimônio Líquido</option>
+          <option value="pl">Patrimônio líquido</option>
           <option value="receita">Receita</option>
           <option value="custo">Custo</option>
           <option value="despesa">Despesa</option>
@@ -122,18 +122,18 @@ export function PlanoContasPage() {
       ) : contas.length === 0 ? (
         <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
           <p className="text-slate-500 dark:text-slate-400 text-sm">Nenhuma conta cadastrada.</p>
-          <p className="text-slate-400 dark:text-slate-500 text-xs mt-1">Clique em "Importar Plano Padrão" para começar.</p>
+          <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">Clique em "Importar plano padrão" para começar.</p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div className="card overflow-hidden">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/60 text-left">
-                <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-300 w-36">Código</th>
-                <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-300">Descrição</th>
-                <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-300 w-28">Tipo</th>
-                <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-300 w-24 text-center">Natureza</th>
-                <th className="px-4 py-3 font-semibold text-slate-600 dark:text-slate-300 w-24 text-center">Lançam.</th>
+                <th className="px-4 py-2 font-semibold text-slate-600 dark:text-slate-300 w-36">Código</th>
+                <th className="px-4 py-2 font-semibold text-slate-600 dark:text-slate-300">Descrição</th>
+                <th className="px-4 py-2 font-semibold text-slate-600 dark:text-slate-300 w-28">Tipo</th>
+                <th className="px-4 py-2 font-semibold text-slate-600 dark:text-slate-300 w-24 text-center">Natureza</th>
+                <th className="px-4 py-2 font-semibold text-slate-600 dark:text-slate-300 w-24 text-center">Lançam.</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -143,7 +143,7 @@ export function PlanoContasPage() {
 
                 return (
                   <tr key={conta.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-2 font-mono text-xs text-slate-500 dark:text-slate-400">
+                    <td className="px-4 py-2 tabular-nums text-xs text-slate-500 dark:text-slate-400">
                       {conta.codigo}
                     </td>
                     <td className="px-4 py-2">
@@ -167,7 +167,7 @@ export function PlanoContasPage() {
                       </div>
                     </td>
                     <td className="px-4 py-2">
-                      <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${TIPO_COLOR[conta.tipo] ?? ''}`}>
+                      <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-medium ${TIPO_COLOR[conta.tipo] ?? ''}`}>
                         {TIPO_LABEL[conta.tipo] ?? conta.tipo}
                       </span>
                     </td>

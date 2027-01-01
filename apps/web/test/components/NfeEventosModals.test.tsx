@@ -24,7 +24,7 @@ describe('CartaCorrecaoModal', () => {
     await userEvent.clear(caixa)
     await userEvent.type(caixa, 'curto')
     expect(botao).toBeDisabled()
-    expect(screen.getByText('faltam 10 caractere(s)')).toBeInTheDocument()
+    expect(screen.getByText('faltam 10 caracteres')).toBeInTheDocument()
     await userEvent.type(caixa, ' mas agora completo')
     await userEvent.click(botao)
     expect(onConfirm).toHaveBeenCalledWith('curto mas agora completo')
@@ -53,7 +53,7 @@ describe('inutilização', () => {
     const situacao: SituacaoNumeracao = { empresaId: 'e1', serie: '1', ambiente: 2, ultimoNumero: 12, faixas: [{ inicio: 3, fim: 4 }, { inicio: 8, fim: 8 }], inutilizacoes: [] }
     const onInutilizar = vi.fn()
     render(<InutilizacaoNumeracaoModal situacao={situacao} saving={false} onClose={vi.fn()} onInutilizar={onInutilizar} onBaixarXml={vi.fn()} />)
-    expect(screen.getByText('3 número(s) sem nota no sistema')).toBeInTheDocument()
+    expect(screen.getByText('3 números sem nota no sistema')).toBeInTheDocument()
     const botoes = screen.getAllByRole('button', { name: 'Inutilizar' })
     expect(botoes[0]).toBeDisabled() // sem justificativa
     await userEvent.type(screen.getByLabelText(/Justificativa/), 'Números pulados por rascunhos excluídos')

@@ -201,9 +201,9 @@ function CadastroGeral() {
   }
 
   return (
-    <div className="bg-white dark:bg-slate-900 p-5 lg:p-8 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card">
-      <h2 className="text-xl lg:text-2xl font-bold font-display text-slate-900 dark:text-slate-100 mb-6 border-b border-slate-200 dark:border-slate-800 pb-3">
-        Cadastro Geral de Pessoas
+    <div className="card p-5 lg:p-8">
+      <h2 className="text-xl lg:text-xl font-semibold font-display text-slate-900 dark:text-slate-100 mb-6 border-b border-slate-200 dark:border-slate-800 pb-3">
+        Cadastro geral de pessoas
       </h2>
 
       {error && <Alert type="error" message={error} onClose={() => setError('')} />}
@@ -222,7 +222,7 @@ function CadastroGeral() {
           </div>
 
           <Select
-            label="Tipo de Cadastro"
+            label="Tipo de cadastro"
             name="tipo"
             value={formData.tipo}
             onChange={handleChange}
@@ -251,7 +251,7 @@ function CadastroGeral() {
 
           {mostrarNomeCompleto && (
             <Input
-              label="Nome Completo"
+              label="Nome completo"
               name="nome_completo"
               value={formData.nome_completo}
               onChange={handleChange}
@@ -263,7 +263,7 @@ function CadastroGeral() {
           {mostrarRazaoSocial && (
             <>
               <Input
-                label="Razão Social"
+                label="Razão social"
                 name="razao_social"
                 value={formData.razao_social}
                 onChange={handleChange}
@@ -271,7 +271,7 @@ function CadastroGeral() {
                 required
               />
               <Input
-                label="Nome Fantasia"
+                label="Nome fantasia"
                 name="nome_fantasia"
                 value={formData.nome_fantasia}
                 onChange={handleChange}
@@ -312,7 +312,7 @@ function CadastroGeral() {
 
           {mostrarInscricaoEstadual && (
             <Input
-              label="Inscrição Estadual"
+              label="Inscrição estadual"
               name="inscricao_estadual"
               value={formData.inscricao_estadual}
               onChange={handleChange}
@@ -323,7 +323,7 @@ function CadastroGeral() {
 
         {/* Endereço */}
         <div className="border-t border-slate-200 dark:border-slate-800 pt-6 mt-6">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-4">Endereço</h3>
+          <h3 className="titulo-bloco mb-4">Endereço</h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <Input
               label="CEP"
@@ -392,17 +392,17 @@ function CadastroGeral() {
 
         {/* Contato e Comercial */}
         <div className="border-t border-slate-200 dark:border-slate-800 pt-6 mt-6">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-4">Contato e Comercial</h3>
+          <h3 className="titulo-bloco mb-4">Contato e comercial</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <Input
-              label="Nome do Contato"
+              label="Nome do contato"
               name="nome_contato"
               value={formData.nome_contato}
               onChange={handleChange}
               className="col-span-4 md:col-span-2"
             />
             <Input
-              label="Telefone Fixo"
+              label="Telefone fixo"
               name="telefone_fixo"
               value={formData.telefone_fixo}
               onChange={handleFormattedChange}
@@ -444,9 +444,9 @@ function CadastroGeral() {
 
         {/* Observações */}
         <div className="border-t border-slate-200 dark:border-slate-800 pt-6 mt-6">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-4">Observações</h3>
+          <h3 className="titulo-bloco mb-4">Observações</h3>
           <Textarea
-            label="Detalhes Adicionais"
+            label="Detalhes adicionais"
             name="observacoes"
             value={formData.observacoes}
             onChange={handleChange}
@@ -458,7 +458,7 @@ function CadastroGeral() {
         {/* Botões */}
         <div className="mt-8 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-3">
           <Button type="submit" loading={loading} variant="primary">
-            Salvar Cadastro
+            Salvar cadastro
           </Button>
           <Button type="button" onClick={() => navigate(-1)} variant="secondary">
             Voltar

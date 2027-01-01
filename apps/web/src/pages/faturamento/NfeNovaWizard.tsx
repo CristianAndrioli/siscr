@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PessoaBusca } from '../../components/PessoaBusca';
@@ -18,6 +19,7 @@ import {
   resolveIdDest,
   rotuloIdDest,
 } from '../../lib/nfeOperacaoDestino';
+import Voltar from '../../components/common/Voltar';
 
 /** Passos alinhados ao fluxo comum em ERPs brasileiros (emitente → destinatário → itens → condições → conferência). */
 const STEPS = [
@@ -493,20 +495,15 @@ export function NfeNovaWizardPage() {
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <Link
-            to="/faturamento/nf-venda"
-            className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-          >
-            ← Voltar à lista de NF-e
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Nova NF-e assistida</h1>
+          <Voltar to="/faturamento/nf-venda">NF-e de venda</Voltar>
+          <h1 className="titulo-pagina">Nova NF-e assistida</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Siga os passos na ordem — o mesmo fluxo usado na maioria dos emissores e ERPs no Brasil.
+            Preencha na ordem. Você pode voltar e corrigir antes de salvar.
           </p>
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 space-y-2">
+      <div className="card px-4 py-3 space-y-2">
         <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
           Importar cotação aprovada
         </label>
@@ -524,7 +521,7 @@ export function NfeNovaWizardPage() {
           ))}
         </select>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Opcional. Só listamos cotações de venda com status <strong>Aprovada</strong>
+          Opcional. Aparecem só as cotações de venda com situação <strong>Aprovada</strong>
           {empresaId ? ' da empresa selecionada' : ''}.
         </p>
       </div>
@@ -544,13 +541,13 @@ export function NfeNovaWizardPage() {
       )}
 
       {/* Stepper */}
-      <nav aria-label="Progresso" className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+      <nav aria-label="Progresso" className="flex gap-2 overflow-x-auto sm:flex-wrap pb-1 sm:pb-0">
         {STEPS.map((s, i) => (
           <button
             key={s.id}
             type="button"
             onClick={() => i <= step && setStep(i)}
-            className={`flex-1 min-w-[140px] text-left rounded-xl border px-3 py-2.5 transition-colors ${
+            className={`flex-1 min-w-[132px] sm:min-w-[140px] text-left rounded-xl border px-3 py-2.5 transition-colors ${
               i === step
                 ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40 ring-1 ring-brand-500/30'
                 : i < step
@@ -558,9 +555,9 @@ export function NfeNovaWizardPage() {
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 opacity-70'
             }`}
           >
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Passo {i + 1}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Passo {i + 1}</span>
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{s.title}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{s.subtitle}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">{s.subtitle}</p>
           </button>
         ))}
       </nav>
@@ -571,10 +568,10 @@ export function NfeNovaWizardPage() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm space-y-5">
+      <div className="card p-6 space-y-5">
         {step === 0 && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Onde esta nota será emitida?</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Onde esta nota será emitida?</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               A SEFAZ identifica o emitente pelo CNPJ da empresa (matriz) e, quando aplicável, pela filial operacional.
             </p>
@@ -583,7 +580,7 @@ export function NfeNovaWizardPage() {
               <select
                 value={empresaId}
                 onChange={(e) => setEmpresaId(e.target.value)}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="input"
               >
                 <option value="">Selecione…</option>
                 {empresas.map((e) => (
@@ -602,7 +599,7 @@ export function NfeNovaWizardPage() {
                   value={filialId}
                   onChange={(e) => setFilialId(e.target.value)}
                   disabled={!empresaId}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 disabled:opacity-50"
+                  className="input disabled:opacity-50"
                 >
                   <option value="">Só matriz — sem filial nesta nota</option>
                   {filiaisDaEmpresa.map((f) => (
@@ -632,7 +629,7 @@ export function NfeNovaWizardPage() {
 
         {step === 1 && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Quem é o destinatário?</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Quem é o destinatário?</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Busque um cadastro existente. Os dados fiscais abaixo são usados na NF-e; você pode ajustá-los e gravar no cadastro ao final.
             </p>
@@ -655,7 +652,7 @@ export function NfeNovaWizardPage() {
                 <input
                   value={pessoaIe}
                   onChange={(e) => setPessoaIe(e.target.value)}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input"
                   placeholder="Se aplicável"
                 />
               </div>
@@ -664,7 +661,7 @@ export function NfeNovaWizardPage() {
                 <select
                   value={pessoaIndIe}
                   onChange={(e) => setPessoaIndIe(e.target.value)}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input"
                 >
                   <option value="1">1 — Contribuinte ICMS</option>
                   <option value="2">2 — Isento</option>
@@ -678,7 +675,7 @@ export function NfeNovaWizardPage() {
                 <input
                   value={pessoaCodMun}
                   onChange={(e) => setPessoaCodMun(e.target.value.replace(/\D/g, '').slice(0, 7))}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 font-mono"
+                  className="input tabular-nums"
                   placeholder="Ex.: 3550308"
                   maxLength={7}
                 />
@@ -689,7 +686,7 @@ export function NfeNovaWizardPage() {
 
         {step === 2 && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Itens da nota</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Itens da nota</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Selecione produtos cadastrados para preencher NCM e tributação padrão, ou digite manualmente.
             </p>
@@ -700,7 +697,7 @@ export function NfeNovaWizardPage() {
                     <select
                       value={item.produtoId ?? ''}
                       onChange={(e) => fillFromProduto(idx, e.target.value)}
-                      className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-slate-700 min-w-[160px]"
+                      className="input h-8 px-2 w-auto text-xs min-w-[160px]"
                     >
                       <option value="">Produto…</option>
                       {produtos.map((p) => (
@@ -713,7 +710,7 @@ export function NfeNovaWizardPage() {
                       value={item.descricao}
                       onChange={(e) => setItem(idx, 'descricao', e.target.value)}
                       placeholder="Descrição *"
-                      className="flex-1 min-w-[120px] border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800"
+                      className="input h-8 px-2 flex-1 min-w-[120px]"
                     />
                     {form.itens.length > 1 && (
                       <button
@@ -727,24 +724,24 @@ export function NfeNovaWizardPage() {
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div>
-                      <label className="text-[10px] text-slate-500">Qtd</label>
+                      <label className="text-xs text-slate-500">Qtd</label>
                       <input
                         type="number"
                         value={item.quantidade}
                         onChange={(e) => setItem(idx, 'quantidade', parseFloat(e.target.value) || 0)}
-                        className="w-full border rounded-lg px-2 py-1 text-sm bg-white dark:bg-slate-800"
+                        className="input h-8 px-2"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500">Un.</label>
+                      <label className="text-xs text-slate-500">Un.</label>
                       <input
                         value={item.unidade}
                         onChange={(e) => setItem(idx, 'unidade', e.target.value)}
-                        className="w-full border rounded-lg px-2 py-1 text-sm bg-white dark:bg-slate-800"
+                        className="input h-8 px-2"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500">
+                      <label className="text-xs text-slate-500">
                         CFOP
                         {pessoaUf && ufEmitente ? (
                           <span className="ml-1 text-slate-400 font-normal">
@@ -755,15 +752,15 @@ export function NfeNovaWizardPage() {
                       <input
                         value={item.cfop ?? ''}
                         onChange={(e) => setItem(idx, 'cfop', e.target.value)}
-                        className="w-full border rounded-lg px-2 py-1 text-sm font-mono bg-white dark:bg-slate-800"
+                        className="input h-8 px-2 tabular-nums"
                       />
                     </div>
                     <div>
-                      <label className="text-[10px] text-slate-500">NCM</label>
+                      <label className="text-xs text-slate-500">NCM</label>
                       <input
                         value={item.ncm ?? ''}
                         onChange={(e) => setItem(idx, 'ncm', e.target.value)}
-                        className="w-full border rounded-lg px-2 py-1 text-sm font-mono bg-white dark:bg-slate-800"
+                        className="input h-8 px-2 tabular-nums"
                       />
                     </div>
                   </div>
@@ -784,10 +781,10 @@ export function NfeNovaWizardPage() {
                 onClick={() => setForm((f) => ({ ...f, itens: [...f.itens, emptyItem(idDestOperacao)] }))}
                 className="text-sm text-brand-600 dark:text-brand-400 font-medium hover:underline"
               >
-                + Adicionar linha
+                Adicionar linha
               </button>
             </div>
-            <div className="flex justify-end gap-4 text-sm font-bold text-slate-700 dark:text-slate-200 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-4 text-sm font-semibold text-slate-700 dark:text-slate-200 pt-2 border-t border-slate-100 dark:border-slate-800">
               <span>Subtotal: {fmtBRL(subtotal)}</span>
             </div>
           </>
@@ -795,14 +792,14 @@ export function NfeNovaWizardPage() {
 
         {step === 3 && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Condições da operação</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Condições da operação</h2>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Natureza da operação</label>
                 <input
                   value={form.naturezaOperacao}
                   onChange={(e) => setForm((f) => ({ ...f, naturezaOperacao: e.target.value }))}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input"
                 />
               </div>
               <div>
@@ -810,7 +807,7 @@ export function NfeNovaWizardPage() {
                 <select
                   value={form.modFrete}
                   onChange={(e) => setForm((f) => ({ ...f, modFrete: Number(e.target.value) }))}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input"
                 >
                   {MOD_FRETE_OPTIONS.map((o) => (
                     <option key={o.v} value={o.v}>
@@ -824,7 +821,7 @@ export function NfeNovaWizardPage() {
                 <select
                   value={form.indPres}
                   onChange={(e) => setForm((f) => ({ ...f, indPres: e.target.value }))}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input"
                 >
                   <option value="">Automático ({idDestUf === '1' ? 'presencial' : 'não presencial — outros'})</option>
                   {IND_PRES_OPTIONS.map((o) => (
@@ -844,7 +841,7 @@ export function NfeNovaWizardPage() {
                 <select
                   value={form.indFinal}
                   onChange={(e) => setForm((f) => ({ ...f, indFinal: e.target.value }))}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input"
                 >
                   <option value="">Automático ({pessoaIndIe === '1' ? 'não — destinatário contribuinte com IE' : 'sim'})</option>
                   <option value="1">Sim — compra para uso ou consumo</option>
@@ -856,7 +853,7 @@ export function NfeNovaWizardPage() {
                 <select
                   value={form.formaPagamento}
                   onChange={(e) => setForm((f) => ({ ...f, formaPagamento: e.target.value }))}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input"
                 >
                   {FORMA_PG_OPTIONS.map((o) => (
                     <option key={o.v} value={o.v}>
@@ -879,7 +876,7 @@ export function NfeNovaWizardPage() {
                   value={form.observacoes}
                   onChange={(e) => setForm((f) => ({ ...f, observacoes: e.target.value }))}
                   rows={2}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 resize-none"
+                  className="input h-auto py-2 resize-none"
                 />
               </div>
             </div>
@@ -888,7 +885,7 @@ export function NfeNovaWizardPage() {
 
         {step === 4 && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Conferência</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Conferência</h2>
             <dl className="grid gap-3 text-sm">
               <div className="flex justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-2">
                 <dt className="text-slate-500">Empresa</dt>
@@ -910,11 +907,11 @@ export function NfeNovaWizardPage() {
               </div>
               <div className="flex justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-2">
                 <dt className="text-slate-500">Itens</dt>
-                <dd className="font-medium text-right">{form.itens.filter((i) => i.descricao.trim()).length} linha(s)</dd>
+                <dd className="font-medium text-right">{plural(form.itens.filter((i) => i.descricao.trim()).length, 'linha')}</dd>
               </div>
               <div className="flex justify-between gap-4 pt-1">
                 <dt className="text-slate-500">Total da nota</dt>
-                <dd className="text-lg font-bold text-brand-600 dark:text-brand-400">{fmtBRL(total)}</dd>
+                <dd className="text-lg font-semibold text-brand-600 dark:text-brand-400">{fmtBRL(total)}</dd>
               </div>
             </dl>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -928,14 +925,14 @@ export function NfeNovaWizardPage() {
             <button
               type="button"
               onClick={() => setStep((s) => s - 1)}
-              className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="btn-secondary"
             >
               Voltar
             </button>
           ) : (
             <Link
               to="/faturamento/nf-venda"
-              className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center"
+              className="btn-secondary"
             >
               Cancelar
             </Link>
@@ -946,7 +943,7 @@ export function NfeNovaWizardPage() {
               type="button"
               disabled={!canNext()}
               onClick={() => canNext() && setStep((s) => s + 1)}
-              className="px-5 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl disabled:opacity-40"
+              className="btn-primary"
             >
               Continuar
             </button>
@@ -955,7 +952,7 @@ export function NfeNovaWizardPage() {
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="px-5 py-2.5 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl disabled:opacity-50"
+              className="btn-primary"
             >
               {saving ? 'Salvando…' : 'Salvar rascunho'}
             </button>

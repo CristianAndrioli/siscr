@@ -54,16 +54,16 @@ function ProdutoBusca({ onSelect, resetKey }: { onSelect: (p: Produto | null) =>
           onFocus={() => resultados.length > 0 && setAberto(true)}
           onBlur={() => setTimeout(() => setAberto(false), 150)}
           placeholder="Digite o SKU ou nome do produto..."
-          className={`w-full border rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white dark:bg-slate-800 dark:text-slate-100 ${selecionado ? 'border-emerald-400 dark:border-emerald-600' : 'border-slate-300 dark:border-slate-600'}`}
+          className={`w-full input pr-8 ${selecionado ? 'border-emerald-400 dark:border-emerald-600' : 'border-slate-300 dark:border-slate-600'}`}
         />
         {buscando && <svg className="absolute right-2.5 w-4 h-4 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>}
         {selecionado && <button type="button" onClick={limpar} className="absolute right-2 text-slate-400 hover:text-slate-600"><svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg></button>}
       </div>
       {aberto && resultados.length > 0 && (
-        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden">
+        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-pop overflow-hidden">
           {resultados.map(p => (
             <button key={p.id} type="button" onMouseDown={() => selecionar(p)} className="w-full text-left px-4 py-2.5 hover:bg-brand-50 dark:hover:bg-brand-950 transition-colors border-b border-slate-100 dark:border-slate-700 last:border-0">
-              <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">{p.codigo}</span>
+              <span className="tabular-nums text-xs font-semibold text-brand-600 dark:text-brand-400">{p.codigo}</span>
               <span className="ml-2 text-sm text-slate-700 dark:text-slate-200">{p.descricao}</span>
             </button>
           ))}
@@ -154,17 +154,17 @@ export function Transferencias() {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Transferências</h1>
+          <h1 className="titulo-pagina">Transferências</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Movimentação de produtos entre locais</p>
         </div>
         <button
           onClick={openModal}
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors"
+          className="btn-primary"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
           </svg>
-          Nova Transferência
+          Nova transferência
         </button>
       </div>
 
@@ -176,10 +176,10 @@ export function Transferencias() {
         value={busca}
         onChange={e => setBusca(e.target.value)}
         placeholder="Buscar produto, origem ou destino..."
-        className="w-full max-w-sm border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+        className="input max-w-sm"
       />
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <div className="card overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <svg className="animate-spin w-7 h-7 text-brand-500" fill="none" viewBox="0 0 24 24">
@@ -188,7 +188,7 @@ export function Transferencias() {
             </svg>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-16 text-slate-400 dark:text-slate-500 text-sm">
+          <div className="text-center py-16 text-slate-500 dark:text-slate-400 text-sm">
             Nenhuma transferência registrada.
           </div>
         ) : (
@@ -197,32 +197,32 @@ export function Transferencias() {
               <thead>
                 <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
                   {['#', 'Produto', 'Origem', '', 'Destino', 'Qtd.', 'Motivo', 'Data'].map((h, i) => (
-                    <th key={i} className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{h}</th>
+                    <th key={i} className="text-left px-4 py-2 text-xs font-medium text-slate-500 dark:text-slate-400">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filtered.map(t => (
                   <tr key={t.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-400 dark:text-slate-500">{t.codigo ?? '—'}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2 tabular-nums text-xs font-semibold text-slate-500 dark:text-slate-400">{t.codigo ?? '—'}</td>
+                    <td className="px-4 py-2">
                       <div className="font-medium text-slate-800 dark:text-slate-100">{t.produto || '—'}</div>
-                      <div className="text-xs text-slate-400 font-mono">{t.produto_codigo}</div>
+                      <div className="text-xs text-slate-400 tabular-nums">{t.produto_codigo}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">{t.local_origem || '—'}</span>
                     </td>
-                    <td className="px-4 py-3 text-slate-400 dark:text-slate-500">
+                    <td className="px-4 py-2 text-slate-500 dark:text-slate-400">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                       </svg>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{t.local_destino || '—'}</span>
                     </td>
-                    <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-100 tabular-nums">{fmtQtd(t.quantidade)}</td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs max-w-[160px] truncate">{t.motivo || '—'}</td>
-                    <td className="px-4 py-3 text-slate-400 dark:text-slate-500 text-xs">{fmtDate(t.created_at)}</td>
+                    <td className="px-4 py-2 font-bold text-slate-800 dark:text-slate-100 tabular-nums">{fmtQtd(t.quantidade)}</td>
+                    <td className="px-4 py-2 text-slate-500 dark:text-slate-400 text-xs max-w-[160px] truncate">{t.motivo || '—'}</td>
+                    <td className="px-4 py-2 text-slate-500 dark:text-slate-400 text-xs">{fmtDate(t.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -233,9 +233,9 @@ export function Transferencias() {
 
       {/* Modal Nova Transferência */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-md space-y-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Nova Transferência</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-md space-y-4">
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Nova transferência</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">O saldo será debitado da origem e creditado no destino.</p>
 
             {modalError && (
@@ -246,7 +246,7 @@ export function Transferencias() {
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Produto <span className="text-red-500">*</span></label>
                 <ProdutoBusca resetKey={resetKey} onSelect={p => setProdutoSelecionado(p)} />
-                {produtoSelecionado && <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">✓ {produtoSelecionado.descricao}</p>}
+                {produtoSelecionado && <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">{produtoSelecionado.descricao}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -254,14 +254,14 @@ export function Transferencias() {
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Local Origem <span className="text-red-500">*</span></label>
                   <input list="locais-origem" value={form.localOrigem} onChange={e => setForm(p => ({ ...p, localOrigem: e.target.value.toUpperCase() }))}
                     placeholder="Ex: GERAL"
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    className="input" />
                   <datalist id="locais-origem">{locais.map(l => <option key={l} value={l} />)}</datalist>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Local Destino <span className="text-red-500">*</span></label>
                   <input list="locais-destino" value={form.localDestino} onChange={e => setForm(p => ({ ...p, localDestino: e.target.value.toUpperCase() }))}
                     placeholder="Ex: DEPOSITO"
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                    className="input" />
                   <datalist id="locais-destino">{locais.map(l => <option key={l} value={l} />)}</datalist>
                 </div>
               </div>
@@ -269,21 +269,21 @@ export function Transferencias() {
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Quantidade <span className="text-red-500">*</span></label>
                 <input type="number" min="0.001" step="0.001" value={form.quantidade} onChange={e => setForm(p => ({ ...p, quantidade: e.target.value }))}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  className="input" />
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Motivo</label>
                 <input type="text" value={form.motivo} onChange={e => setForm(p => ({ ...p, motivo: e.target.value }))} placeholder="Ex.: Reorganização de estoque"
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  className="input" />
               </div>
             </div>
 
             <div className="flex gap-3 pt-2">
-              <button onClick={() => { setShowModal(false); setModalError(''); }} className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              <button onClick={() => { setShowModal(false); setModalError(''); }} className="btn-secondary flex-1">
                 Cancelar
               </button>
-              <button onClick={handleSave} disabled={saving} className="flex-1 px-4 py-2 text-sm bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50">
+              <button onClick={handleSave} disabled={saving} className="btn-primary flex-1">
                 {saving ? 'Transferindo...' : 'Confirmar'}
               </button>
             </div>

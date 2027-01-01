@@ -90,7 +90,7 @@ export interface ContaReceber {
   data_vencimento: string;
   data_recebimento?: string | null;
   status: 'Pendente' | 'Parcial' | 'Pago' | 'Cancelado' | 'Vencido';
-  forma_pagamento?: 'Dinheiro' | 'PIX' | 'Boleto' | 'Cartão Crédito' | 'Cartão Débito' | 'Transferência' | 'Cheque';
+  forma_pagamento?: 'Dinheiro' | 'PIX' | 'Boleto' | 'Cartão crédito' | 'Cartão débito' | 'Transferência' | 'Cheque';
   descricao?: string;
   observacoes?: string;
   created_at?: string;
@@ -112,7 +112,7 @@ export interface ContaPagar {
   data_vencimento: string;
   data_pagamento?: string | null;
   status: 'Pendente' | 'Parcial' | 'Pago' | 'Cancelado' | 'Vencido';
-  forma_pagamento?: 'Dinheiro' | 'PIX' | 'Boleto' | 'Cartão Crédito' | 'Cartão Débito' | 'Transferência' | 'Cheque';
+  forma_pagamento?: 'Dinheiro' | 'PIX' | 'Boleto' | 'Cartão crédito' | 'Cartão débito' | 'Transferência' | 'Cheque';
   descricao?: string;
   observacoes?: string;
   created_at?: string;

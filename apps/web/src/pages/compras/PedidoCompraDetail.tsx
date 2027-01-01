@@ -11,6 +11,7 @@ import {
 import { fmtBRL } from '../../utils/format';
 import { formatApiError } from '../../utils/helpers';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
+import Voltar from '../../components/common/Voltar';
 
 interface EmpresaRow { id: string; razao_social: string }
 interface FilialRow { id: string; nome: string; empresa_id: string }
@@ -123,7 +124,7 @@ export default function PedidoCompraDetail() {
       }
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao salvar o pedido de compra.');
-      reportError(msg, err, 'Pedido de Compra');
+      reportError(msg, err, 'Pedido de compra');
       setError(msg);
     } finally {
       setSaving(false);
@@ -140,7 +141,7 @@ export default function PedidoCompraDetail() {
       await carregarPedido();
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao atualizar status do pedido.');
-      reportError(msg, err, 'Pedido de Compra');
+      reportError(msg, err, 'Pedido de compra');
       setError(msg);
     } finally {
       setSaving(false);
@@ -162,7 +163,7 @@ export default function PedidoCompraDetail() {
       await carregarPedido();
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao registrar recebimento.');
-      reportError(msg, err, 'Recebimento de Compra');
+      reportError(msg, err, 'Recebimento de compra');
       setError(msg);
     } finally {
       setRecebendo(false);
@@ -174,15 +175,12 @@ export default function PedidoCompraDetail() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <button onClick={() => navigate('/compras/pedidos')} className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
-            Pedidos de Compra
-          </button>
-          <h1 className="text-2xl font-bold font-display text-slate-800 dark:text-slate-100">
-            {isNew ? 'Novo Pedido de Compra' : `Pedido nº ${pedido?.numero}`}
+          <Voltar to="/compras/pedidos">Pedidos de compra</Voltar>
+          <h1 className="titulo-pagina">
+            {isNew ? 'Novo pedido de compra' : `Pedido nº ${pedido?.numero}`}
           </h1>
         </div>
         {pedido && (
@@ -193,7 +191,7 @@ export default function PedidoCompraDetail() {
       {error && <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">{error}</div>}
 
       <div className="card p-5 space-y-5">
-        <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Dados gerais</p>
+        <h2 className="titulo-bloco">Dados gerais</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="input-label">Empresa</label>
@@ -203,12 +201,12 @@ export default function PedidoCompraDetail() {
             </select>
           </div>
           <div>
-            <label className="input-label">Filial <span className="font-normal text-slate-400 dark:text-slate-500">(opcional)</span></label>
+            <label className="input-label">Filial <span className="font-normal text-slate-500 dark:text-slate-400">(opcional)</span></label>
             <select className="input" value={filialId} disabled={!podeEditar || !empresaId} onChange={e => setFilialId(e.target.value)}>
               <option value="">Matriz</option>
               {filiaisDaEmpresa.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
             </select>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Sem filial, o pedido é da matriz.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Sem filial, o pedido é da matriz.</p>
           </div>
           <div className="sm:col-span-2">
             <label className="input-label">Fornecedor</label>
@@ -227,7 +225,7 @@ export default function PedidoCompraDetail() {
 
       <div className="card p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Itens</p>
+          <h2 className="titulo-bloco">Itens</h2>
           {podeEditar && (
             <button type="button" onClick={addItem} className="btn-ghost text-xs">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
@@ -254,17 +252,17 @@ export default function PedidoCompraDetail() {
           </div>
         ) : (
           <table className="min-w-full text-sm">
-            <thead><tr className="border-b border-slate-200 dark:border-slate-800 text-left text-[11px] uppercase text-slate-400 dark:text-slate-500">
+            <thead><tr className="border-b border-slate-200 dark:border-slate-800 text-left text-xs text-slate-500 dark:text-slate-400">
               <th className="py-2">Produto</th><th className="py-2 text-right">Qtd</th><th className="py-2 text-right">Recebido</th><th className="py-2 text-right">Custo unit.</th><th className="py-2 text-right">Subtotal</th>
             </tr></thead>
             <tbody>
               {itensExistentes.map(it => (
                 <tr key={it.id} className="border-b border-slate-100 dark:border-slate-800/60">
                   <td className="py-2">{it.produto_codigo} — {it.produto_descricao}</td>
-                  <td className="py-2 text-right font-mono">{it.quantidade}</td>
-                  <td className={`py-2 text-right font-mono ${it.quantidade_recebida >= it.quantidade ? 'text-positive dark:text-positive-dark' : 'text-slate-500 dark:text-slate-400'}`}>{it.quantidade_recebida}</td>
-                  <td className="py-2 text-right font-mono">{fmtBRL(it.preco_unitario)}</td>
-                  <td className="py-2 text-right font-mono font-semibold">{fmtBRL(it.subtotal)}</td>
+                  <td className="py-2 text-right tabular-nums">{it.quantidade}</td>
+                  <td className={`py-2 text-right tabular-nums ${it.quantidade_recebida >= it.quantidade ? 'text-positive dark:text-positive-dark' : 'text-slate-500 dark:text-slate-400'}`}>{it.quantidade_recebida}</td>
+                  <td className="py-2 text-right tabular-nums">{fmtBRL(it.preco_unitario)}</td>
+                  <td className="py-2 text-right tabular-nums font-semibold">{fmtBRL(it.subtotal)}</td>
                 </tr>
               ))}
             </tbody>
@@ -272,20 +270,20 @@ export default function PedidoCompraDetail() {
         )}
 
         <div className="flex justify-end pt-3 border-t border-slate-100 dark:border-slate-800">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Total: <span className="font-mono text-brand-600 dark:text-brand-400">{fmtBRL(pedido?.total ?? total)}</span></p>
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Total: <span className="tabular-nums text-brand-600 dark:text-brand-400">{fmtBRL(pedido?.total ?? total)}</span></p>
         </div>
       </div>
 
       {podeReceber && (
         <div className="card p-5 space-y-4">
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Registrar recebimento</p>
+          <h2 className="titulo-bloco">Registrar recebimento</h2>
           <div className="space-y-2">
             {itensExistentes.filter(it => it.quantidade_recebida < it.quantidade).map(it => {
               const pendente = it.quantidade - it.quantidade_recebida;
               return (
                 <div key={it.id} className="grid grid-cols-12 gap-2 items-center">
                   <span className="col-span-6 text-sm text-slate-700 dark:text-slate-200 truncate">{it.produto_codigo} — {it.produto_descricao}</span>
-                  <span className="col-span-3 text-xs text-slate-400 dark:text-slate-500 font-mono text-right">pendente: {pendente}</span>
+                  <span className="col-span-3 text-xs text-slate-500 dark:text-slate-400 tabular-nums text-right">pendente: {pendente}</span>
                   <input
                     type="number" min={0} max={pendente} step="0.01"
                     className="input col-span-3"
@@ -315,7 +313,7 @@ export default function PedidoCompraDetail() {
 
       {recebimentos.length > 0 && (
         <div className="card p-5 space-y-3">
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Histórico de recebimentos</p>
+          <h2 className="titulo-bloco">Histórico de recebimentos</h2>
           {recebimentos.map(r => (
             <div key={r.id} className="border border-slate-100 dark:border-slate-800 rounded-lg p-3">
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
@@ -326,7 +324,7 @@ export default function PedidoCompraDetail() {
                 {r.itens.map(it => (
                   <li key={it.id} className="flex justify-between text-slate-700 dark:text-slate-200">
                     <span>{it.produto_codigo} — {it.produto_descricao}</span>
-                    <span className="font-mono">{it.quantidade}</span>
+                    <span className="tabular-nums">{it.quantidade}</span>
                   </li>
                 ))}
               </ul>

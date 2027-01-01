@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import PageContainer from '../../components/common/PageContainer';
 import Button from '../../components/common/Button';
 import Alert from '../../components/common/Alert';
@@ -26,6 +26,7 @@ import {
   type EmpresaForm,
   FIELD_CLS,
 } from './filiaisFormShared';
+import Voltar from '../../components/common/Voltar';
 
 export default function EmpresaFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -193,25 +194,20 @@ export default function EmpresaFormPage() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to="/configuracoes/filiais"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar a empresas e filiais
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
-          {isNew ? 'Nova Empresa' : 'Editar Empresa'}
+        <Voltar to="/configuracoes/filiais">Empresas e filiais</Voltar>
+        <h1 className="titulo-pagina">
+          {isNew ? 'Nova empresa' : 'Editar empresa'}
         </h1>
       </div>
 
       {formError && <Alert type="error" message={formError} onClose={() => setFormError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+      <div className="card p-5 sm:p-6 space-y-5">
         <div className="grid grid-cols-2 gap-4">
           <div className="col-span-2">
-            <Field label="Razão Social" value={form.razaoSocial} onChange={(v) => setEF('razaoSocial', v)} required />
+            <Field label="Razão social" value={form.razaoSocial} onChange={(v) => setEF('razaoSocial', v)} required />
           </div>
-          <Field label="Nome Fantasia" value={form.nomeFantasia} onChange={(v) => setEF('nomeFantasia', v)} />
+          <Field label="Nome fantasia" value={form.nomeFantasia} onChange={(v) => setEF('nomeFantasia', v)} />
           <MaskedField
             label="CNPJ"
             mask="cnpj"
@@ -257,12 +253,12 @@ export default function EmpresaFormPage() {
           </div>
           <Field label="Complemento" value={form.complemento} onChange={(v) => setEF('complemento', v)} />
           <Field
-            label="Inscrição Estadual"
+            label="Inscrição estadual"
             value={form.inscricaoEstadual}
             onChange={(v) => setEF('inscricaoEstadual', v)}
           />
           <Field
-            label="Inscrição Municipal"
+            label="Inscrição municipal"
             value={form.inscricaoMunicipal}
             onChange={(v) => setEF('inscricaoMunicipal', v)}
           />
@@ -279,9 +275,9 @@ export default function EmpresaFormPage() {
             <select
               value={form.regimeTributario}
               onChange={(e) => setForm((f) => ({ ...f, regimeTributario: e.target.value, crt: crtDoRegime(e.target.value) ?? f.crt }))}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="input"
             >
-              {!form.regimeTributario && <option value="">— Regime normal: escolha Presumido ou Real —</option>}
+              {!form.regimeTributario && <option value="">Regime normal: escolha Presumido ou Real</option>}
               {REGIMES.map((r) => (
                 <option key={r.value} value={r.value}>
                   {r.label}
@@ -367,7 +363,7 @@ export default function EmpresaFormPage() {
                 type="button"
                 onClick={syncCertMeta}
                 disabled={certSyncBusy || certBusy}
-                className="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                className="btn-secondary h-8 px-3 text-[13px]"
               >
                 {certSyncBusy ? 'Atualizando…' : meta ? 'Recarregar dados do certificado' : 'Carregar validade e titular'}
               </button>
@@ -395,7 +391,7 @@ export default function EmpresaFormPage() {
                   value={certPwd}
                   onChange={(e) => setCertPwd(e.target.value)}
                   disabled={!certStorageReady || certBusy || certSyncBusy}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 disabled:opacity-50"
+                  className="input disabled:opacity-50"
                 />
               </div>
             </div>
@@ -403,7 +399,7 @@ export default function EmpresaFormPage() {
               type="button"
               onClick={uploadCert}
               disabled={!certStorageReady || certBusy || certSyncBusy}
-              className="text-sm px-4 py-2 rounded-lg bg-slate-800 dark:bg-slate-700 text-white hover:bg-slate-700 dark:hover:bg-slate-600 disabled:opacity-50"
+              className="btn-primary"
             >
               {certBusy ? 'Enviando…' : 'Enviar certificado'}
             </button>

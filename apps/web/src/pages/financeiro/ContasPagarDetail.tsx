@@ -5,13 +5,15 @@ import { pessoasService, type Pessoa } from '../../services/cadastros/pessoas';
 import { bancarioService, type ContaBancaria } from '../../services/bancario';
 
 import { fmtBRL as fmt, fmtDate } from '../../utils/format';
+import { hojeLocal } from '../../utils/dataLocal';
 import { formatApiError } from '../../utils/helpers';
 import CurrencyInput from '../../components/common/CurrencyInput';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
+import Voltar from '../../components/common/Voltar';
 
 const STATUS_STYLE: Record<string, string> = {
   pendente: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  parcialmente_pago: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300',
+  parcialmente_pago: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
   pago: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   cancelado: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
 };
@@ -36,7 +38,7 @@ const MOEDAS = ['BRL', 'USD', 'EUR'];
 const EMPTY: ContaForm = {
   pessoaId: '', descricao: '', valor: 0, vencimento: '',
   categoria: '', observacoes: '', nr_documento: '',
-  especie: 'DM', data_emissao: '', data_lancamento: new Date().toISOString().slice(0, 10), moeda: 'BRL',
+  especie: 'DM', data_emissao: '', data_lancamento: '', moeda: 'BRL',
 };
 
 export function ContasPagarDetail() {
@@ -46,14 +48,14 @@ export function ContasPagarDetail() {
   const { reportError } = useErrorNotification();
 
   const [record, setRecord] = useState<ContaPagar | null>(null);
-  const [form, setForm] = useState<ContaForm>({ ...EMPTY, vencimento: new Date().toISOString().slice(0, 10) });
+  const [form, setForm] = useState<ContaForm>(() => ({ ...EMPTY, data_lancamento: hojeLocal(), vencimento: hojeLocal() }));
   const [pessoas, setPessoas] = useState<Pessoa[]>([]);
   const [isEditing, setIsEditing] = useState(isNew);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [showPagarModal, setShowPagarModal] = useState(false);
-  const [pagarData, setPagarData] = useState({ dataPagamento: new Date().toISOString().slice(0, 10), valorPago: 0, contaBancariaId: '' });
+  const [pagarData, setPagarData] = useState(() => ({ dataPagamento: hojeLocal(), valorPago: 0, contaBancariaId: '' }));
   const [contasBancarias, setContasBancarias] = useState<ContaBancaria[]>([]);
   const [pagamentos, setPagamentos] = useState<PagamentoHistorico[]>([]);
 
@@ -78,7 +80,7 @@ export function ContasPagarDetail() {
             nr_documento: data.nr_documento ?? '',
             especie: data.especie ?? 'DM',
             data_emissao: data.data_emissao ?? '',
-            data_lancamento: data.data_lancamento ?? new Date().toISOString().slice(0, 10),
+            data_lancamento: data.data_lancamento ?? hojeLocal(),
             moeda: data.moeda ?? 'BRL',
           });
           const saldo = Math.max(0, (data.valor ?? 0) - (data.valor_pago ?? 0));
@@ -112,7 +114,7 @@ export function ContasPagarDetail() {
         setIsEditing(false);
       }
     } catch (err) {
-      reportError('Erro ao salvar conta a pagar. Verifique os dados.', err, 'Contas a Pagar');
+      reportError('Erro ao salvar conta a pagar. Verifique os dados.', err, 'Contas a pagar');
       setError('Erro ao salvar. Consulte o log de erros para mais detalhes.');
     } finally {
       setSaving(false);
@@ -125,7 +127,7 @@ export function ContasPagarDetail() {
       await contasPagarService.delete(id!);
       navigate('/financeiro/contas-pagar');
     } catch (err) {
-      reportError('Erro ao excluir conta a pagar.', err, 'Contas a Pagar');
+      reportError('Erro ao excluir conta a pagar.', err, 'Contas a pagar');
       setError('Erro ao excluir. Consulte o log de erros para mais detalhes.');
     }
   };
@@ -148,7 +150,7 @@ export function ContasPagarDetail() {
       setShowPagarModal(false);
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao registrar pagamento.');
-      reportError(msg, err, 'Contas a Pagar');
+      reportError(msg, err, 'Contas a pagar');
       setError(msg);
     } finally {
       setSaving(false);
@@ -167,24 +169,16 @@ export function ContasPagarDetail() {
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       {/* Cabeçalho */}
       <div className="flex items-start justify-between gap-4">
         <div>
-          <button
-            onClick={() => navigate('/financeiro/contas-pagar')}
-            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            Contas a Pagar
-          </button>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-            {isNew ? 'Nova Conta a Pagar' : (record?.descricao ?? 'Detalhe')}
+          <Voltar to="/financeiro/contas-pagar">Contas a pagar</Voltar>
+          <h1 className="titulo-pagina">
+            {isNew ? 'Nova conta a pagar' : (record?.descricao ?? 'Detalhe')}
           </h1>
           {record && (
-            <span className={`mt-1 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_STYLE[record.status] ?? ''}`}>
+            <span className={`mt-1 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_STYLE[record.status] ?? ''}`}>
               {STATUS_LABEL[record.status] ?? record.status}
             </span>
           )}
@@ -194,7 +188,7 @@ export function ContasPagarDetail() {
             {(record.status === 'pendente' || record.status === 'parcialmente_pago') && (
               <button
                 onClick={() => setShowPagarModal(true)}
-                className="flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition-colors"
+                className="btn-primary"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
@@ -204,13 +198,13 @@ export function ContasPagarDetail() {
             )}
             <button
               onClick={() => setIsEditing(true)}
-              className="flex items-center gap-1.5 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="btn-secondary"
             >
               Editar
             </button>
             <button
               onClick={handleDelete}
-              className="flex items-center gap-1.5 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="btn-danger-outline"
             >
               Excluir
             </button>
@@ -225,17 +219,17 @@ export function ContasPagarDetail() {
       {/* Visualização */}
       {!isNew && !isEditing && record && (
         <>
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
+        <div className="card p-6">
           {record.codigo && (
             <div className="mb-4">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs font-mono font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs tabular-nums font-semibold">
                 # {record.codigo}
               </span>
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
             <div className="sm:col-span-2">
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">Identificação</p>
+              <h2 className="titulo-bloco mb-3">Identificação</h2>
               <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4">
                 {[
                   { label: 'Nr. Documento', value: record.nr_documento || '—' },
@@ -244,7 +238,7 @@ export function ContasPagarDetail() {
                   { label: 'Categoria', value: record.categoria || '—' },
                 ].map(({ label, value }) => (
                   <div key={label}>
-                    <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{label}</dt>
+                    <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
                     <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{value}</dd>
                   </div>
                 ))}
@@ -252,7 +246,7 @@ export function ContasPagarDetail() {
             </div>
 
             <div className="sm:col-span-2">
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">Datas</p>
+              <h2 className="titulo-bloco mb-3">Datas</h2>
               <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4">
                 {[
                   { label: 'Emissão', value: fmtDate(record.data_emissao) },
@@ -261,7 +255,7 @@ export function ContasPagarDetail() {
                   { label: 'Pagamento', value: fmtDate(record.data_pagamento) },
                 ].map(({ label, value }) => (
                   <div key={label}>
-                    <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{label}</dt>
+                    <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
                     <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{value}</dd>
                   </div>
                 ))}
@@ -269,20 +263,20 @@ export function ContasPagarDetail() {
             </div>
 
             <div className="sm:col-span-2">
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">Valores</p>
+              <h2 className="titulo-bloco mb-3">Valores</h2>
               <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4">
                 {[
                   { label: 'Fornecedor', value: record.fornecedor || '—' },
-                  { label: 'Valor Total', value: fmt(record.valor) },
-                  { label: 'Total Pago', value: record.valor_pago ? fmt(record.valor_pago) : '—' },
+                  { label: 'Valor total', value: fmt(record.valor) },
+                  { label: 'Total pago', value: record.valor_pago ? fmt(record.valor_pago) : '—' },
                   {
-                    label: 'Saldo a Pagar',
+                    label: 'Saldo a pagar',
                     value: record.status !== 'pago' ? fmt(Math.max(0, (record.valor ?? 0) - (record.valor_pago ?? 0))) : '—',
                   },
                 ].map(({ label, value }) => (
                   <div key={label}>
-                    <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{label}</dt>
-                    <dd className={`mt-1 text-sm font-semibold ${label === 'Saldo a Pagar' && record.status !== 'pago' ? 'text-orange-600 dark:text-orange-400' : 'text-slate-800 dark:text-slate-100'}`}>{value}</dd>
+                    <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
+                    <dd className={`mt-1 text-sm font-semibold ${label === 'Saldo a pagar' && record.status !== 'pago' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-800 dark:text-slate-100'}`}>{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -290,7 +284,7 @@ export function ContasPagarDetail() {
 
             {record.observacoes && (
               <div className="sm:col-span-2">
-                <dt className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Observações</dt>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Observações</dt>
                 <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.observacoes}</dd>
               </div>
             )}
@@ -299,29 +293,29 @@ export function ContasPagarDetail() {
 
         {/* Histórico de Pagamentos */}
         {pagamentos.length > 0 && (
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">Histórico de Pagamentos</p>
+          <div className="card p-6">
+            <h2 className="titulo-bloco mb-4">Histórico de pagamentos</h2>
             <div className="space-y-2">
               {pagamentos.map((p, i) => (
                 <div key={p.id} className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
                   <div className="flex items-center gap-3">
-                    <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs font-bold flex-none">{i + 1}</span>
+                    <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs font-semibold flex-none">{i + 1}</span>
                     <div>
                       <p className="text-sm text-slate-800 dark:text-slate-100">{fmtDate(p.data_pagamento)}</p>
-                      {p.conta_bancaria_nome && <p className="text-xs text-slate-400 dark:text-slate-500">{p.conta_bancaria_nome}</p>}
+                      {p.conta_bancaria_nome && <p className="text-xs text-slate-500 dark:text-slate-400">{p.conta_bancaria_nome}</p>}
                     </div>
                   </div>
                   <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(p.valor)}</span>
                 </div>
               ))}
               <div className="flex items-center justify-between pt-2">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Total pago</span>
-                <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(record.valor_pago ?? 0)}</span>
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Total pago</span>
+                <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">{fmt(record.valor_pago ?? 0)}</span>
               </div>
               {record.status !== 'pago' && (
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Saldo restante</span>
-                  <span className="text-sm font-bold text-orange-600 dark:text-orange-400 tabular-nums">{fmt(Math.max(0, (record.valor ?? 0) - (record.valor_pago ?? 0)))}</span>
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Saldo restante</span>
+                  <span className="text-sm font-semibold text-amber-600 dark:text-amber-400 tabular-nums">{fmt(Math.max(0, (record.valor ?? 0) - (record.valor_pago ?? 0)))}</span>
                 </div>
               )}
             </div>
@@ -332,11 +326,11 @@ export function ContasPagarDetail() {
 
       {/* Formulário */}
       {(isNew || isEditing) && (
-        <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="card p-6 space-y-5">
           <div className="space-y-6">
             {/* ── Seção: Identificação ── */}
             <div>
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">Identificação</p>
+              <h2 className="titulo-bloco mb-3">Identificação</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -345,7 +339,7 @@ export function ContasPagarDetail() {
                   <select
                     value={form.pessoaId}
                     onChange={e => set('pessoaId', e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   >
                     <option value="">Selecione...</option>
                     {pessoas.map(p => (
@@ -368,7 +362,7 @@ export function ContasPagarDetail() {
                     value={form.descricao}
                     onChange={e => set('descricao', e.target.value)}
                     placeholder="Ex.: Aluguel do galpão"
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   />
                 </div>
 
@@ -379,7 +373,7 @@ export function ContasPagarDetail() {
                     value={form.nr_documento ?? ''}
                     onChange={e => set('nr_documento', e.target.value)}
                     placeholder="Ex.: 000123"
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   />
                 </div>
 
@@ -388,7 +382,7 @@ export function ContasPagarDetail() {
                   <select
                     value={form.especie ?? 'DM'}
                     onChange={e => set('especie', e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   >
                     {ESPECIES.map(e => <option key={e} value={e}>{ESPECIES_LABEL[e]}</option>)}
                   </select>
@@ -399,7 +393,7 @@ export function ContasPagarDetail() {
                   <select
                     value={form.categoria}
                     onChange={e => set('categoria', e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   >
                     <option value="">Sem categoria</option>
                     {CATEGORIAS.map(cat => <option key={cat} value={cat}>{cat}</option>)}
@@ -411,7 +405,7 @@ export function ContasPagarDetail() {
                   <select
                     value={form.moeda ?? 'BRL'}
                     onChange={e => set('moeda', e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   >
                     {MOEDAS.map(m => <option key={m} value={m}>{m}</option>)}
                   </select>
@@ -421,7 +415,7 @@ export function ContasPagarDetail() {
 
             {/* ── Seção: Datas e Valores ── */}
             <div>
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">Datas e Valores</p>
+              <h2 className="titulo-bloco mb-3">Datas e valores</h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -442,27 +436,27 @@ export function ContasPagarDetail() {
                     type="date"
                     value={form.vencimento}
                     onChange={e => set('vencimento', e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data Emissão</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data emissão</label>
                   <input
                     type="date"
                     value={form.data_emissao ?? ''}
                     onChange={e => set('data_emissao', e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data Lançamento</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data lançamento</label>
                   <input
                     type="date"
                     value={form.data_lancamento ?? ''}
                     onChange={e => set('data_lancamento', e.target.value)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   />
                 </div>
               </div>
@@ -475,7 +469,7 @@ export function ContasPagarDetail() {
                 rows={3}
                 value={form.observacoes}
                 onChange={e => set('observacoes', e.target.value)}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
+                className="input h-auto py-2 resize-none"
               />
             </div>
           </div>
@@ -484,14 +478,14 @@ export function ContasPagarDetail() {
             <button
               type="button"
               onClick={() => isNew ? navigate('/financeiro/contas-pagar') : setIsEditing(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              className="btn-secondary"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 disabled:bg-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors"
+              className="btn-primary"
             >
               {saving ? 'Salvando...' : 'Salvar'}
             </button>
@@ -501,24 +495,24 @@ export function ContasPagarDetail() {
 
       {/* Modal — Registrar Pagamento */}
       {showPagarModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-sm space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-sm space-y-4">
             <div>
-              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Registrar Pagamento</h2>
+              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Registrar pagamento</h2>
               {record && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{record.descricao}</p>}
               {record && (
                 <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                   <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-2">
-                    <p className="text-[10px] text-slate-400 uppercase tracking-wide">Valor total</p>
-                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">{fmt(record.valor)}</p>
+                    <p className="text-xs text-slate-400">Valor total</p>
+                    <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">{fmt(record.valor)}</p>
                   </div>
                   <div className="bg-emerald-50 dark:bg-emerald-950 rounded-lg p-2">
-                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">Pago</p>
-                    <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">{fmt(record.valor_pago ?? 0)}</p>
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400">Pago</p>
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{fmt(record.valor_pago ?? 0)}</p>
                   </div>
-                  <div className="bg-orange-50 dark:bg-orange-950 rounded-lg p-2">
-                    <p className="text-[10px] text-orange-600 dark:text-orange-400 uppercase tracking-wide">Saldo</p>
-                    <p className="text-xs font-bold text-orange-700 dark:text-orange-300">{fmt(Math.max(0, (record.valor ?? 0) - (record.valor_pago ?? 0)))}</p>
+                  <div className="bg-amber-50 dark:bg-amber-950 rounded-lg p-2">
+                    <p className="text-xs text-amber-600 dark:text-amber-400">Saldo</p>
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{fmt(Math.max(0, (record.valor ?? 0) - (record.valor_pago ?? 0)))}</p>
                   </div>
                 </div>
               )}
@@ -530,7 +524,7 @@ export function ContasPagarDetail() {
                   type="date"
                   value={pagarData.dataPagamento}
                   onChange={e => setPagarData(prev => ({ ...prev, dataPagamento: e.target.value }))}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  className="input"
                 />
               </div>
               <div>
@@ -554,7 +548,7 @@ export function ContasPagarDetail() {
                   <select
                     value={pagarData.contaBancariaId}
                     onChange={e => setPagarData(prev => ({ ...prev, contaBancariaId: e.target.value }))}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                    className="input"
                   >
                     <option value="">Não informar conta</option>
                     {contasBancarias.map(cb => (
@@ -565,17 +559,17 @@ export function ContasPagarDetail() {
                   </select>
                 )}
                 {!pagarData.contaBancariaId && (
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Sem conta: o título será marcado como pago, mas o saldo bancário não será atualizado.
                   </p>
                 )}
               </div>
             </div>
             <div className="flex gap-3 pt-2">
-              <button onClick={() => setShowPagarModal(false)} className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              <button onClick={() => setShowPagarModal(false)} className="btn-secondary flex-1">
                 Cancelar
               </button>
-              <button onClick={handlePagar} disabled={saving} className="flex-1 px-4 py-2 text-sm bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50">
+              <button onClick={handlePagar} disabled={saving} className="btn-primary flex-1">
                 {saving ? 'Salvando...' : 'Confirmar'}
               </button>
             </div>

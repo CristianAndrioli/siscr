@@ -18,11 +18,14 @@
  *   Para datas ISO YYYY-MM-DD já puras, `fmtDateISO` é preferível
  *   pois evita o bug de fuso horário do `new Date('2025-01-15')`
  *   (que interpreta como UTC 00:00 e exibe 14/01 em fusos -03:00).
- * - `fmtDateISO(v)` → slicing simples da string ISO, retorna `—` para null.
+ * - `fmtDateISO(v)` → data pura por slicing; instante (`created_at`) no dia de
+ *   Brasília. Retorna `—` para null.
  * - Funções de máscara (`formatCPF`, `formatCNPJ`, `formatCEP`,
  *   `formatPhone`) suportam digitação incremental para uso em
  *   `onChange` de inputs.
  */
+
+import { diaDe } from './dataLocal';
 
 // ─── Moeda ─────────────────────────────────────────────────────────
 
@@ -63,13 +66,14 @@ export function fmtBRL(v: number | string | null | undefined): string {
 /**
  * Formata ISO "YYYY-MM-DD" (ou string ISO completa) para "dd/mm/aaaa".
  *
- * IMPORTANTE: esta função faz slicing textual — NÃO usa `new Date()`
- * — portanto é imune a drift de fuso horário para datas puras.
+ * Data pura é fatiada como texto, imune a drift de fuso horário. Instante em
+ * UTC (`created_at`) sai no dia de Brasília: às 22h o corte direto da string
+ * mostraria o dia seguinte.
  * Retorna `"—"` para `null/undefined/empty` (placeholder visual).
  */
 export function fmtDateISO(s?: string | null): string {
   if (!s) return '—';
-  const [y, m, d] = s.slice(0, 10).split('-');
+  const [y, m, d] = diaDe(s).split('-');
   if (!y || !m || !d) return '—';
   return `${d}/${m}/${y}`;
 }
@@ -189,4 +193,9 @@ export function formatPhone(phone: string | null | undefined): string {
   if (cleaned.length <= 10) return cleaned.replace(/(\d{2})(\d{4})(\d+)/, '($1) $2-$3');
   // 11 dígitos (celular com 9)
   return cleaned.replace(/(\d{2})(\d{5})(\d+)/, '($1) $2-$3');
+}
+
+/** "1 nota", "3 notas". Sem o plural informado, só acrescenta "s". */
+export function plural(n: number, um: string, varios = `${um}s`): string {
+  return `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 }

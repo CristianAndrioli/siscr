@@ -17,10 +17,10 @@ const STATUS_LABEL: Record<string, string> = { operacional: 'Operacional', manut
 const COLUMNS: SmartColumn<Maquina>[] = [
   { key: 'nome', label: 'Máquina', width: 200, required: true, render: v => <span className="font-medium text-slate-800 dark:text-slate-100">{String(v)}</span> },
   { key: 'modelo', label: 'Modelo', width: 130, render: v => <span className="text-slate-600 dark:text-slate-300">{String(v ?? '—')}</span> },
-  { key: 'placa', label: 'Placa', width: 100, render: v => <span className="font-mono text-xs">{String(v ?? '—')}</span> },
+  { key: 'placa', label: 'Placa', width: 100, render: v => <span className="tabular-nums text-xs">{String(v ?? '—')}</span> },
   { key: 'horimetro_atual', label: 'Horímetro', width: 110, align: 'right', render: v => <span className="tabular-nums">{Number(v ?? 0).toFixed(1)} h</span> },
   { key: 'status', label: 'Status', width: 120, render: v => (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${STATUS_STYLE[String(v)] ?? ''}`}>
+    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_STYLE[String(v)] ?? ''}`}>
       {STATUS_LABEL[String(v)] ?? String(v)}
     </span>
   )},
@@ -62,15 +62,15 @@ export function MaquinasList() {
     >
       <form onSubmit={e => { e.preventDefault(); setPage(0); setApplied(busca.trim()); }} className="flex gap-2">
         <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome, modelo ou placa..."
-          className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-        <button type="submit" className="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors">Buscar</button>
+          className="input flex-1" />
+        <button type="submit" className="btn-secondary">Buscar</button>
       </form>
       {error && <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">{error}</div>}
       <SmartGrid<Maquina>
         gridId="maquinas-list" data={maquinas} columns={COLUMNS} defaultSort={{ key: 'nome', dir: 'asc' }}
         loading={loading} emptyMessage="Nenhuma máquina cadastrada."
         onRowClick={m => navigate(`/frota/maquinas/${m.id}`)}
-        onCreate={() => navigate('/frota/maquinas/nova')} createLabel="Nova Máquina"
+        onCreate={() => navigate('/frota/maquinas/nova')} createLabel="Nova máquina"
         actions={m => <GridDeleteBtn onClick={e => { e.stopPropagation(); handleDelete(String(m.id), String(m.nome)); }} />}
         serverPagination={{ total, page, pageSize: 20, onPageChange: setPage, onPageSizeChange: () => {} }}
       />

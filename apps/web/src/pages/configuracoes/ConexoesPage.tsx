@@ -94,7 +94,7 @@ export function ConexoesPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Conexões</h1>
+          <h1 className="titulo-pagina">Conexões</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Credenciais de integração com serviços externos — contabilidade, SEFAZ e APIs
           </p>
@@ -103,14 +103,14 @@ export function ConexoesPage() {
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
-          Nova Conexão
+          Nova conexão
         </Button>
       </div>
 
       {success && <Alert type="success" message={success} onClose={() => setSuccess('')} />}
       {error && <Alert type="error" message={error} onClose={() => setError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 text-sm text-slate-600 dark:text-slate-400">
+      <div className="card p-4 text-sm text-slate-600 dark:text-slate-400">
         Uma conexão guarda <strong className="text-slate-700 dark:text-slate-300">para onde chamar</strong> (URL
         base) e <strong className="text-slate-700 dark:text-slate-300">como autenticar</strong>. O segredo é
         criptografado. A ponte SEFAZ (NF-e, NFS-e e DFe) já vem configurada pela plataforma; cadastre uma
@@ -124,7 +124,7 @@ export function ConexoesPage() {
       ) : conexoes.length === 0 ? (
         <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">Nenhuma conexão configurada</p>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-4">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
             Cadastre a ponte SEFAZ ou credenciais do escritório contábil.
           </p>
           <Button variant="primary" size="sm" onClick={() => navigate('/configuracoes/conexoes/nova')}>
@@ -136,17 +136,17 @@ export function ConexoesPage() {
           {conexoes.map((c) => (
             <div
               key={c.id}
-              className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card p-5 space-y-3"
+              className="card p-5 space-y-3"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="font-semibold text-slate-800 dark:text-slate-100 font-mono text-sm">{c.nome}</h2>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                    <h2 className="font-semibold text-slate-800 dark:text-slate-100 tabular-nums text-sm">{c.nome}</h2>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
                       {TIPO_LABEL[c.tipo] ?? c.tipo}
                     </span>
                     {c.ativo !== 1 && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">
                         Inativa
                       </span>
                     )}
@@ -204,7 +204,7 @@ export function ConexoesPage() {
               </div>
 
               <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <div className="text-xs text-slate-400 dark:text-slate-500 min-w-0">
+                <div className="text-xs text-slate-500 dark:text-slate-400 min-w-0">
                   {c.ultimo_teste_status ? (
                     <span className="flex items-center gap-1.5">
                       <span
@@ -244,7 +244,7 @@ export function ConexoesPage() {
         }
       >
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Remover a conexão <strong className="font-mono">{deleting?.nome}</strong>? Integrações que a utilizam
+          Remover a conexão <strong className="tabular-nums">{deleting?.nome}</strong>? Integrações que a utilizam
           deixarão de funcionar.
         </p>
       </Modal>

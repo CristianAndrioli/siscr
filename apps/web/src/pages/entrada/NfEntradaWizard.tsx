@@ -1,9 +1,11 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import * as entradaService from '../../services/entradaService';
 import { fmtBRL, fmtDate } from '../../utils/format';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
+import Voltar from '../../components/common/Voltar';
 
 const STEPS = [
   { id: 0, title: 'Arquivo', subtitle: 'XML da NF-e e empresa destinatária' },
@@ -367,28 +369,23 @@ export default function NfEntradaWizardPage() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 pb-16">
+    <div className="max-w-3xl space-y-6 pb-16">
       <div>
-        <Link
-          to="/entrada/notas"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Notas importadas
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Importar NF-e de entrada</h1>
+        <Voltar to="/entrada/notas">Notas de entrada</Voltar>
+        <h1 className="titulo-pagina">Importar NF-e de entrada</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Fluxo em etapas, como na emissão de NF-e: primeiro o arquivo fiscal, depois o vínculo de cada produto com o seu
           cadastro (SKU/código/EAN). Itens sem par podem ser criados automaticamente.
         </p>
       </div>
 
-      <nav aria-label="Progresso" className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
+      <nav aria-label="Progresso" className="flex gap-2 overflow-x-auto sm:flex-wrap pb-1 sm:pb-0">
         {STEPS.map((s, i) => (
           <button
             key={s.id}
             type="button"
             onClick={() => i <= step && setStep(i)}
-            className={`flex-1 min-w-[140px] text-left rounded-xl border px-3 py-2.5 transition-colors ${
+            className={`flex-1 min-w-[132px] sm:min-w-[140px] text-left rounded-xl border px-3 py-2.5 transition-colors ${
               i === step
                 ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/40 ring-1 ring-brand-500/30'
                 : i < step
@@ -396,9 +393,9 @@ export default function NfEntradaWizardPage() {
                   : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 opacity-70'
             }`}
           >
-            <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Passo {i + 1}</span>
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Passo {i + 1}</span>
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{s.title}</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{s.subtitle}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-snug">{s.subtitle}</p>
           </button>
         ))}
       </nav>
@@ -409,10 +406,10 @@ export default function NfEntradaWizardPage() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm space-y-5">
+      <div className="card p-6 space-y-5">
         {step === 0 && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">XML e destinatário</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">XML e destinatário</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Em NF-e de compra (modelo 55), o destinatário no XML deve ser o <strong>CNPJ da empresa</strong> selecionada.
               Cupons NFC-e (modelo 65) muitas vezes não trazem o destinatário — nesse caso o sistema pedirá confirmação nas
@@ -427,7 +424,7 @@ export default function NfEntradaWizardPage() {
                     setEmpresaId(e.target.value);
                     setFilialId('');
                   }}
-                  className="mt-1 w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input mt-1"
                 >
                   {empresas.map((e) => (
                     <option key={e.id} value={e.id}>
@@ -441,7 +438,7 @@ export default function NfEntradaWizardPage() {
                 <select
                   value={filialId}
                   onChange={(e) => setFilialId(e.target.value)}
-                  className="mt-1 w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800"
+                  className="input mt-1"
                 >
                   <option value="">—</option>
                   {filiaisDaEmpresa.map((f) => (
@@ -453,7 +450,7 @@ export default function NfEntradaWizardPage() {
               </label>
             </div>
             {dfeId ? (
-              <p className="rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 px-3 py-2 text-sm text-sky-800 dark:text-sky-300">
+              <p className="rounded-lg bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-900 px-3 py-2 text-sm text-brand-800 dark:text-brand-300">
                 {dfeCarregando ? 'Carregando o XML da nota recebida…' : `XML da nota recebida pela Sefaz${file ? ` (${file.name})` : ''}.`}
               </p>
             ) : (
@@ -471,7 +468,7 @@ export default function NfEntradaWizardPage() {
               type="button"
               disabled={previewLoading || !file}
               onClick={handlePreview}
-              className="px-5 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl disabled:opacity-50"
+              className="btn-primary"
             >
               {previewLoading ? 'Analisando…' : 'Analisar XML'}
             </button>
@@ -480,14 +477,14 @@ export default function NfEntradaWizardPage() {
 
         {step === 1 && preview && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Dados fiscais</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Dados fiscais</h2>
             <dl className="grid gap-2 text-sm">
               <div className="flex justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-2">
                 <dt className="text-slate-500">Emitente</dt>
                 <dd className="font-medium text-right">{preview.parsed.emitenteNome || preview.parsed.emitenteCnpj}</dd>
               </div>
               <div className="flex justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-2">
-                <dt className="text-slate-500">NF / Série</dt>
+                <dt className="text-slate-500">NF / série</dt>
                 <dd className="font-medium text-right">
                   {preview.parsed.numero} / {preview.parsed.serie}
                 </dd>
@@ -507,7 +504,7 @@ export default function NfEntradaWizardPage() {
             </dl>
             {preview.parsed.modelo !== undefined && (
               <p className="text-xs text-slate-500">
-                Modelo fiscal: <span className="font-mono">{preview.parsed.modelo}</span>
+                Modelo fiscal: <span className="tabular-nums">{preview.parsed.modelo}</span>
                 {preview.parsed.modelo === 65 ? ' (NFC-e)' : ''}
               </p>
             )}
@@ -539,15 +536,15 @@ export default function NfEntradaWizardPage() {
 
         {step === 2 && preview && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Produtos do XML</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Produtos do XML</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Padrão de mercado: casar <strong>cProd</strong> com <strong>SKU</strong> ou <strong>código</strong>, ou o{' '}
               <strong>EAN</strong>. Se não houver correspondência, use &quot;Criar novo produto&quot; — o sistema cadastra
               com preço de custo da nota.
             </p>
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="card overflow-x-auto">
               <table className="min-w-full text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs uppercase text-slate-500">
+                <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs text-slate-500">
                   <tr>
                     <th className="px-3 py-2">#</th>
                     <th className="px-3 py-2">XML (cProd / descrição)</th>
@@ -581,7 +578,7 @@ export default function NfEntradaWizardPage() {
                           <select
                             value={vinculoSelect[idx] ?? CRIAR}
                             onChange={(e) => setVinculoSelect((m) => ({ ...m, [idx]: e.target.value }))}
-                            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-slate-800"
+                            className="input h-8 px-2 text-xs"
                           >
                             <option value={CRIAR}>Criar novo produto (automático)</option>
                             {produtos.map((p) => (
@@ -603,7 +600,7 @@ export default function NfEntradaWizardPage() {
 
         {step === 3 && preview && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Pedido de compra</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Pedido de compra</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               Quando o fornecedor preenche a tag <strong>xPed</strong> no XML, o pedido é localizado sozinho. Sem ela, o
               sistema procura os pedidos em aberto deste fornecedor. Ao vincular, a nota dá baixa no saldo do pedido e a
@@ -630,7 +627,7 @@ export default function NfEntradaWizardPage() {
                 value={pedidoId}
                 onChange={(e) => handleTrocarPedido(e.target.value)}
                 disabled={avaliandoPedido}
-                className="mt-1 w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 disabled:opacity-60"
+                className="input mt-1 disabled:opacity-60"
               >
                 <option value="">Importar sem vincular a pedido</option>
                 {(preview.pedidos_abertos ?? []).map((p) => (
@@ -655,9 +652,9 @@ export default function NfEntradaWizardPage() {
                   </div>
                 )}
 
-                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                <div className="card overflow-x-auto">
                   <table className="min-w-full text-sm">
-                    <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs uppercase text-slate-500">
+                    <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs text-slate-500">
                       <tr>
                         <th className="px-3 py-2">#</th>
                         <th className="px-3 py-2">Item da nota</th>
@@ -686,7 +683,7 @@ export default function NfEntradaWizardPage() {
                                 value={vinculado ?? ''}
                                 disabled={avaliandoPedido}
                                 onChange={(e) => handleTrocarItemPedido(idx, e.target.value || null)}
-                                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-slate-800 disabled:opacity-60"
+                                className="input h-8 px-2 text-xs disabled:opacity-60"
                               >
                                 <option value="">Não baixar do pedido</option>
                                 {pedido.itens.map((ip) => (
@@ -697,7 +694,7 @@ export default function NfEntradaWizardPage() {
                               </select>
                               {itemPedido && (
                                 <div className="text-xs text-slate-500 mt-1">
-                                  Pedido: {itemPedido.saldo} pendente(s) a {fmtBRL(itemPedido.preco_unitario)} un
+                                  Pedido: {plural(itemPedido.saldo, 'pendente')} a {fmtBRL(itemPedido.preco_unitario)} un
                                   {origem === 'nItemPed' ? ' · casado pelo XML' : ''}
                                 </div>
                               )}
@@ -740,26 +737,26 @@ export default function NfEntradaWizardPage() {
 
         {step === 4 && preview && (
           <>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Conferência</h2>
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Conferência</h2>
             <ul className="text-sm space-y-2 text-slate-600 dark:text-slate-400">
               <li>
-                • {preview.parsed.itens.length} item(ns) —{' '}
-                {preview.parsed.itens.filter((_, i) => vinculoSelect[i] === CRIAR).length} novo(s) produto(s) serão
-                cadastrados.
+                {plural(preview.parsed.itens.length, 'item', 'itens')},{' '}
+                {plural(preview.parsed.itens.filter((_, i) => vinculoSelect[i] === CRIAR).length, 'produto novo', 'produtos novos')} a
+                cadastrar.
               </li>
-              <li>• Total da nota: {fmtBRL(preview.parsed.valorTotal)}</li>
+              <li>Total da nota: {fmtBRL(preview.parsed.valorTotal)}</li>
               {pedidoId && pedido ? (
                 <li>
-                  • Baixa no pedido <strong>{pedido.numero}</strong>:{' '}
+                  Baixa no pedido <strong>{pedido.numero}</strong>:{' '}
                   {preview.parsed.itens.filter((_, i) => itemPedidoDoIndice(i)).length} de {preview.parsed.itens.length}{' '}
-                  item(ns). O estoque desses itens entra pelo recebimento do pedido, sem duplicar.
+                  itens. O estoque desses itens entra pelo recebimento do pedido, sem duplicar.
                 </li>
               ) : (
-                <li>• Sem vínculo com pedido de compra — os itens entram direto em estoque.</li>
+                <li>Sem pedido de compra vinculado: os itens entram direto no estoque.</li>
               )}
               {divergencias.length > 0 && (
                 <li className="text-amber-700 dark:text-amber-300">
-                  • {divergencias.length} divergência(s) em relação ao pedido serão registradas assim mesmo.
+                  {plural(divergencias.length, 'divergência')} em relação ao pedido. O registro segue assim mesmo.
                 </li>
               )}
             </ul>
@@ -788,14 +785,14 @@ export default function NfEntradaWizardPage() {
             <button
               type="button"
               onClick={() => setStep((s) => s - 1)}
-              className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="btn-secondary"
             >
               Voltar
             </button>
           ) : (
             <Link
               to="/entrada/notas"
-              className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center"
+              className="btn-secondary"
             >
               Cancelar
             </Link>
@@ -806,7 +803,7 @@ export default function NfEntradaWizardPage() {
               type="button"
               disabled={!canNext()}
               onClick={() => canNext() && setStep((s) => s + 1)}
-              className="px-5 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl disabled:opacity-40"
+              className="btn-primary"
             >
               Continuar
             </button>
@@ -819,7 +816,7 @@ export default function NfEntradaWizardPage() {
                 (Boolean(preview.nfce_sem_dest) && !confirmarDestinoNfce)
               }
               onClick={handleConfirm}
-              className="px-5 py-2.5 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl disabled:opacity-50"
+              className="btn-primary"
             >
               {confirmLoading ? 'Importando…' : 'Confirmar importação'}
             </button>

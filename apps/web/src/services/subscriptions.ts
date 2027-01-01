@@ -1,3 +1,4 @@
+import { plural } from '../utils/format';
 /**
  * Planos públicos e checkout Stripe alinhados à API Hono (/api/subscriptions, /api/tenant/info/subscription).
  */
@@ -35,9 +36,9 @@ export function planFeatureLabels(p: PlanRow): string[] {
     return [...p.caracteristicas].sort((a, b) => a.ordem - b.ordem).map((c) => c.rotulo);
   }
   const rows = [
-    `${p.max_empresas} empresa(s)`,
-    `${p.max_filiais} filial(is)`,
-    `${p.max_usuarios} usuário(s)`,
+    `${plural(p.max_empresas, 'empresa')}`,
+    `${plural(p.max_filiais, 'filial', 'filiais')}`,
+    plural(p.max_usuarios, 'usuário'),
   ];
   if (p.max_docs_fiscais_mes) {
     rows.push(`${p.max_docs_fiscais_mes} documentos fiscais/mês`);

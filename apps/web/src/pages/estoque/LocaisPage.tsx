@@ -3,11 +3,11 @@ import { locaisService, type Local } from '../../services/estoqueService';
 
 const TIPOS = [
   { value: 'GERAL', label: 'Geral', color: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' },
-  { value: 'ALMOXARIFADO', label: 'Almoxarifado', color: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300' },
+  { value: 'ALMOXARIFADO', label: 'Almoxarifado', color: 'bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300' },
   { value: 'LOJA', label: 'Loja', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
   { value: 'ARMAZEM', label: 'Armazém', color: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
-  { value: 'DEPOSITO', label: 'Depósito', color: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300' },
-  { value: 'EXTERNO', label: 'Externo', color: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300' },
+  { value: 'DEPOSITO', label: 'Depósito', color: 'bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300' },
+  { value: 'EXTERNO', label: 'Externo', color: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
 ];
 
 const tipoStyle = (tipo: string) => TIPOS.find(t => t.value === tipo)?.color ?? TIPOS[0].color;
@@ -86,17 +86,17 @@ export function LocaisPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Locais de Estoque</h1>
+          <h1 className="titulo-pagina">Locais de estoque</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Cadastre os locais físicos de armazenamento</p>
         </div>
         <button
           onClick={openNew}
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors"
+          className="btn-primary"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
           </svg>
-          Novo Local
+          Novo local
         </button>
       </div>
 
@@ -119,14 +119,14 @@ export function LocaisPage() {
           </svg>
         </div>
       ) : locais.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-12 text-center">
+        <div className="card p-12 text-center">
           <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-8 h-8 text-slate-500 dark:text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008zm0 3h.008v.008h-.008v-.008z" />
             </svg>
           </div>
           <p className="text-slate-500 dark:text-slate-400 font-medium">Nenhum local cadastrado</p>
-          <p className="text-slate-400 dark:text-slate-500 text-sm mt-1">Clique em "Novo Local" para cadastrar depósitos, almoxarifados e lojas.</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Clique em "Novo local" para cadastrar depósitos, almoxarifados e lojas.</p>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -136,9 +136,9 @@ export function LocaisPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-0.5">
                     {local.codigo && (
-                      <span className="font-mono text-xs font-semibold text-slate-400 dark:text-slate-500">#{local.codigo}</span>
+                      <span className="tabular-nums text-xs font-semibold text-slate-500 dark:text-slate-400">#{local.codigo}</span>
                     )}
-                    <p className="font-bold text-slate-800 dark:text-slate-100 text-base truncate">{local.nome}</p>
+                    <p className="font-semibold text-slate-800 dark:text-slate-100 text-base truncate">{local.nome}</p>
                   </div>
                   {local.descricao && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{local.descricao}</p>}
                 </div>
@@ -147,10 +147,10 @@ export function LocaisPage() {
                 </span>
               </div>
               <div className="flex gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                <button onClick={() => openEdit(local)} className="flex-1 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                <button onClick={() => openEdit(local)} className="btn-secondary h-8 px-3 text-[13px] flex-1">
                   Editar
                 </button>
-                <button onClick={() => setDeleteConfirm(local.id)} className="px-3 py-1.5 text-xs font-medium border border-red-200 dark:border-red-800 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950 transition-colors">
+                <button onClick={() => setDeleteConfirm(local.id)} className="btn-danger-outline h-8 px-3 text-[13px]">
                   Remover
                 </button>
               </div>
@@ -161,9 +161,9 @@ export function LocaisPage() {
 
       {/* Modal Cadastro/Edição */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-md space-y-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{editingId ? 'Editar Local' : 'Novo Local'}</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-md space-y-4">
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">{editingId ? 'Editar local' : 'Novo local'}</h2>
 
             {modalError && (
               <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-3 py-2 rounded-lg text-sm">{modalError}</div>
@@ -173,8 +173,8 @@ export function LocaisPage() {
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nome <span className="text-red-500">*</span></label>
                 <input type="text" value={form.nome} onChange={e => setForm(p => ({ ...p, nome: e.target.value.toUpperCase() }))} placeholder="Ex: DEPOSITO-A, LOJA-CENTRO"
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Use nomes curtos em maiúsculas, sem espaços é recomendado.</p>
+                  className="input" />
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Use nomes curtos em maiúsculas, sem espaços é recomendado.</p>
               </div>
 
               <div>
@@ -196,15 +196,15 @@ export function LocaisPage() {
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Descrição</label>
                 <textarea value={form.descricao} onChange={e => setForm(p => ({ ...p, descricao: e.target.value }))} rows={2} placeholder="Descrição ou endereço do local..."
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none" />
+                  className="input h-auto py-2 resize-none" />
               </div>
             </div>
 
             <div className="flex gap-3 pt-2">
-              <button onClick={() => setShowModal(false)} className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              <button onClick={() => setShowModal(false)} className="btn-secondary flex-1">
                 Cancelar
               </button>
-              <button onClick={handleSave} disabled={saving} className="flex-1 px-4 py-2 text-sm bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50">
+              <button onClick={handleSave} disabled={saving} className="btn-primary flex-1">
                 {saving ? 'Salvando...' : 'Salvar'}
               </button>
             </div>
@@ -214,15 +214,15 @@ export function LocaisPage() {
 
       {/* Confirm Delete */}
       {deleteConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-sm space-y-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Confirmar remoção</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-sm space-y-4">
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Confirmar remoção</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">Tem certeza que deseja remover este local? Esta ação não pode ser desfeita.</p>
             <div className="flex gap-3">
-              <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              <button onClick={() => setDeleteConfirm(null)} className="btn-secondary flex-1">
                 Cancelar
               </button>
-              <button onClick={() => handleDelete(deleteConfirm)} className="flex-1 px-4 py-2 text-sm bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors">
+              <button onClick={() => handleDelete(deleteConfirm)} className="btn-danger flex-1">
                 Remover
               </button>
             </div>

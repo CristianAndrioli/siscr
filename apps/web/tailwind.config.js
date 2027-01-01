@@ -1,3 +1,8 @@
+const escala = (nome, passos) =>
+  Object.fromEntries(passos.map((p) => [p, `rgb(var(--${nome}-${p}) / <alpha-value>)`]))
+
+const PASSOS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -8,86 +13,57 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        display: ['Sora', 'system-ui', 'sans-serif'],
-        sans: ['Instrument Sans', 'system-ui', 'sans-serif'],
-        mono: ['IBM Plex Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        // Uma família só. A hierarquia vem de peso e largura (eixo `wdth`, ver
+        // `.valor` em index.css), não de uma segunda fonte.
+        display: ['Archivo', 'system-ui', 'sans-serif'],
+        sans: ['Archivo', 'system-ui', 'sans-serif'],
+        // Só para o que é código de verdade: XML, chave de acesso, log.
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
       },
       colors: {
-        // Acento da marca — cada step é uma custom property definida em
-        // :root (ver src/index.css).
-        brand: {
-          50:  'rgb(var(--brand-50) / <alpha-value>)',
-          100: 'rgb(var(--brand-100) / <alpha-value>)',
-          200: 'rgb(var(--brand-200) / <alpha-value>)',
-          300: 'rgb(var(--brand-300) / <alpha-value>)',
-          400: 'rgb(var(--brand-400) / <alpha-value>)',
-          500: 'rgb(var(--brand-500) / <alpha-value>)',
-          600: 'rgb(var(--brand-600) / <alpha-value>)',
-          700: 'rgb(var(--brand-700) / <alpha-value>)',
-          800: 'rgb(var(--brand-800) / <alpha-value>)',
-          900: 'rgb(var(--brand-900) / <alpha-value>)',
-          950: 'rgb(var(--brand-950) / <alpha-value>)',
+        // Valores em src/index.css (:root e .dark).
+        brand: escala('brand', PASSOS),  // azul-carbono: ação, seleção e links
+        slate: escala('slate', PASSOS),  // neutros; 400 a 600 clareiam no escuro
+        // Semânticas com a mesma temperatura da marca.
+        emerald: {
+          50: '#eff8f4', 100: '#daf0e6', 200: '#b4e0cc', 300: '#82caab', 400: '#4daf87', 500: '#1f8a65',
+          600: '#1c7757', 700: '#17624a', 800: '#154e3c', 900: '#113f32', 950: '#08241c',
         },
-        // Redesign "cockpit financeiro": neutros papel-quente (claro) / grafite (escuro)
-        // substituem o slate azulado padrão do Tailwind — cascata automática para
-        // toda a UI já escrita com bg-slate-*/text-slate-*/border-slate-*.
-        slate: {
-          50:  '#f4f3ee',
-          100: '#eeece3',
-          200: '#e3e1d8',
-          300: '#c7c4b7',
-          400: '#8b948f',
-          500: '#667077',
-          600: '#4f5a5f',
-          700: '#383f43',
-          800: '#272e31',
-          900: '#191d20',
-          950: '#0e1113',
+        red: {
+          50: '#fdf3f0', 100: '#fbe3dd', 200: '#f5c5ba', 300: '#eb9c8b', 400: '#e07a63', 500: '#c9472f',
+          600: '#b23a28', 700: '#922e20', 800: '#78281e', 900: '#5a2219', 950: '#330f0a',
         },
-        surface: {
-          DEFAULT: '#0e1113',
-          card:    '#171c1f',
-          border:  '#272e31',
-          muted:   '#8b948f',
+        amber: {
+          50: '#fffae8', 100: '#fdf1c4', 200: '#fae48c', 300: '#f5d14f', 400: '#edbe27', 500: '#d6a30f',
+          600: '#a07507', 700: '#7c590a', 800: '#674810', 900: '#4f3811', 950: '#2b1d06',
         },
-        sidebar: {
-          DEFAULT: '#11161a',
-          border:  '#232a2e',
-          divider: '#1c2327',
-          text:    '#9aa69f',
-          section: '#4d5854',
-          hover:   '#1a2126',
-        },
-        positive: { DEFAULT: '#0c7a55', dark: '#5ad4a6' },
-        negative: '#e25b4e',
-        warn: { DEFAULT: '#e8a33d', bg: '#fdf0e4', text: '#b96f18' },
+        // Barra superior e painéis de entrada.
+        carbono: { DEFAULT: '#1a2650', claro: '#25346a', linha: '#34457f' },
+        // Entrada e saída de dinheiro (par validado para daltonismo nos gráficos).
+        positive: { DEFAULT: '#1c7757', dark: '#4daf87' },
+        negative: { DEFAULT: '#b23a28', dark: '#e07a63' },
       },
       borderRadius: {
-        card: '14px',
-        tile: '12px',
-        control: '9px',
+        sm: '2px',
+        DEFAULT: '3px',
+        md: '4px',
+        lg: '5px',
+        xl: '6px',
+        '2xl': '8px',
+        card: '6px',
+        tile: '6px',
+        control: '5px',
       },
       boxShadow: {
-        card: '0 1px 2px 0 rgb(15 23 42 / 0.05)',
-        pop:  '0 4px 16px -2px rgb(15 23 42 / 0.12), 0 2px 4px -2px rgb(15 23 42 / 0.08)',
-      },
-      backgroundImage: {
-        'gradient-brand': 'linear-gradient(135deg, rgb(var(--brand-600)) 0%, var(--acc-deep, rgb(var(--brand-800))) 100%)',
-        'gradient-dark':  'linear-gradient(135deg, #0e1113 0%, #171c1f 100%)',
-        'gradient-card':  'linear-gradient(135deg, #171c1f 0%, #0e1113 100%)',
+        sm: 'none',
+        card: 'none',
+        pop: '0 12px 32px -8px rgb(13 17 27 / 0.28), 0 2px 6px -2px rgb(13 17 27 / 0.12)',
       },
       animation: {
-        'fade-in':   'fadeIn 0.5s ease-out',
-        'slide-up':  'slideUp 0.6s ease-out',
-        'slide-in':  'slideIn 0.3s ease-out',
-        'fade-up':   'fadeUp 350ms ease-out',
-        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        'fade-in': 'fadeIn 0.2s ease-out',
       },
       keyframes: {
-        fadeIn:  { from: { opacity: '0' }, to: { opacity: '1' } },
-        slideUp: { from: { opacity: '0', transform: 'translateY(20px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
-        slideIn: { from: { opacity: '0', transform: 'translateX(100%)' }, to: { opacity: '1', transform: 'translateX(0)' } },
-        fadeUp:  { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        fadeIn: { from: { opacity: '0' }, to: { opacity: '1' } },
       },
     },
   },

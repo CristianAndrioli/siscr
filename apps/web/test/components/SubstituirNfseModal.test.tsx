@@ -45,9 +45,9 @@ describe('SubstituirNfseModal', () => {
     info.mockResolvedValue(base())
     const onCriada = vi.fn()
     abrir(onCriada)
-    expect(await screen.findByText('🔒 29/12/2026')).toBeInTheDocument()
-    expect(screen.getByText('🔒 11.222.333/0001-81')).toBeInTheDocument()
-    expect(screen.getByText('🔒 R$ 1.500,00')).toBeInTheDocument()
+    expect(await screen.findByText('29/12/2026')).toBeInTheDocument()
+    expect(screen.getByText('11.222.333/0001-81')).toBeInTheDocument()
+    expect(screen.getByText('R$ 1.500,00')).toBeInTheDocument()
     // No Simples o código de tributação pode mudar (o que trava é competência, tomador e valor).
     expect(screen.getByLabelText('Código de tributação nacional')).toHaveValue('010101')
     const criar = screen.getByRole('button', { name: 'Criar NFS-e substituta' })
@@ -74,7 +74,7 @@ describe('SubstituirNfseModal', () => {
     await waitFor(() => expect(substituir).toHaveBeenCalled())
     expect(substituir.mock.calls[0]![1]).toMatchObject({ cMotivo: '01', valor: 1600 })
     expect(substituir.mock.calls[0]![1]).not.toHaveProperty('codigoServico')
-    expect(screen.getByText('🔒 010101')).toBeInTheDocument()
+    expect(screen.getByText('010101')).toBeInTheDocument()
   })
 
   it('substituta já em andamento: mostra o link em vez do formulário', async () => {

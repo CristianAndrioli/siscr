@@ -25,13 +25,13 @@ const fmtDatetime = (s?: string | null) =>
 const COLUMNS: SmartColumn<ErrorLogEntry>[] = [
   {
     key: 'timestamp',
-    label: 'Data / Hora',
+    label: 'Data / hora',
     width: 160,
     sortable: true,
     filterable: true,
     required: true,
     render: (v) => (
-      <span className="font-mono text-xs text-slate-600 dark:text-slate-400">
+      <span className="tabular-nums text-xs text-slate-600 dark:text-slate-400">
         {fmtDatetime(v as string)}
       </span>
     ),
@@ -44,7 +44,7 @@ const COLUMNS: SmartColumn<ErrorLogEntry>[] = [
     filterable: true,
     render: (v) =>
       v ? (
-        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
           {String(v)}
         </span>
       ) : (
@@ -68,7 +68,7 @@ const COLUMNS: SmartColumn<ErrorLogEntry>[] = [
     sortable: true,
     filterable: true,
     render: (v) => (
-      <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{v ? String(v) : '—'}</span>
+      <span className="tabular-nums text-xs text-slate-500 dark:text-slate-400">{v ? String(v) : '—'}</span>
     ),
   },
   {
@@ -77,7 +77,7 @@ const COLUMNS: SmartColumn<ErrorLogEntry>[] = [
     width: 260,
     filterable: true,
     render: (v) => (
-      <span className="font-mono text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
+      <span className="tabular-nums text-xs text-slate-500 dark:text-slate-400 line-clamp-1">
         {v ? String(v).split('\n')[0] : '—'}
       </span>
     ),
@@ -122,7 +122,7 @@ function ErrorDetail() {
     <div className="max-w-2xl space-y-5">
       <div className="flex items-center gap-3">
         <BackBtn onClick={() => navigate('/configuracoes/logs')} />
-        <h1 className="text-lg font-bold text-slate-800 dark:text-slate-100">Detalhe do Erro</h1>
+        <h1 className="titulo-pagina">Detalhe do erro</h1>
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm divide-y divide-slate-100 dark:divide-slate-700">
@@ -133,9 +133,9 @@ function ErrorDetail() {
 
         {entry.technical && (
           <div className="px-5 py-4">
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
+            <h2 className="titulo-bloco mb-2">
               Detalhes técnicos
-            </p>
+            </h2>
             <pre className="text-xs bg-slate-50 dark:bg-slate-900 rounded-lg p-4 overflow-x-auto whitespace-pre-wrap text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 leading-relaxed">
               {entry.technical}
             </pre>
@@ -143,7 +143,7 @@ function ErrorDetail() {
         )}
 
         <div className="px-5 py-3">
-          <p className="text-xs text-slate-400 font-mono">ID: {entry.id}</p>
+          <p className="text-xs text-slate-400 tabular-nums">ID: {entry.id}</p>
         </div>
       </div>
     </div>
@@ -153,7 +153,7 @@ function ErrorDetail() {
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="px-5 py-3 flex gap-4">
-      <span className="w-32 flex-shrink-0 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide pt-0.5">
+      <span className="w-32 flex-shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400 pt-0.5">
         {label}
       </span>
       <span className="text-sm text-slate-800 dark:text-slate-100 break-all">{value}</span>
@@ -216,8 +216,8 @@ function ErrorLogList() {
 
   return (
     <BaseListPage
-      title="Log de Erros"
-      description="Erros registrados pelo sistema para este tenant."
+      title="Log de erros"
+      description="Erros registrados pelo sistema nesta conta."
       onExport={() => exportRowsToCsv('logs-erro', smartColumnsToCsv(COLUMNS), entries)}
     >
       {total > 0 && (
@@ -225,7 +225,7 @@ function ErrorLogList() {
           <button
             onClick={handleClear}
             disabled={clearing}
-            className="flex items-center gap-1.5 px-3 py-2 text-sm text-red-600 hover:text-red-800 dark:text-red-400 border border-red-200 dark:border-red-800 rounded-lg hover:bg-red-50 dark:hover:bg-red-950 transition-colors disabled:opacity-50"
+            className="btn-danger-outline"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />

@@ -64,8 +64,8 @@ export const ESTADOS = [
 
 // Tipos de pessoa
 export const TIPO_PESSOA = [
-  { value: 'PF', label: 'Pessoa Física' },
-  { value: 'PJ', label: 'Pessoa Jurídica' },
+  { value: 'PF', label: 'Pessoa física' },
+  { value: 'PJ', label: 'Pessoa jurídica' },
 ] as const;
 
 // Tipos de cadastro
@@ -80,14 +80,14 @@ export const UNIDADE_MEDIDA = [
   { value: 'UN', label: 'Unidade' },
   { value: 'KG', label: 'Kilograma' },
   { value: 'LT', label: 'Litro' },
-  { value: 'M2', label: 'Metro Quadrado' },
+  { value: 'M2', label: 'Metro quadrado' },
 ] as const;
 
 // Tipos de contrato
 export const TIPO_CONTRATO = [
   { value: 'Mensal', label: 'Mensal' },
   { value: 'Anual', label: 'Anual' },
-  { value: 'Projeto', label: 'Por Projeto' },
+  { value: 'Projeto', label: 'Por projeto' },
   { value: 'Avulso', label: 'Avulso' },
 ] as const;
 

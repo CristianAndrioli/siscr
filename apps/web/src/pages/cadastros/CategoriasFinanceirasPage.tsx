@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BaseListPage from '../../components/common/BaseListPage';
@@ -67,7 +68,7 @@ export default function CategoriasFinanceirasPage() {
 
   return (
     <BaseListPage
-      title="Categorias Financeiras"
+      title="Categorias financeiras"
       description="Plano de categorias de receitas e despesas para o financeiro e DRE gerencial"
       onExport={() => exportRowsToCsv('categorias-financeiras', [
         { label: 'Código', value: (r: CategoriaFinanceira) => r.codigo },
@@ -87,22 +88,22 @@ export default function CategoriasFinanceirasPage() {
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             placeholder="Buscar em categorias financeiras…"
-            className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="input flex-1"
           />
           <select
             value={tipoFiltro}
             onChange={e => setTipoFiltro(e.target.value as '' | CategoriaFinanceiraTipo)}
-            className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="input w-auto"
           >
             <option value="">Todos os tipos</option>
             <option value="receita">Receita</option>
             <option value="despesa">Despesa</option>
           </select>
-          <button type="submit" className="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+          <button type="submit" className="btn-secondary">
             Buscar
           </button>
         </form>
-        <Button variant="primary" onClick={() => navigate(`${BASE}/novo`)}>+ Novo</Button>
+        <Button variant="primary" onClick={() => navigate(`${BASE}/novo`)}>Nova categoria</Button>
       </div>
 
       {success && <Alert type="success" message={success} onClose={() => setSuccess('')} />}
@@ -116,16 +117,16 @@ export default function CategoriasFinanceirasPage() {
           <Button variant="primary" size="sm" onClick={() => navigate(`${BASE}/novo`)} className="mt-4">Criar primeira categoria</Button>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card overflow-hidden">
+        <div className="card overflow-hidden">
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Código</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Nome</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Tipo</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Grupo DRE</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Situação</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Ações</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Código</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Nome</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Tipo</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Grupo DRE</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Situação</th>
+                <th className="px-4 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -135,19 +136,19 @@ export default function CategoriasFinanceirasPage() {
                   className="hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer"
                   onClick={() => navigate(`${BASE}/${c.id}`)}
                 >
-                  <td className="px-4 py-2.5 text-sm font-mono text-slate-600 dark:text-slate-300">{c.codigo}</td>
+                  <td className="px-4 py-2.5 text-sm tabular-nums text-slate-600 dark:text-slate-300">{c.codigo}</td>
                   <td className="px-4 py-2.5 text-sm text-slate-800 dark:text-slate-100">{c.nome}</td>
                   <td className="px-4 py-2.5 text-sm">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${c.tipo === 'receita' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'}`}>
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${c.tipo === 'receita' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300'}`}>
                       {TIPO_LABEL[c.tipo] ?? c.tipo}
                     </span>
                   </td>
                   <td className="px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400">{c.grupo_dre || '—'}</td>
                   <td className="px-4 py-2.5 text-sm">
                     {c.ativo === 1 ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Ativo</span>
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Ativo</span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Inativo</span>
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Inativo</span>
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-right" onClick={e => e.stopPropagation()}>
@@ -168,8 +169,8 @@ export default function CategoriasFinanceirasPage() {
               ))}
             </tbody>
           </table>
-          <div className="px-4 py-2 text-xs text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-800">
-            {total} registro(s)
+          <div className="px-4 py-2 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
+            {plural(total, 'registro')}
           </div>
         </div>
       )}

@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Instrument+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,144 +5,203 @@
 @layer base {
   *, *::before, *::after { box-sizing: border-box; }
 
-  html { scroll-behavior: smooth; }
-
   :root {
-    /* Escala do acento da marca (#4e6fdb) consumida pelas classes
-       `bg-brand-*`/`text-brand-*` via `rgb(var(--brand-600) / <alpha-value>)`
-       no tailwind.config.js. Os tokens `--tint-rgb`/`--acc-light`/`--acc-deep`
-       são usados em ícones de hub, item ativo da sidebar e gradiente do avatar. */
-    --brand-50: 242 245 252;
-    --brand-100: 230 234 250;
-    --brand-200: 200 210 244;
-    --brand-300: 158 176 235;
-    --brand-400: 111 138 226;
-    --brand-500: 64 100 216;
-    --brand-600: 39 74 191;
-    --brand-700: 32 61 157;
-    --brand-800: 26 50 127;
-    --brand-900: 21 40 102;
-    --brand-950: 13 25 64;
-    --tint-rgb: 78 111 219;
-    --acc-light: #8aabff;
-    --acc-deep: #2f4383;
+    color-scheme: light;
+
+    --brand-50: 242 244 251;
+    --brand-100: 227 232 247;
+    --brand-200: 200 209 239;
+    --brand-300: 159 174 224;
+    --brand-400: 110 131 204;
+    --brand-500: 69 93 181;
+    --brand-600: 47 73 166;
+    --brand-700: 37 58 135;
+    --brand-800: 30 46 107;
+    --brand-900: 23 35 80;
+    --brand-950: 16 24 54;
+
+    --slate-50: 246 247 250;
+    --slate-100: 237 240 245;
+    --slate-200: 221 226 235;
+    --slate-300: 194 202 215;
+    --slate-400: 107 118 139;
+    --slate-500: 86 97 117;
+    --slate-600: 67 77 96;
+    --slate-700: 49 58 75;
+    --slate-800: 33 41 57;
+    --slate-900: 22 28 42;
+    --slate-950: 13 17 27;
+
+    /* Séries de gráfico por categoria, sempre nesta ordem */
+    --serie-1: #2f49a6;
+    --serie-2: #1f8a65;
+    --serie-3: #d6a30f;
+    --serie-4: #7a5bb5;
+    --serie-5: #c4532f;
   }
+
+  /* No escuro os tons médios são texto secundário sobre fundo escuro: clareiam
+     para manter contraste ≥ 4.5:1 sem precisar de um par `dark:` em cada tela. */
+  .dark {
+    color-scheme: dark;
+
+    --slate-400: 160 170 190;
+    --slate-500: 139 150 172;
+    --slate-600: 92 104 127;
+    --slate-700: 54 64 85;
+    --slate-800: 37 45 61;
+    --slate-900: 21 27 40;
+    --slate-950: 13 17 26;
+
+    --serie-1: #7c92e0;
+    --serie-2: #2f9e77;
+    --serie-3: #b98a0a;
+    --serie-4: #a07fd6;
+    --serie-5: #d9694f;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
 
   body {
-    @apply font-sans text-slate-900 bg-slate-50 antialiased;
+    @apply font-sans text-slate-900 bg-white antialiased;
+    font-variant-numeric: tabular-nums lining-nums;
   }
 
-  .dark body {
-    @apply text-slate-100 bg-slate-950;
-  }
+  .dark body { @apply text-slate-100 bg-slate-900; }
 
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-display;
+  :focus-visible { outline: 2px solid rgb(var(--brand-500)); outline-offset: 2px; }
+
+  ::selection { background: rgb(var(--brand-200)); color: rgb(var(--brand-950)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+    .animate-spin { animation-duration: 1.5s !important; }
   }
+}
+
+@layer base {
+  /* Prende os textos `sr-only` (absolutos) dentro da tabela rolável; soltos, eles alargam a página no celular. */
+  .overflow-x-auto { position: relative; }
 }
 
 @layer components {
-  /* Botões — altura padrão 36px (h-9); landing usa classes extras para h-11 */
+  /* ── Títulos ─────────────────────────────────────────────── */
+  .titulo-pagina {
+    @apply text-[22px] leading-7 font-semibold text-slate-900 dark:text-slate-50;
+    letter-spacing: -0.01em;
+  }
+  .titulo-bloco { @apply text-[15px] leading-5 font-semibold text-slate-900 dark:text-slate-100; }
+
+  /* ── Folha pautada ───────────────────────────────────────────
+     Células que dividem a mesma linha, como os campos de um DANFE. Usada no
+     lugar de cartões soltos: totais de listagens, blocos do Início, hubs.
+     As bordas ficam à direita/embaixo de cada célula, então linhas
+     incompletas não deixam buraco. */
+  .folha { @apply grid border-l border-t border-slate-200 dark:border-slate-700/70; }
+  .folha > * { @apply border-r border-b border-slate-200 dark:border-slate-700/70 min-w-0; }
+
+  .celula { @apply px-4 py-3; }
+  .rotulo { @apply text-xs text-slate-500 dark:text-slate-400; }
+  .valor {
+    @apply mt-0.5 text-xl leading-7 font-semibold text-slate-900 dark:text-slate-50 whitespace-nowrap;
+    font-stretch: 88%;
+  }
+
+  /* Total de coluna: filete simples em cima, duplo embaixo (convenção contábil) */
+  .linha-total {
+    @apply font-semibold text-slate-900 dark:text-slate-50;
+    border-top: 1px solid rgb(var(--slate-500));
+    border-bottom: 3px double rgb(var(--slate-600));
+  }
+  .dark .linha-total { border-color: rgb(var(--slate-500)); }
+
+  .link { @apply font-medium text-brand-700 dark:text-brand-300 hover:underline underline-offset-2; }
+
+  /* ── Botões (36px) ───────────────────────────────────────── */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 h-9 px-4 rounded-control
-           bg-brand-600 text-white font-semibold text-sm
-           hover:brightness-[.94] active:brightness-90
-           transition-all duration-150 shadow-sm
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40
-           disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 h-9 px-4 rounded-control whitespace-nowrap
+           bg-brand-600 text-white font-medium text-sm hover:bg-brand-700 active:bg-brand-800
+           transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
   }
-
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 h-9 px-4 rounded-control
-           bg-white text-slate-700 font-semibold text-sm border border-slate-300
-           hover:border-brand-400 hover:text-brand-700 active:bg-slate-50
-           dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:border-brand-400 dark:hover:text-brand-300
-           transition-colors duration-150
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40;
+    @apply inline-flex items-center justify-center gap-2 h-9 px-4 rounded-control whitespace-nowrap
+           bg-white text-slate-800 font-medium text-sm border border-slate-300 hover:bg-slate-50 active:bg-slate-100
+           dark:bg-slate-800 dark:text-slate-100 dark:border-slate-600 dark:hover:bg-slate-700
+           transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
   }
-
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 h-9 px-4 rounded-control whitespace-nowrap
+           bg-red-600 text-white font-medium text-sm hover:bg-red-700 active:bg-red-800
+           transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-danger-outline {
+    @apply inline-flex items-center justify-center gap-2 h-9 px-4 rounded-control whitespace-nowrap
+           bg-white text-red-700 font-medium text-sm border border-slate-300 hover:bg-red-50 hover:border-red-300
+           dark:bg-slate-800 dark:text-red-300 dark:border-slate-600 dark:hover:bg-red-950
+           transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 h-9 px-3 rounded-control
-           text-slate-600 font-medium text-sm
-           hover:bg-slate-100 active:bg-slate-200
-           dark:text-slate-400 dark:hover:bg-slate-800 dark:active:bg-slate-700
-           transition-colors duration-150
-           focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40;
+    @apply inline-flex items-center justify-center gap-2 h-9 px-3 rounded-control whitespace-nowrap
+           text-slate-700 font-medium text-sm hover:bg-slate-100 active:bg-slate-200
+           dark:text-slate-300 dark:hover:bg-slate-800 dark:active:bg-slate-700 transition-colors;
   }
 
-  /* Inputs — altura padrão 36px, foco com anel suave */
+  /* ── Campos (36px) ───────────────────────────────────────── */
   .input {
-    @apply w-full h-9 px-3 rounded-control border border-slate-300 bg-white
-           dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500
-           text-slate-900 text-sm placeholder-slate-400
-           focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20
-           transition-colors duration-150;
+    @apply w-full h-9 px-3 rounded-control border border-slate-300 bg-white text-slate-900 text-sm placeholder-slate-400
+           dark:border-slate-600 dark:bg-slate-950/40 dark:text-slate-100 dark:placeholder-slate-500
+           focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 transition-colors;
   }
+  textarea.input { @apply h-auto py-2; }
+  .input-label { @apply block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5; }
 
-  .input-label {
-    @apply block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5;
-  }
+  /* ── Painel e etiqueta ───────────────────────────────────── */
+  .card { @apply bg-white dark:bg-slate-900 rounded-card border border-slate-200 dark:border-slate-700/70; }
+  .badge { @apply inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium; }
 
-  /* Cards */
-  .card {
-    @apply bg-white dark:bg-slate-900 rounded-card border border-slate-200 dark:border-slate-800 shadow-card;
+  /* ── Alternador de opções (período, tema) ────────────────── */
+  .alternador { @apply inline-flex rounded-control border border-slate-300 dark:border-slate-600 divide-x divide-slate-300 dark:divide-slate-600 overflow-hidden; }
+  .alternador > button {
+    @apply h-8 px-3 whitespace-nowrap text-[13px] font-medium text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900
+           hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors;
+    outline-offset: -2px;
   }
+  .alternador > button[aria-pressed='true'] { @apply bg-brand-600 text-white hover:bg-brand-600; }
 
-  .card-dark {
-    @apply bg-surface-card rounded-card border border-surface-border;
-  }
+  /* Vias do documento (telas de entrada). As folhas de trás saem de debaixo da
+     nota uma vez, ao carregar. */
+  .vias { @apply relative pt-[88px] pr-12; }
+  .via { @apply relative border border-slate-300 rounded-[3px] w-full; }
+  .via-1 { @apply z-[3] shadow-pop; }
+  .via-2, .via-3 { @apply absolute h-[calc(100%-44px)] w-[calc(100%-48px)]; animation: via-sai 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  .via-2 { @apply z-[2] top-11 left-6; --sai-de: translate(-24px, 44px); }
+  .via-3 { @apply z-[1] top-0 left-12 h-[calc(100%-88px)]; --sai-de: translate(-48px, 88px); animation-delay: 0.1s; }
+  @keyframes via-sai { from { transform: var(--sai-de); } to { transform: none; } }
 
-  /* Badge */
-  .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold;
+  /* Grade de 12 colunas do Início; `--span-*` vem inline de cada bloco. */
+  .bloco-inicio { grid-column: 1 / -1; }
+  @media (min-width: 768px) {
+    .bloco-inicio { grid-column: span var(--span-medio, 12) / span var(--span-medio, 12); }
   }
-
-  /* Sidebar */
-  .sidebar-item {
-    @apply flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium
-           text-slate-600 hover:text-slate-900 hover:bg-slate-100
-           dark:text-slate-400 dark:hover:text-slate-100 dark:hover:bg-slate-800
-           transition-colors duration-150 cursor-pointer;
-  }
-
-  .sidebar-item-active {
-    @apply flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold
-           text-brand-700 bg-brand-50 dark:text-brand-300 dark:bg-brand-950
-           transition-colors duration-150;
-  }
-
-  /* Grid de widgets da Home — 12 colunas no desktop (span exato do
-     handoff), reduzido em telas menores para não espremer KPIs.
-     `--span-*` são definidos inline por widget em AppHome.tsx. */
-  .home-widget {
-    grid-column: span var(--span-mobile, 2) / span var(--span-mobile, 2);
-  }
-  @media (min-width: 640px) {
-    .home-widget { grid-column: span var(--span-tablet, 3) / span var(--span-tablet, 3); }
-  }
-  @media (min-width: 1024px) {
-    .home-widget { grid-column: span var(--span-desktop, 3) / span var(--span-desktop, 3); }
+  @media (min-width: 1280px) {
+    .bloco-inicio { grid-column: span var(--span, 12) / span var(--span, 12); }
   }
 }
 
-/* Scrollbar customizada */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+/* Fundo de janela: cobre a tela toda mesmo dentro de um `space-y-*`. */
+.fixed.inset-0 { margin: 0 !important; }
 
-.dark ::-webkit-scrollbar-thumb { background: #334155; }
-.dark ::-webkit-scrollbar-thumb:hover { background: #475569; }
+/* Scrollbar */
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--slate-300)) transparent; }
+.dark * { scrollbar-color: rgb(var(--slate-700)) transparent; }
 
-/* Impressão (ex.: Exportar PDF em Relatórios) — margens da página e
-   fundo branco independente do tema. O resto do chrome do app usa a
-   classe utilitária `print:hidden` do Tailwind nos componentes. */
-@page {
-  margin: 2cm;
-}
+/* Impressão (ex.: Exportar PDF em Relatórios) — margens da página e fundo
+   branco independente do tema. O resto da moldura usa `print:hidden`. */
+@page { margin: 2cm; }
 
 @media print {
-  html, body {
-    background: #fff !important;
-  }
+  html, body { background: #fff !important; }
 }

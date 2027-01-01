@@ -67,14 +67,14 @@ export default function OnboardingEmpresaGate() {
   if (mode === 'loading') {
     return (
       <div
-        className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/70 backdrop-blur-sm pointer-events-auto"
+        className="fixed inset-0 z-[200] flex items-center justify-center bg-white dark:bg-slate-900 pointer-events-auto"
         aria-busy="true"
         role="dialog"
         aria-label="Verificando configuração"
       >
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
-          <p className="text-sm text-slate-400">Verificando configuração da empresa…</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">Verificando configuração da empresa…</p>
         </div>
       </div>
     );
@@ -82,25 +82,25 @@ export default function OnboardingEmpresaGate() {
 
   if (mode === 'load_error') {
     return (
-      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 pointer-events-auto">
-        <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-8 text-center shadow-2xl">
-          <h2 className="font-display text-xl font-bold text-white">Não foi possível continuar</h2>
-          <p className="mt-3 text-sm text-slate-400">{loadErrorMsg}</p>
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4 pointer-events-auto">
+        <div className="w-full max-w-md rounded-card bg-white dark:bg-slate-900 p-6 shadow-pop">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Não foi possível continuar</h2>
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{loadErrorMsg}</p>
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row-reverse sm:justify-start">
             <button
               type="button"
               onClick={() => {
                 setMode('loading');
                 load();
               }}
-              className="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-500"
+              className="btn-primary"
             >
               Tentar novamente
             </button>
             <button
               type="button"
               onClick={doLogout}
-              className="rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800"
+              className="btn-secondary"
             >
               Sair da conta
             </button>
@@ -112,20 +112,19 @@ export default function OnboardingEmpresaGate() {
 
   if (mode === 'wait_admin') {
     return (
-      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 pointer-events-auto">
-        <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-8 text-center shadow-2xl">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/15 text-2xl">⏳</div>
-          <h2 className="font-display text-xl font-bold text-white">Configuração pendente</h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-400">
+      <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4 pointer-events-auto">
+        <div className="w-full max-w-md rounded-card bg-white dark:bg-slate-900 p-6 shadow-pop">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">Configuração pendente</h2>
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
             O administrador ainda precisa cadastrar a empresa matriz (CNPJ) neste ambiente. Você poderá usar o sistema assim que isso for concluído.
           </p>
-          <p className="mt-4 text-xs text-slate-500">
+          <p className="mt-4 text-xs text-slate-600 dark:text-slate-400">
             Em caso de dúvida, entre em contato com quem criou a conta.
           </p>
           <button
             type="button"
             onClick={doLogout}
-            className="mt-6 w-full rounded-lg border border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800"
+            className="btn-secondary w-full mt-6"
           >
             Sair da conta
           </button>
@@ -382,48 +381,47 @@ function OnboardingWizard({
   const head = stepTitle[step] ?? stepTitle[1];
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 overflow-y-auto pointer-events-auto">
-      <div className="my-auto w-full max-w-xl rounded-xl border border-slate-700 bg-slate-900 shadow-2xl">
-        <div className="border-b border-slate-800 px-6 py-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-400">Configuração inicial</p>
-          <h2 className="font-display mt-1 text-xl font-bold text-white">{head.title}</h2>
-          <p className="mt-2 text-sm text-slate-400">{head.hint}</p>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto pointer-events-auto">
+      <div className="my-auto w-full max-w-xl rounded-card bg-white dark:bg-slate-900 shadow-pop">
+        <div className="border-b border-slate-200 dark:border-slate-700 px-6 py-4">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-50">{head.title}</h2>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{head.hint}</p>
         </div>
 
         <div className="max-h-[min(72vh,620px)] overflow-y-auto px-6 py-5 space-y-5">
           {step === 1 && (
             <>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">Razão social *</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Razão social *</span>
                 <input
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  className="mt-1 input"
                   value={razaoSocial}
                   onChange={(e) => setRazaoSocial(e.target.value)}
                   placeholder="Nome empresarial conforme Receita"
                 />
               </label>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">Nome fantasia</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Nome fantasia</span>
                 <input
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-brand-500 focus:outline-none"
+                  className="mt-1 input"
                   value={nomeFantasia}
                   onChange={(e) => setNomeFantasia(e.target.value)}
                 />
               </label>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">CNPJ *</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">CNPJ *</span>
                 <MaskedInput
                   mask="cnpj"
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-brand-500 focus:outline-none font-mono"
+                  className="mt-1 input"
                   value={cnpj}
                   onChange={setCnpj}
                   placeholder="00.000.000/0000-00"
                 />
               </label>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">Inscrição estadual (IE)</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Inscrição estadual (IE)</span>
                 <input
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder:text-slate-600 focus:border-brand-500 focus:outline-none"
+                  className="mt-1 input"
                   value={inscricaoEstadual}
                   onChange={(e) => setInscricaoEstadual(e.target.value)}
                   placeholder="Número da IE ou ISENTO, se aplicável"
@@ -431,19 +429,19 @@ function OnboardingWizard({
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">E-mail</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">E-mail</span>
                   <input
                     type="email"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">Telefone</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Telefone</span>
                   <MaskedInput
                     mask="phone"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={telefone}
                     onChange={setTelefone}
                     placeholder="(48) 99999-9999"
@@ -457,41 +455,37 @@ function OnboardingWizard({
             <>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">
                     CEP * {loadingCep ? <span className="text-slate-500">(buscando…)</span> : null}
                   </span>
                   <MaskedInput
                     mask="cep"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white font-mono focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={cep}
                     onChange={setCep}
                     onBlur={() => void handleCepBlur()}
                     placeholder="00000-000"
                   />
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Ao sair do campo com 8 dígitos, preenchemos o endereço e o código IBGE (ViaCEP + IBGE).
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    Preenche o endereço e o código do município.
                   </p>
                 </label>
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">Código IBGE do município *</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Código IBGE do município *</span>
                   <input
                     inputMode="numeric"
                     maxLength={7}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white font-mono placeholder:text-slate-600 focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={codigoMunicipio}
                     onChange={(e) => setCodigoMunicipio(onlyDigits(e.target.value).slice(0, 7))}
                     placeholder="7 dígitos"
                   />
                 </label>
               </div>
-              <p className="text-xs text-slate-500 -mt-2">
-                Preenchido automaticamente ao buscar pelo CEP (código de 7 dígitos do município, exigido no XML da NF-e).
-                Você pode ajustar manualmente se necessário.
-              </p>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">Logradouro *</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Logradouro *</span>
                 <input
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                  className="mt-1 input"
                   value={logradouro}
                   onChange={(e) => setLogradouro(e.target.value)}
                   placeholder="Rua, avenida…"
@@ -499,44 +493,44 @@ function OnboardingWizard({
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">Número *</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Número *</span>
                   <input
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={numero}
                     onChange={(e) => setNumero(e.target.value)}
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">Complemento</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Complemento</span>
                   <input
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={complemento}
                     onChange={(e) => setComplemento(e.target.value)}
                   />
                 </label>
               </div>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">Bairro *</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Bairro *</span>
                 <input
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                  className="mt-1 input"
                   value={bairro}
                   onChange={(e) => setBairro(e.target.value)}
                 />
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">Cidade *</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Cidade *</span>
                   <input
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={cidade}
                     onChange={(e) => setCidade(e.target.value)}
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">UF *</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">UF *</span>
                   <input
                     maxLength={2}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white uppercase focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input uppercase"
                     value={uf}
                     onChange={(e) => setUf(e.target.value)}
                   />
@@ -548,9 +542,9 @@ function OnboardingWizard({
           {step === 3 && (
             <>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">Regime tributário *</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Regime tributário *</span>
                 <select
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                  className="mt-1 input"
                   value={regime}
                   onChange={(e) => setRegime(e.target.value)}
                 >
@@ -562,9 +556,9 @@ function OnboardingWizard({
                 </select>
               </label>
               <label className="block">
-                <span className="text-xs font-medium text-slate-400">Ambiente da NF-e *</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Ambiente da NF-e *</span>
                 <select
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                  className="mt-1 input"
                   value={nfeAmbiente}
                   onChange={(e) => setNfeAmbiente(Number(e.target.value) as 1 | 2)}
                 >
@@ -574,32 +568,32 @@ function OnboardingWizard({
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">Série *</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Série *</span>
                   <input
                     maxLength={3}
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white font-mono focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={nfeSerie}
                     onChange={(e) => setNfeSerie(e.target.value)}
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-medium text-slate-400">Próximo número *</span>
+                  <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Próximo número *</span>
                   <input
                     inputMode="numeric"
-                    className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white font-mono focus:border-brand-500 focus:outline-none"
+                    className="mt-1 input"
                     value={nfeProximoNumero}
                     onChange={(e) => setNfeProximoNumero(e.target.value.replace(/\D/g, ''))}
                   />
                 </label>
               </div>
               <div>
-                <span className="text-xs font-medium text-slate-400 block mb-1">CNAE fiscal (opcional)</span>
+                <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300 block mb-1">CNAE fiscal (opcional)</span>
                 <CnaeLookupInput
                   value={cnae}
                   onChange={setCnae}
-                  inputClassName="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white font-mono placeholder:text-slate-600 focus:border-brand-500 focus:outline-none"
-                  hintClassName="text-xs text-slate-500"
-                  buttonClassName="shrink-0 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed"
+                  inputClassName="mt-1 input"
+                  hintClassName="text-xs text-slate-600 dark:text-slate-400"
+                  buttonClassName="btn-secondary shrink-0"
                 />
               </div>
             </>
@@ -607,7 +601,7 @@ function OnboardingWizard({
 
           {step === 4 && (
             <>
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                 <input
                   type="checkbox"
                   className="mt-1 rounded border-slate-600"
@@ -615,26 +609,26 @@ function OnboardingWizard({
                   onChange={(e) => setAddFilial(e.target.checked)}
                 />
                 <div>
-                  <span className="text-sm font-semibold text-white">Adicionar uma filial agora</span>
-                  <p className="mt-1 text-xs text-slate-500">Opcional. Você pode cadastrar depois em Configurações.</p>
+                  <span className="text-sm font-medium text-slate-900 dark:text-slate-100">Adicionar uma filial agora</span>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Opcional. Você pode cadastrar depois em Configurações.</p>
                 </div>
               </label>
 
               {addFilial && (
-                <div className="space-y-3 rounded-xl border border-slate-800 p-4">
+                <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-400">Nome da filial *</span>
+                    <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Nome da filial *</span>
                     <input
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                      className="mt-1 input"
                       value={filialNome}
                       onChange={(e) => setFilialNome(e.target.value)}
                     />
                   </label>
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-400">CNPJ da filial (opcional)</span>
+                    <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">CNPJ da filial (opcional)</span>
                     <MaskedInput
                       mask="cnpj"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white font-mono focus:border-brand-500 focus:outline-none"
+                      className="mt-1 input"
                       value={filialCnpj}
                       onChange={setFilialCnpj}
                       placeholder="00.000.000/0000-00"
@@ -642,18 +636,18 @@ function OnboardingWizard({
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="block">
-                      <span className="text-xs font-medium text-slate-400">UF</span>
+                      <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">UF</span>
                       <input
                         maxLength={2}
-                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white uppercase focus:border-brand-500 focus:outline-none"
+                        className="mt-1 input uppercase"
                         value={filialUf}
                         onChange={(e) => setFilialUf(e.target.value)}
                       />
                     </label>
                     <label className="block">
-                      <span className="text-xs font-medium text-slate-400">Cidade</span>
+                      <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Cidade</span>
                       <input
-                        className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                        className="mt-1 input"
                         value={filialCidade}
                         onChange={(e) => setFilialCidade(e.target.value)}
                       />
@@ -666,7 +660,7 @@ function OnboardingWizard({
 
           {step === 5 && (
             <>
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                 <input
                   type="checkbox"
                   className="mt-1 rounded border-slate-600"
@@ -674,36 +668,36 @@ function OnboardingWizard({
                   onChange={(e) => setAddCert(e.target.checked)}
                 />
                 <div>
-                  <span className="text-sm font-semibold text-white">Enviar certificado A1 (.pfx / .p12)</span>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Opcional. Pode enviar agora ou configurar depois no local adequado, para uso na emissão de NF-e quando o recurso estiver ativo.
+                  <span className="text-sm font-medium text-slate-900 dark:text-slate-100">Enviar certificado A1 (.pfx / .p12)</span>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                    Opcional. Sem ele a NF-e não é assinada, mas você pode enviar depois em Configurações.
                   </p>
                 </div>
               </label>
 
               {!certificateStorageReady && (
-                <p className="rounded-lg border border-amber-800/60 bg-amber-950/30 px-3 py-2 text-xs text-amber-200/90">
-                  O envio do certificado ainda não está disponível aqui. Pule esta etapa — você poderá configurá-lo depois no local adequado (por exemplo, nas configurações da empresa).
+                <p className="rounded-control border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-[13px] text-amber-900 dark:text-amber-200">
+                  O envio do certificado não está disponível agora. Conclua e envie depois em Configurações, na empresa.
                 </p>
               )}
 
               {addCert && certificateStorageReady && (
-                <div className="space-y-3 rounded-xl border border-slate-800 p-4">
+                <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-400">Arquivo .pfx ou .p12</span>
+                    <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Arquivo .pfx ou .p12</span>
                     <input
                       type="file"
                       accept=".pfx,.p12"
-                      className="mt-1 w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white"
+                      className="mt-1 w-full text-sm text-slate-700 dark:text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white"
                       onChange={(e) => setCertFile(e.target.files?.[0] ?? null)}
                     />
                   </label>
                   <label className="block">
-                    <span className="text-xs font-medium text-slate-400">Senha do certificado</span>
+                    <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">Senha do certificado</span>
                     <input
                       type="password"
                       autoComplete="new-password"
-                      className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-brand-500 focus:outline-none"
+                      className="mt-1 input"
                       value={certPassword}
                       onChange={(e) => setCertPassword(e.target.value)}
                     />
@@ -714,21 +708,21 @@ function OnboardingWizard({
           )}
 
           {error && (
-            <div className="rounded-lg border border-red-800/60 bg-red-950/40 px-3 py-2 text-sm text-red-200">
+            <div className="rounded-control border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/50 px-3 py-2 text-sm text-red-800 dark:text-red-200">
               {error}
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 px-6 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-700 px-6 py-4">
           <div className="flex flex-col gap-1">
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-slate-600 dark:text-slate-400">
               Etapa {step} de {TOTAL_STEPS}
             </span>
             <button
               type="button"
               onClick={() => onLogout()}
-              className="text-left text-xs text-slate-500 underline decoration-slate-600 hover:text-slate-300"
+              className="link text-left text-xs"
             >
               Sair da conta
             </button>
@@ -739,7 +733,7 @@ function OnboardingWizard({
                 type="button"
                 disabled={saving}
                 onClick={() => setStep((s) => s - 1)}
-                className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+                className="btn-secondary"
               >
                 Voltar
               </button>
@@ -749,7 +743,7 @@ function OnboardingWizard({
                 type="button"
                 disabled={saving}
                 onClick={goNext}
-                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-40"
+                className="btn-primary"
               >
                 Continuar
               </button>
@@ -758,7 +752,7 @@ function OnboardingWizard({
                 type="button"
                 disabled={saving}
                 onClick={submit}
-                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-40"
+                className="btn-primary"
               >
                 {saving ? 'Salvando…' : 'Concluir'}
               </button>

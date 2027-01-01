@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback } from 'react';
 import api from '../../services/api';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -5,17 +6,17 @@ import { PerfisPersonalizadosSection } from './PerfisPersonalizadosSection';
 
 type Role = 'admin' | 'manager' | 'user' | 'viewer';
 
-const ROLES: { role: Role; label: string; description: string; color: string }[] = [
-  { role: 'admin', label: 'Administrador', description: 'Acesso completo ao sistema, incluindo configurações, usuários e todas as funcionalidades.', color: 'violet' },
-  { role: 'manager', label: 'Gerente', description: 'Acesso a todos os módulos operacionais (Financeiro, Estoque, Faturamento, Cadastros). Não pode acessar configurações do sistema.', color: 'blue' },
-  { role: 'user', label: 'Usuário', description: 'Acesso aos módulos operacionais com permissão de criar e editar registros. Sem acesso a exclusão ou relatórios avançados.', color: 'slate' },
-  { role: 'viewer', label: 'Visualizador', description: 'Somente leitura. Pode visualizar todos os registros mas não pode criar, editar ou excluir.', color: 'slate' },
+const ROLES: { role: Role; label: string; description: string }[] = [
+  { role: 'admin', label: 'Administrador', description: 'Acesso completo ao sistema, incluindo configurações, usuários e todas as funcionalidades.' },
+  { role: 'manager', label: 'Gerente', description: 'Acesso a todos os módulos operacionais (CRM, Vendas, Compras, Estoque, Financeiro e Cadastros). Não pode acessar configurações do sistema.' },
+  { role: 'user', label: 'Usuário', description: 'Acesso aos módulos operacionais com permissão de criar e editar registros. Sem acesso a exclusão ou relatórios avançados.' },
+  { role: 'viewer', label: 'Visualizador', description: 'Somente leitura. Pode visualizar todos os registros mas não pode criar, editar ou excluir.' },
 ];
 
 const MODULOS = [
   { id: 'cadastros', label: 'Cadastros', desc: 'Pessoas, Produtos, Serviços' },
   { id: 'financeiro', label: 'Financeiro', desc: 'Contas a pagar, contas a receber, dashboard' },
-  { id: 'faturamento', label: 'Faturamento', desc: 'Cotações, NF-e, NFS-e' },
+  { id: 'faturamento', label: 'CRM, Vendas e Compras', desc: 'Funil, cotações, pedidos, notas emitidas e de entrada' },
   { id: 'estoque', label: 'Estoque', desc: 'Posição, movimentações, transferências, locais' },
   { id: 'configuracoes', label: 'Configurações', desc: 'Usuários, empresas, filiais, permissões' },
 ];
@@ -42,12 +43,6 @@ const PERM_MAP: Record<Role, Record<string, { ver: boolean; editar: boolean }>> 
       m.id === 'configuracoes' ? { ver: false, editar: false } : { ver: true, editar: false },
     ])
   ),
-};
-
-const COLOR = {
-  violet: { badge: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300', ring: 'ring-violet-300 dark:ring-violet-700', header: 'bg-violet-50 dark:bg-violet-950/30' },
-  blue: { badge: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300', ring: 'ring-blue-300 dark:ring-blue-700', header: 'bg-blue-50 dark:bg-blue-950/30' },
-  slate: { badge: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300', ring: 'ring-slate-200 dark:ring-slate-700', header: 'bg-slate-50 dark:bg-slate-800/50' },
 };
 
 interface Usuario {
@@ -117,7 +112,7 @@ export function PermissoesPage() {
   return (
     <div className="space-y-8 max-w-4xl">
       <div>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Permissões</h1>
+        <h1 className="titulo-pagina">Permissões</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Perfis de acesso e o que cada um pode fazer no sistema</p>
       </div>
 
@@ -156,20 +151,19 @@ export function PermissoesPage() {
       )}
 
       <div className="space-y-4">
-        {ROLES.map(({ role, label, description, color }) => {
-          const c = COLOR[color as keyof typeof COLOR];
+        {ROLES.map(({ role, label, description }) => {
           const roleUsers = usersWithRole(role);
           const isOpen = showUsers === role;
           const perms = PERM_MAP[role];
 
           return (
-            <div key={role} className={`bg-white dark:bg-slate-900 border rounded-xl overflow-hidden ring-1 ${c.ring}`}>
-              <div className={`px-5 py-4 ${c.header}`}>
+            <div key={role} className="card overflow-hidden">
+              <div className="px-5 py-4">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${c.badge}`}>{label}</span>
+                    <h2 className="titulo-bloco">{label}</h2>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      {loading ? '...' : `${roleUsers.length} usuário(s)`}
+                      {loading ? '...' : plural(roleUsers.length, 'usuário')}
                     </span>
                   </div>
                   {roleUsers.length > 0 && (
@@ -185,9 +179,9 @@ export function PermissoesPage() {
                 <table className="w-full text-xs">
                   <thead>
                     <tr>
-                      <th className="text-left text-slate-400 dark:text-slate-500 font-semibold uppercase tracking-wide pb-2 w-40">Módulo</th>
+                      <th className="text-left text-slate-500 dark:text-slate-400 font-medium pb-2 w-40">Módulo</th>
                       {['Visualizar', 'Criar/Editar'].map(h => (
-                        <th key={h} className="text-center text-slate-400 dark:text-slate-500 font-semibold uppercase tracking-wide pb-2 w-24">{h}</th>
+                        <th key={h} className="text-center text-slate-500 dark:text-slate-400 font-medium pb-2 w-24">{h}</th>
                       ))}
                     </tr>
                   </thead>
@@ -196,7 +190,7 @@ export function PermissoesPage() {
                       <tr key={m.id}>
                         <td className="py-1.5 pr-4">
                           <p className="font-medium text-slate-700 dark:text-slate-300">{m.label}</p>
-                          <p className="text-slate-400 dark:text-slate-500">{m.desc}</p>
+                          <p className="text-slate-500 dark:text-slate-400">{m.desc}</p>
                         </td>
                         <td className="text-center py-1.5">
                           {perms[m.id]?.ver
@@ -216,21 +210,21 @@ export function PermissoesPage() {
 
               {isOpen && roleUsers.length > 0 && (
                 <div className="border-t border-slate-100 dark:border-slate-800 px-5 py-3">
-                  <p className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide mb-2">Usuários com este perfil</p>
+                  <h2 className="titulo-bloco mb-2">Usuários com este perfil</h2>
                   <div className="space-y-1.5">
                     {roleUsers.map(u => (
                       <div key={u.id} className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs font-bold">
+                          <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs font-semibold">
                             {u.nome.charAt(0).toUpperCase()}
                           </div>
                           <span className="text-sm text-slate-700 dark:text-slate-300">{u.nome}</span>
-                          <span className="text-xs text-slate-400 dark:text-slate-500">{u.email}</span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">{u.email}</span>
                         </div>
                         <select
                           value={u.role}
                           onChange={e => setChangingRole({ userId: u.id, newRole: e.target.value as Role })}
-                          className="text-xs border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                          className="input h-8 px-2 w-auto text-xs"
                         >
                           {ROLES.map(r => <option key={r.role} value={r.role}>{r.label}</option>)}
                         </select>
@@ -252,15 +246,15 @@ export function PermissoesPage() {
 
       {/* Confirm role change */}
       {changingRole && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-sm space-y-4">
-            <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Alterar perfil?</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-sm space-y-4">
+            <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Alterar perfil?</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               O usuário receberá o perfil de <strong>{ROLES.find(r => r.role === changingRole.newRole)?.label}</strong> imediatamente.
             </p>
             <div className="flex gap-3">
-              <button onClick={() => setChangingRole(null)} className="flex-1 px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">Cancelar</button>
-              <button onClick={applyRoleChange} disabled={saving} className="flex-1 px-4 py-2 text-sm bg-brand-600 hover:bg-brand-700 text-white font-medium rounded-lg transition-colors disabled:opacity-50">{saving ? 'Salvando...' : 'Confirmar'}</button>
+              <button onClick={() => setChangingRole(null)} className="btn-secondary flex-1">Cancelar</button>
+              <button onClick={applyRoleChange} disabled={saving} className="btn-primary flex-1">{saving ? 'Salvando...' : 'Confirmar'}</button>
             </div>
           </div>
         </div>

@@ -42,7 +42,7 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', f
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/60 dark:bg-slate-950/70 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-slate-950/50"
         onClick={onClose}
       />
 
@@ -50,7 +50,7 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', f
       <div className="flex min-h-full items-end justify-center p-4 text-center sm:items-center">
         <div
           className={`
-            relative transform overflow-hidden rounded-xl text-left shadow-pop transition-all
+            relative overflow-hidden rounded-2xl text-left shadow-pop
             bg-white dark:bg-slate-900
             border border-slate-200 dark:border-slate-800
             w-full ${sizeClasses[size]}
@@ -58,13 +58,13 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', f
         >
           {/* Header */}
           {title && (
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4">
-              <h3
-                className="text-base font-semibold text-slate-900 dark:text-slate-100 font-display"
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700/70 px-4 sm:px-6 py-3.5">
+              <h2
+                className="text-base font-semibold text-slate-900 dark:text-slate-100"
                 id="modal-title"
               >
                 {title}
-              </h3>
+              </h2>
               <button
                 onClick={onClose}
                 aria-label="Fechar"
@@ -84,7 +84,7 @@ export default function Modal({ isOpen, onClose, title, children, size = 'md', f
 
           {/* Footer */}
           {footer && (
-            <div className="border-t border-slate-100 dark:border-slate-800 px-4 sm:px-6 py-4 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+            <div className="border-t border-slate-200 dark:border-slate-700/70 px-4 sm:px-6 py-3.5 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
               {footer}
             </div>
           )}

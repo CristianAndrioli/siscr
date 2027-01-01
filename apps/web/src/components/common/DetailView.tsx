@@ -25,7 +25,7 @@ interface DetailViewProps {
 }
 
 /**
- * Componente para exibir detalhes de um registro com abas estilo Salesforce
+ * Componente para exibir detalhes de um registro com abas
  * Aba "Detalhamento" mostra os campos do objeto
  * Aba "Relacionados" mostra os objetos relacionados
  */
@@ -61,7 +61,7 @@ export default function DetailView({
                   {error}
                 </div>
               )}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
+              <dl className="folha sm:grid-cols-2 xl:grid-cols-3">
                 {fields.map((field) => {
                   const value = data[field.key];
                   const displayValue: ReactNode = field.render
@@ -70,15 +70,13 @@ export default function DetailView({
                       ? '—'
                       : String(value);
                   return (
-                    <div key={field.key} className="border-b border-slate-100 dark:border-slate-800 pb-2.5">
-                      <label className="block text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                        {field.label}
-                      </label>
-                      <p className="mt-1 text-sm text-slate-900 dark:text-slate-100">{displayValue}</p>
+                    <div key={field.key} className="celula">
+                      <dt className="rotulo">{field.label}</dt>
+                      <dd className="mt-0.5 text-sm text-slate-900 dark:text-slate-100 break-words">{displayValue}</dd>
                     </div>
                   );
                 })}
-              </div>
+              </dl>
             </div>
           ),
         },
@@ -93,12 +91,12 @@ export default function DetailView({
   }
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card">
+    <div>
       {/* Cabeçalho */}
-      <div className="px-5 lg:px-8 pt-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+      <div className="pb-3">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl lg:text-2xl font-bold font-display text-slate-900 dark:text-slate-100">{title}</h1>
+            <h1 className="titulo-pagina">{title}</h1>
             {subtitle && (
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
             )}
@@ -112,7 +110,7 @@ export default function DetailView({
                 </Button>
               )}
               {onDelete && (
-                <Button variant="danger" onClick={onDelete}>
+                <Button variant="ghost" onClick={onDelete} className="text-red-700 dark:text-red-300">
                   Excluir
                 </Button>
               )}
@@ -127,7 +125,7 @@ export default function DetailView({
       </div>
 
       {/* Abas */}
-      <div className="px-5 lg:px-8 py-5">
+      <div>
         <Tabs tabs={generatedTabs} defaultTab="detalhamento" />
       </div>
     </div>

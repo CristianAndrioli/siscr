@@ -32,7 +32,7 @@ const CR_STATUS: Record<string, { label: string; className: string }> = {
   },
   parcialmente_pago: {
     label: 'Parcial',
-    className: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+    className: 'bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-300',
   },
   pago: {
     label: 'Pago',
@@ -85,7 +85,7 @@ export function NotaFinanceiroTab({
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <h3 className="titulo-bloco">
             Contas a receber
           </h3>
           {contasReceber.length > 0 && (
@@ -131,7 +131,7 @@ export function NotaFinanceiroTab({
                           {fmtBRL(cr.valor)}
                         </p>
                         <span
-                          className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.className}`}
+                          className={`inline-flex px-1.5 py-0.5 rounded text-xs font-medium ${st.className}`}
                         >
                           {st.label}
                         </span>
@@ -146,7 +146,7 @@ export function NotaFinanceiroTab({
       </section>
 
       <section className="space-y-3">
-        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <h3 className="titulo-bloco">
           Lançamentos contábeis
         </h3>
         {lancamentos.length === 0 ? (
@@ -170,7 +170,7 @@ export function NotaFinanceiroTab({
                   </div>
                   <div className="text-right shrink-0 space-y-1">
                     <p className="text-xs text-slate-500">{fmtDate(lc.data_lancamento)}</p>
-                    <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="inline-flex px-1.5 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {lc.status}
                     </span>
                   </div>

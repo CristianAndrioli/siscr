@@ -18,19 +18,19 @@ const GRID_ID = 'produtos-list';
 
 const COLUMNS: SmartColumn<Produto>[] = [
   { key: 'codigo', label: 'Cód.', width: 75, required: true, align: 'center',
-    render: v => <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">{v != null && v !== '' ? String(v) : '—'}</span> },
+    render: v => <span className="tabular-nums text-xs font-semibold text-slate-500 dark:text-slate-400">{v != null && v !== '' ? String(v) : '—'}</span> },
   { key: 'descricao', label: 'Descrição', width: 260, required: true,
     render: (v, row) => (
       <div>
         <div className="font-medium text-slate-800 dark:text-slate-100">{String(v ?? '—')}</div>
-        {row.sku && <div className="text-xs text-slate-400 dark:text-slate-500 font-mono mt-0.5">SKU: {String(row.sku)}</div>}
+        {row.sku && <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">SKU: {String(row.sku)}</div>}
       </div>
     ) },
   { key: 'unidade', label: 'Unid.', width: 80 },
-  { key: 'preco_venda', label: 'Preço Venda', width: 120, align: 'right',
+  { key: 'preco_venda', label: 'Preço venda', width: 120, align: 'right',
     render: v => <span className="tabular-nums">{v != null ? fmtBRL(Number(v)) : '—'}</span> },
   { key: 'ativo', label: 'Ativo', width: 70, align: 'center', filterable: false,
-    render: v => <span className={`inline-block w-2 h-2 rounded-full ${v ? 'bg-green-500' : 'bg-slate-300'}`} /> },
+    render: v => <span className={`inline-block w-2 h-2 rounded-full ${v ? 'bg-emerald-500' : 'bg-slate-300'}`} /> },
 ];
 
 export function ProdutosList() {
@@ -78,7 +78,7 @@ export function ProdutosList() {
       await load();
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao excluir produto.');
-      reportError(msg, err, 'Cadastro de Produto');
+      reportError(msg, err, 'Cadastro de produto');
       setError(msg);
     }
   };
@@ -102,9 +102,9 @@ export function ProdutosList() {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Buscar por código, SKU ou descrição..."
-          className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="input flex-1"
         />
-        <button type="submit" className="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+        <button type="submit" className="btn-secondary">
           Buscar
         </button>
       </form>
@@ -122,7 +122,7 @@ export function ProdutosList() {
         emptyMessage="Nenhum produto cadastrado."
         onRowClick={p => navigate(`/cadastros/produtos/${p.id}`)}
         onCreate={() => navigate('/cadastros/produtos/novo')}
-        createLabel="Novo Produto"
+        createLabel="Novo produto"
         actions={p => (
           <GridDeleteBtn onClick={e => { e.stopPropagation(); handleDelete(String(p.id), String(p.descricao)); }} />
         )}

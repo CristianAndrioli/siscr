@@ -17,13 +17,13 @@ export default function ErrorMessage({
   const typeClasses = {
     error: 'bg-red-50 border-red-200 text-red-800 dark:bg-red-950/50 dark:border-red-900 dark:text-red-200',
     warning: 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/50 dark:border-amber-900 dark:text-amber-200',
-    info: 'bg-sky-50 border-sky-200 text-sky-800 dark:bg-sky-950/50 dark:border-sky-900 dark:text-sky-200',
+    info: 'bg-brand-50 border-brand-200 text-brand-800 dark:bg-brand-950/50 dark:border-brand-900 dark:text-brand-200',
   };
 
   const iconColors = {
     error: 'text-red-500',
     warning: 'text-amber-500',
-    info: 'text-sky-500',
+    info: 'text-brand-500',
   };
 
   const icons = {

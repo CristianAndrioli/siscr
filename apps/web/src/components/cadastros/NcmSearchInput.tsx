@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ncmCatalogService, type NcmItemRow } from '../../services/faturamentoService';
 
 const INPUT_CLS =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 
 function onlyNcmDigits(s: string) {
   return s.replace(/\D/g, '').slice(0, 8);
@@ -89,7 +89,7 @@ export function NcmSearchInput({ value, onChange, disabled }: Props) {
           placeholder="00000000"
           maxLength={8}
           disabled={disabled}
-          className={`${INPUT_CLS} font-mono sm:max-w-[9rem]`}
+          className={`${INPUT_CLS} tabular-nums sm:max-w-[9rem]`}
         />
         <div className="relative flex-1 min-w-0">
           <input
@@ -106,12 +106,12 @@ export function NcmSearchInput({ value, onChange, disabled }: Props) {
             autoComplete="off"
           />
           {open && (query.trim().length >= 2 || loading) && (
-            <div className="absolute z-40 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg">
+            <div className="absolute z-40 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-pop">
               {loading && (
                 <div className="px-3 py-2 text-xs text-slate-500">A pesquisar…</div>
               )}
               {!loading && rows.length === 0 && query.trim().length >= 2 && (
-                <div className="px-3 py-2 text-xs text-slate-500">Nenhum resultado. Ajuste o termo ou sincronize a tabela NCM em Faturamento.</div>
+                <div className="px-3 py-2 text-xs text-slate-500">Nenhum resultado. Ajuste o termo ou sincronize a tabela NCM em Cadastros.</div>
               )}
               {!loading &&
                 rows.map((r) => (
@@ -122,7 +122,7 @@ export function NcmSearchInput({ value, onChange, disabled }: Props) {
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(r)}
                   >
-                    <span className="font-mono text-xs font-semibold text-brand-600 dark:text-brand-400">
+                    <span className="tabular-nums text-xs font-semibold text-brand-600 dark:text-brand-400">
                       {onlyNcmDigits(r.codigo).length === 8 ? onlyNcmDigits(r.codigo) : (
                         <>
                           {r.codigo} <span className="font-sans font-normal text-slate-500">· grupo — clique para ver os códigos</span>
@@ -130,7 +130,7 @@ export function NcmSearchInput({ value, onChange, disabled }: Props) {
                       )}
                     </span>
                     <span className="text-xs text-slate-700 dark:text-slate-200 line-clamp-2">{r.descricao}</span>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-xs text-slate-400">
                       Vig. {r.vigenciaInicioBr} a {r.vigenciaFimBr}
                     </span>
                   </button>

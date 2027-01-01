@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import PageContainer from '../../components/common/PageContainer';
 import Button from '../../components/common/Button';
 import Alert from '../../components/common/Alert';
@@ -9,6 +9,7 @@ import { authService } from '../../services/auth';
 import { permissoesApi } from '../../services/permissoesApi';
 import { usePermissions } from '../../hooks/usePermissions';
 import { formatApiError } from '../../utils/helpers';
+import Voltar from '../../components/common/Voltar';
 
 type Role = 'admin' | 'manager' | 'user' | 'viewer';
 
@@ -137,14 +138,9 @@ export default function UsuarioFormPage() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to="/configuracoes/usuarios"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar aos usuários
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
-          {isNew ? 'Novo Usuário' : 'Editar Usuário'}
+        <Voltar to="/configuracoes/usuarios">Usuários</Voltar>
+        <h1 className="titulo-pagina">
+          {isNew ? 'Novo usuário' : 'Editar usuário'}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Defina acesso e perfil no sistema.
@@ -153,7 +149,7 @@ export default function UsuarioFormPage() {
 
       {formError && <Alert type="error" message={formError} onClose={() => setFormError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+      <div className="card p-5 sm:p-6 space-y-4">
         {(
           [
             ['Nome completo', 'nome', 'text', true],
@@ -168,7 +164,7 @@ export default function UsuarioFormPage() {
               type={type}
               value={form[field]}
               onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.value }))}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="input"
             />
           </div>
         ))}
@@ -187,7 +183,7 @@ export default function UsuarioFormPage() {
                 customRoleId: r === 'admin' ? '' : f.customRoleId,
               }));
             }}
-            className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="input"
           >
             {Object.entries(ROLE_LABEL).map(([k, v]) => (
               <option key={k} value={k}>
@@ -195,7 +191,7 @@ export default function UsuarioFormPage() {
               </option>
             ))}
           </select>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {form.role === 'admin'
               ? 'Acesso total ao sistema (não combina com perfil personalizado)'
               : form.role === 'manager'
@@ -214,7 +210,7 @@ export default function UsuarioFormPage() {
             <select
               value={form.customRoleId}
               onChange={(e) => setForm((f) => ({ ...f, customRoleId: e.target.value }))}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="input"
             >
               <option value="">Nenhum — usar permissões padrão do perfil acima</option>
               {perfis.map((p) => (
@@ -223,7 +219,7 @@ export default function UsuarioFormPage() {
                 </option>
               ))}
             </select>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Quando definido, as permissões por módulo deste perfil substituem o padrão do
               Gerente/Usuário/Visualizador.
             </p>
@@ -240,9 +236,9 @@ export default function UsuarioFormPage() {
               value={form.senha}
               onChange={(e) => setForm((f) => ({ ...f, senha: e.target.value }))}
               placeholder="Mínimo 6 caracteres"
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              className="input"
             />
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               O usuário poderá alterar a senha no perfil após o primeiro acesso.
             </p>
           </div>
@@ -274,7 +270,7 @@ export default function UsuarioFormPage() {
             Cancelar
           </Button>
           <Button variant="primary" onClick={handleSave} loading={saving}>
-            {isNew ? 'Criar Usuário' : 'Salvar'}
+            {isNew ? 'Criar usuário' : 'Salvar'}
           </Button>
         </div>
       </div>

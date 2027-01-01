@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import Button from '../../components/common/Button'
 import Input from '../../components/common/Input'
 import Select from '../../components/common/Select'
 import Alert from '../../components/common/Alert'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
+import Voltar from '../../components/common/Voltar'
 import {
   conexoesService,
   type Conexao,
@@ -194,30 +195,25 @@ export default function ConexaoFormPage() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
-        <Link
-          to="/configuracoes/conexoes"
-          className="text-xs font-medium text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400"
-        >
-          ← Conexões
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display mt-1">
+        <Voltar to="/configuracoes/conexoes">Conexões</Voltar>
+        <h1 className="titulo-pagina mt-1">
           {editing ? `Editar — ${editing.nome}` : 'Nova conexão'}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Credencial usada pelas integrações do tenant (contabilidade, SEFAZ).
+          Credencial usada pelas integrações da empresa (contabilidade, Sefaz).
         </p>
       </div>
 
       {form.tipo === 'sefaz_dfe' && (
-        <div className="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/40 px-4 py-3 text-sm text-sky-900 dark:text-sky-200 space-y-2">
+        <div className="rounded-xl border border-brand-200 dark:border-brand-900 bg-brand-50 dark:bg-brand-950/40 px-4 py-3 text-sm text-brand-900 dark:text-brand-200 space-y-2">
           <p className="font-semibold">Ponte SEFAZ (mTLS)</p>
-          <ul className="text-xs list-disc pl-4 space-y-1 text-sky-800 dark:text-sky-300">
+          <ul className="text-xs list-disc pl-4 space-y-1 text-brand-800 dark:text-brand-300">
             <li>
               Opcional: sem esta conexão o SISCR usa a ponte da plataforma. Cadastre só para usar uma ponte
               própria.
             </li>
             <li>
-              Nome obrigatório: <code className="font-mono bg-sky-100 dark:bg-sky-900/50 px-1 rounded">sefaz-dfe</code>
+              Nome obrigatório: <code className="font-mono bg-brand-100 dark:bg-brand-900/50 px-1 rounded">sefaz-dfe</code>
             </li>
             <li>
               URL base = endpoint público da ponte (apps/sefaz-bridge), <strong>não</strong>{' '}
@@ -238,7 +234,7 @@ export default function ConexaoFormPage() {
       {success && <Alert type="success" message={success} onClose={() => setSuccess('')} />}
       {formError && <Alert type="error" message={formError} onClose={() => setFormError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+      <div className="card p-5 sm:p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
             label="Nome (identificador)"

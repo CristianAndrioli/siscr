@@ -1,3 +1,4 @@
+import Voltar from '../../components/common/Voltar';
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { pessoasService, type Pessoa, type PessoaForm, type PessoaCadastroTipo } from '../../services/cadastros/pessoas';
@@ -11,7 +12,7 @@ const TIPO_CADASTRO_OPTS = [
   { value: 'cliente', label: 'Cliente' },
   { value: 'fornecedor', label: 'Fornecedor' },
   { value: 'vendedor', label: 'Vendedor' },
-  { value: 'funcionario', label: 'Funcionário / Operador' },
+  { value: 'funcionario', label: 'Funcionário / operador' },
   { value: 'transportadora', label: 'Transportadora' },
 ];
 
@@ -24,8 +25,8 @@ const TIPO_OPERADOR_OPTS = [
 ];
 
 const TIPO_OPTS = [
-  { value: 'PF', label: 'Pessoa Física' },
-  { value: 'PJ', label: 'Pessoa Jurídica' },
+  { value: 'PF', label: 'Pessoa física' },
+  { value: 'PJ', label: 'Pessoa jurídica' },
 ];
 
 const LIST_ROUTE_BY_TIPO: Record<PessoaCadastroTipo, string> = {
@@ -41,7 +42,7 @@ const LIST_LABEL_BY_TIPO: Record<PessoaCadastroTipo, string> = {
   fornecedor: 'Fornecedores',
   vendedor: 'Vendedores',
   transportadora: 'Transportadoras',
-  funcionario: 'Funcionários / Operadores',
+  funcionario: 'Funcionários / operadores',
 };
 
 const IND_IE_LABEL: Record<string, string> = {
@@ -78,7 +79,7 @@ const EMPTY: PessoaForm = {
 };
 
 const INPUT_CLS =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 
 export function PessoasDetail() {
   const { id } = useParams<{ id: string }>();
@@ -180,7 +181,7 @@ export function PessoasDetail() {
       }
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao salvar pessoa. Verifique os dados e tente novamente.');
-      reportError(msg, err, 'Cadastro de Pessoa');
+      reportError(msg, err, 'Cadastro de pessoa');
       setError(msg);
     } finally {
       setSaving(false);
@@ -194,7 +195,7 @@ export function PessoasDetail() {
       navigate(backTo);
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao excluir pessoa.');
-      reportError(msg, err, 'Cadastro de Pessoa');
+      reportError(msg, err, 'Cadastro de pessoa');
       setError(msg);
     }
   };
@@ -213,28 +214,20 @@ export function PessoasDetail() {
   const hasAddress = record && (record.cep || record.logradouro || record.cidade);
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       {/* Cabeçalho */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <button
-            onClick={() => navigate(backTo)}
-            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            {backLabel}
-          </button>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-            {isNew ? 'Nova Pessoa' : (record?.nome ?? 'Detalhe')}
+          <Voltar to={backTo}>{backLabel}</Voltar>
+                    <h1 className="titulo-pagina">
+            {isNew ? 'Nova pessoa' : (record?.nome ?? 'Detalhe')}
           </h1>
         </div>
         {!isNew && !isEditing && (
           <div className="flex gap-2">
             <button
               onClick={() => setIsEditing(true)}
-              className="flex items-center gap-1.5 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="btn-secondary"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
@@ -243,7 +236,7 @@ export function PessoasDetail() {
             </button>
             <button
               onClick={handleDelete}
-              className="flex items-center gap-1.5 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="btn-danger-outline"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
@@ -263,18 +256,18 @@ export function PessoasDetail() {
       {/* Modo visualização */}
       {!isNew && !isEditing && record && (
         <div className="space-y-4">
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
+          <div className="card p-6">
             {record.codigo && (
               <div className="mb-4">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs font-mono font-semibold">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs tabular-nums font-semibold">
                   # {record.codigo}
                 </span>
               </div>
             )}
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">Dados Gerais</p>
+            <h2 className="titulo-bloco mb-4">Dados gerais</h2>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
               {[
-                { label: 'Tipo', value: record.tipo === 'PF' ? 'Pessoa Física' : 'Pessoa Jurídica' },
+                { label: 'Tipo', value: record.tipo === 'PF' ? 'Pessoa física' : 'Pessoa jurídica' },
                 { label: 'Categoria', value: TIPO_CADASTRO_OPTS.find(o => o.value === record.tipo_cadastro)?.label ?? record.tipo_cadastro },
                 { label: 'Nome', value: record.nome },
                 { label: 'CPF/CNPJ', value: formatCPFCNPJ(record.cpf_cnpj) || '—' },
@@ -282,7 +275,7 @@ export function PessoasDetail() {
                 { label: 'Telefone', value: formatPhone(record.telefone) || '—' },
               ].map(({ label, value }) => (
                 <div key={label}>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">{label}</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{value}</dd>
                 </div>
               ))}
@@ -290,15 +283,15 @@ export function PessoasDetail() {
           </div>
 
           {record.tipo_cadastro === 'vendedor' && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">Detalhes do vendedor</p>
+            <div className="card p-6">
+              <h2 className="titulo-bloco mb-4">Detalhes do vendedor</h2>
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Comissão</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Comissão</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.comissao_percentual != null ? `${record.comissao_percentual}%` : '—'}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Meta mensal</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Meta mensal</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.meta_mensal != null ? record.meta_mensal : '—'}</dd>
                 </div>
               </dl>
@@ -306,81 +299,81 @@ export function PessoasDetail() {
           )}
 
           {record.tipo_cadastro === 'funcionario' && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">Detalhes do funcionário / operador</p>
+            <div className="card p-6">
+              <h2 className="titulo-bloco mb-4">Detalhes do funcionário / operador</h2>
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Matrícula</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Matrícula</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.matricula || '—'}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Função</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Função</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{TIPO_OPERADOR_OPTS.find(o => o.value === record.tipo_operador)?.label ?? record.tipo_operador ?? '—'}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">CNH</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">CNH</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">
                     {record.cnh_numero ? `${record.cnh_numero} · Cat. ${record.cnh_categoria ?? '—'}` : '—'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">CNH — validade</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">CNH — validade</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.cnh_validade || '—'}</dd>
                 </div>
               </dl>
             </div>
           )}
 
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">Endereço</p>
+          <div className="card p-6">
+            <h2 className="titulo-bloco mb-4">Endereço</h2>
             {hasAddress ? (
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">CEP</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">CEP</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{formatCEP(record.cep) || '—'}</dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Logradouro</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Logradouro</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">
                     {[record.logradouro, record.numero, record.complemento].filter(Boolean).join(', ') || '—'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Bairro</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Bairro</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.bairro ?? '—'}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Cidade / UF</dt>
+                  <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Cidade / UF</dt>
                   <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">
                     {[record.cidade, record.uf].filter(Boolean).join(' — ') || '—'}
                   </dd>
                 </div>
               </dl>
             ) : (
-              <p className="text-sm text-slate-400 dark:text-slate-500">Endereço não informado.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Endereço não informado.</p>
             )}
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">Fiscal (NF-e)</p>
+          <div className="card p-6">
+            <h2 className="titulo-bloco mb-4">Fiscal (NF-e)</h2>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
               <div>
-                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Inscrição estadual</dt>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Inscrição estadual</dt>
                 <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.inscricao_estadual ?? '—'}</dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Indicador IE</dt>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Indicador IE</dt>
                 <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">
                   {IND_IE_LABEL[record.ind_ie_dest ?? '9'] ?? record.ind_ie_dest ?? '—'}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Cód. município (IBGE)</dt>
-                <dd className="mt-1 text-sm font-mono text-slate-800 dark:text-slate-100">{record.codigo_municipio ?? '—'}</dd>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Cód. município (IBGE)</dt>
+                <dd className="mt-1 text-sm tabular-nums text-slate-800 dark:text-slate-100">{record.codigo_municipio ?? '—'}</dd>
               </div>
               <div>
-                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Cód. país</dt>
-                <dd className="mt-1 text-sm font-mono text-slate-800 dark:text-slate-100">{record.codigo_pais ?? '1058'}</dd>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Cód. país</dt>
+                <dd className="mt-1 text-sm tabular-nums text-slate-800 dark:text-slate-100">{record.codigo_pais ?? '1058'}</dd>
               </div>
             </dl>
           </div>
@@ -391,8 +384,8 @@ export function PessoasDetail() {
       {(isNew || isEditing) && (
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Dados Gerais */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-5">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Dados Gerais</p>
+          <div className="card p-6 space-y-5">
+            <h2 className="titulo-bloco">Dados gerais</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -460,8 +453,8 @@ export function PessoasDetail() {
 
           {/* Detalhes do papel — vendedor ou funcionário/operador */}
           {form.tipoCadastro === 'vendedor' && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-5">
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Detalhes do vendedor</p>
+            <div className="card p-6 space-y-5">
+              <h2 className="titulo-bloco">Detalhes do vendedor</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Comissão (%)</label>
@@ -488,8 +481,8 @@ export function PessoasDetail() {
           )}
 
           {form.tipoCadastro === 'funcionario' && (
-            <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-5">
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Detalhes do funcionário / operador</p>
+            <div className="card p-6 space-y-5">
+              <h2 className="titulo-bloco">Detalhes do funcionário / operador</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Matrícula</label>
@@ -541,8 +534,8 @@ export function PessoasDetail() {
           )}
 
           {/* Endereço */}
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-5">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Endereço</p>
+          <div className="card p-6 space-y-5">
+            <h2 className="titulo-bloco">Endereço</h2>
             <div className="grid grid-cols-1 sm:grid-cols-6 gap-5">
               {/* CEP */}
               <div className="sm:col-span-2">
@@ -643,8 +636,8 @@ export function PessoasDetail() {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-5">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Fiscal (NF-e)</p>
+          <div className="card p-6 space-y-5">
+            <h2 className="titulo-bloco">Fiscal (NF-e)</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 -mt-2">
               Usado como destinatário na nota. Código do município: 7 dígitos IBGE.
             </p>
@@ -679,7 +672,7 @@ export function PessoasDetail() {
                   onChange={e => set('codigoMunicipio', e.target.value.replace(/\D/g, '').slice(0, 7))}
                   maxLength={7}
                   placeholder="3550308"
-                  className={`${INPUT_CLS} font-mono`}
+                  className={`${INPUT_CLS} tabular-nums`}
                 />
               </div>
               <div>
@@ -690,7 +683,7 @@ export function PessoasDetail() {
                   onChange={e => set('codigoPais', e.target.value.replace(/\D/g, '').slice(0, 4))}
                   maxLength={4}
                   placeholder="1058"
-                  className={`${INPUT_CLS} font-mono`}
+                  className={`${INPUT_CLS} tabular-nums`}
                 />
               </div>
             </div>
@@ -700,14 +693,14 @@ export function PessoasDetail() {
             <button
               type="button"
               onClick={() => isNew ? navigate(backTo) : setIsEditing(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              className="btn-secondary"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 disabled:bg-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors"
+              className="btn-primary"
             >
               {saving ? 'Salvando...' : 'Salvar'}
             </button>

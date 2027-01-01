@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -7,6 +8,7 @@ import {
   type ReguaPerfil,
 } from '../../services/financeiro';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
+import Voltar from '../../components/common/Voltar';
 
 const PERFIL_OPTIONS: { value: ReguaPerfil; label: string }[] = [
   { value: 'geral', label: 'Geral' },
@@ -42,9 +44,9 @@ const EMPTY_FORM: ReguaCobrancaForm = {
 };
 
 function offsetLabel(d: number): string {
-  if (d < 0) return `${Math.abs(d)} dia(s) antes do vencimento`;
+  if (d < 0) return `${plural(Math.abs(d), 'dia')} antes do vencimento`;
   if (d === 0) return 'No dia do vencimento';
-  return `${d} dia(s) após o vencimento`;
+  return `${plural(d, 'dia')} após o vencimento`;
 }
 
 function canalIcon(canal: ReguaCobrancaFormEtapa['canal']) {
@@ -188,20 +190,11 @@ export default function ReguaCobrancaDetail() {
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate('/financeiro/regua-cobranca')}
-            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            Régua de cobrança
-          </button>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
+          <Voltar to="/financeiro/regua-cobranca">Régua de cobrança</Voltar>
+          <h1 className="titulo-pagina">
             {isNew ? 'Nova régua' : form.nome || 'Editar régua'}
           </h1>
         </div>
@@ -223,8 +216,8 @@ export default function ReguaCobrancaDetail() {
       )}
 
       <form onSubmit={handleSubmit} className="space-y-8">
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Identificação</p>
+        <div className="card p-6 space-y-4">
+          <h2 className="titulo-bloco">Identificação</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nome</label>
@@ -232,7 +225,7 @@ export default function ReguaCobrancaDetail() {
                 required
                 value={form.nome}
                 onChange={(e) => setField('nome', e.target.value)}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="input"
                 placeholder="Ex.: Novos clientes — lembrete suave"
               />
             </div>
@@ -241,7 +234,7 @@ export default function ReguaCobrancaDetail() {
               <select
                 value={form.perfil}
                 onChange={(e) => setField('perfil', e.target.value as ReguaPerfil)}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="input"
               >
                 {PERFIL_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -267,7 +260,7 @@ export default function ReguaCobrancaDetail() {
                   onChange={(e) => setField('ehPadrao', e.target.checked)}
                   className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                 />
-                Usar como régua padrão do tenant
+                Usar como régua padrão da empresa
               </label>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Títulos sem régua específica podem usar a marcada como padrão quando houver automação.
@@ -279,19 +272,19 @@ export default function ReguaCobrancaDetail() {
                 value={form.descricao}
                 onChange={(e) => setField('descricao', e.target.value)}
                 rows={2}
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+                className="input h-auto py-2"
                 placeholder="Objetivo desta régua..."
               />
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+        <div className="card p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Etapas</p>
+              <h2 className="titulo-bloco">Etapas</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                Número negativo = antes do vencimento; zero = no dia; positivo = após o vencimento.
+                Use número negativo para avisar antes do vencimento, zero para o dia e positivo para depois.
               </p>
             </div>
             <button
@@ -299,7 +292,7 @@ export default function ReguaCobrancaDetail() {
               onClick={addEtapa}
               className="text-sm font-medium text-brand-600 dark:text-brand-400 hover:underline"
             >
-              + Adicionar etapa
+              Adicionar etapa
             </button>
           </div>
 
@@ -323,14 +316,14 @@ export default function ReguaCobrancaDetail() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Offset (dias)</label>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Dias</label>
                     <input
                       type="number"
                       value={row.offsetDias}
                       onChange={(e) => updateEtapa(index, { offsetDias: Number(e.target.value) })}
-                      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+                      className="input"
                     />
-                    <p className="text-[11px] text-slate-500 mt-1">{offsetLabel(row.offsetDias)}</p>
+                    <p className="text-xs text-slate-500 mt-1">{offsetLabel(row.offsetDias)}</p>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Canal</label>
@@ -339,7 +332,7 @@ export default function ReguaCobrancaDetail() {
                       onChange={(e) =>
                         updateEtapa(index, { canal: e.target.value as ReguaCobrancaFormEtapa['canal'] })
                       }
-                      className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+                      className="input"
                     >
                       {CANAIS.map((c) => (
                         <option key={c.value} value={c.value}>
@@ -350,12 +343,12 @@ export default function ReguaCobrancaDetail() {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mensagem (template)</label>
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mensagem</label>
                   <textarea
                     value={row.mensagemTemplate}
                     onChange={(e) => updateEtapa(index, { mensagemTemplate: e.target.value })}
                     rows={3}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 font-mono text-xs"
+                    className="input h-auto py-2 tabular-nums text-xs"
                   />
                 </div>
               </div>
@@ -363,22 +356,18 @@ export default function ReguaCobrancaDetail() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4">Pré-visualização da linha do tempo</p>
+        <div className="card p-6">
+          <h2 className="titulo-bloco mb-4">Pré-visualização da linha do tempo</h2>
           <div className="overflow-x-auto pb-2">
             <div className="flex gap-3 min-w-max items-stretch">
               {sortedPreview.map((row, i) => (
                 <div key={`${row.ordem}-${row.offsetDias}-${i}`} className="flex items-center gap-3 shrink-0">
                   <div className="w-28 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-3 text-center shadow-sm">
-                    <div className="text-[10px] font-mono text-slate-400 mb-1">{row.offsetDias}</div>
+                    <div className="text-xs tabular-nums text-slate-400 mb-1">{row.offsetDias}</div>
                     <div className="text-slate-600 dark:text-slate-300 flex justify-center">{canalIcon(row.canal)}</div>
-                    <div className="text-[10px] mt-1 text-slate-500 truncate max-w-full">{row.canal}</div>
+                    <div className="text-xs mt-1 text-slate-500 truncate max-w-full">{row.canal}</div>
                   </div>
-                  {i < sortedPreview.length - 1 && (
-                    <span className="text-slate-300 dark:text-slate-600 select-none" aria-hidden>
-                      →
-                    </span>
-                  )}
+                  {i < sortedPreview.length - 1 && <span aria-hidden className="w-6 h-px bg-slate-300 dark:bg-slate-600" />}
                 </div>
               ))}
             </div>
@@ -392,14 +381,14 @@ export default function ReguaCobrancaDetail() {
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-medium"
+            className="btn-primary"
           >
             {saving ? 'Salvando…' : 'Salvar'}
           </button>
           <button
             type="button"
             onClick={() => navigate('/financeiro/regua-cobranca')}
-            className="px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-sm text-slate-700 dark:text-slate-200"
+            className="btn-secondary"
           >
             Voltar
           </button>

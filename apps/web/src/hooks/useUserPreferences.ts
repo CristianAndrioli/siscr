@@ -7,34 +7,18 @@ export interface RecentItem {
   icon: string
 }
 
-export type HomeVariant = 'A' | 'B' | 'C'
-
 export interface UserPreferences {
-  homeLayout: 'grid' | 'list'
   theme: 'light' | 'dark' | 'system'
   recentItemsCount: number
   recentItems: RecentItem[]
-  visibleModules: string[]
-  /** Home personalizável: variação ativa (Painel/Operacional/Compacto). */
-  homeVariant: HomeVariant
-  /** Ordem/composição de widgets por variação — chave ausente = default da variação. */
-  homeLayouts: Partial<Record<HomeVariant, string[]>>
-}
-
-/** Ordem default dos widgets por variação — ver `components/home/widgetRegistry.ts`. */
-export const DEFAULT_HOME_LAYOUTS: Record<HomeVariant, string[]> = {
-  A: ['saldo', 'receber', 'pagar', 'vendas', 'grafico', 'vencimentos', 'atalhos', 'estoque', 'os'],
-  B: ['atalhos', 'vencimentos', 'os', 'receber', 'pagar', 'saldo', 'grafico'],
-  C: ['saldo', 'receber', 'pagar', 'vendas', 'vencimentos', 'estoque', 'recentes'],
+  /** Blocos do Início na ordem escolhida (chave `A`); ausente = padrão. Ver `components/home/blocos.ts`. */
+  homeLayouts: { A?: string[] }
 }
 
 const DEFAULT_PREFS: UserPreferences = {
-  homeLayout: 'grid',
   theme: 'system',
   recentItemsCount: 5,
   recentItems: [],
-  visibleModules: [],
-  homeVariant: 'A',
   homeLayouts: {},
 }
 

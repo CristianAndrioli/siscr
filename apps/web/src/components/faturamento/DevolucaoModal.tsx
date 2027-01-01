@@ -101,10 +101,10 @@ export function DevolucaoModal({
       : 'Gera uma NF-e de entrada (finalidade devolução) em nome do cliente, que não emite nota. Depois de autorizada, volta ao estoque e abate as parcelas em aberto da venda; o que já foi recebido vira reembolso a pagar.';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-pop p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto space-y-4">
         <div>
-          <h2 className="text-lg font-bold">{titulo}</h2>
+          <h2 className="text-base font-semibold">{titulo}</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{explicacao}</p>
         </div>
 
@@ -124,7 +124,7 @@ export function DevolucaoModal({
                   <select
                     value={finalidade}
                     onChange={(e) => trocarFinalidade(e.target.value as FinalidadeCompra)}
-                    className="border rounded-lg px-2 py-1.5 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+                    className="input h-8 px-2 w-auto"
                   >
                     {FINALIDADES_COMPRA.map((f) => (
                       <option key={f.value} value={f.value}>
@@ -132,12 +132,12 @@ export function DevolucaoModal({
                       </option>
                     ))}
                   </select>
-                  <span className="block text-[11px] text-slate-500 mt-1">
+                  <span className="block text-xs text-slate-500 mt-1">
                     Define o CFOP de todos os itens (o de devolução espelha o de entrada); itens com ST usam a variante com ST.
                   </span>
                 </label>
               ) : (
-                <span className="text-[11px] text-slate-500">{dados.mei ? 'MEI: na devolução só são aceitos os CFOP x202 (e x553 no ativo).' : ''}</span>
+                <span className="text-xs text-slate-500">{dados.mei ? 'MEI: na devolução só são aceitos os CFOP x202 (e x553 no ativo).' : ''}</span>
               )}
               <button
                 type="button"
@@ -168,11 +168,11 @@ export function DevolucaoModal({
                         <td className="px-2 py-1.5 max-w-[220px] truncate" title={i.descricao}>
                           {i.descricao}
                           {i.comSt && (
-                            <span className="ml-1 inline-flex px-1 rounded bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200 text-[10px] font-semibold" title="A nota de origem tinha ICMS-ST neste item">
+                            <span className="ml-1 inline-flex px-1 rounded bg-brand-100 dark:bg-brand-900/50 text-brand-800 dark:text-brand-200 text-xs font-semibold" title="A nota de origem tinha ICMS-ST neste item">
                               ST
                             </span>
                           )}
-                          {!i.produtoId && <span className="block text-[10px] text-amber-600">sem produto vinculado: não mexe no estoque</span>}
+                          {!i.produtoId && <span className="block text-xs text-amber-600">sem produto vinculado: não mexe no estoque</span>}
                         </td>
                         <td className="px-2 py-1.5 tabular-nums">
                           {i.quantidade} {i.unidade}
@@ -196,7 +196,7 @@ export function DevolucaoModal({
                             disabled={i.saldo <= 0}
                             onChange={(e) => setCfop((s) => ({ ...s, [i.nItem]: e.target.value }))}
                             title={opcoes.find((o) => o.cfop === cfop[i.nItem])?.descricao}
-                            className="max-w-[210px] border rounded px-1.5 py-1 text-xs bg-white dark:bg-slate-800 dark:border-slate-600"
+                            className="input h-8 px-2 max-w-[210px] text-xs"
                             aria-label={`CFOP do item ${i.nItem}`}
                           >
                             {!permitido(cfop[i.nItem], i.comSt) && <option value={cfop[i.nItem] ?? ''}>{cfop[i.nItem] || 'Escolha'}</option>}
@@ -214,7 +214,7 @@ export function DevolucaoModal({
                 </tbody>
               </table>
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               O valor final da nota inclui o ICMS-ST e o IPI devolvidos, quando a nota de origem tiver.
             </p>
             <div>
@@ -225,7 +225,7 @@ export function DevolucaoModal({
                 maxLength={500}
                 onChange={(e) => setMotivo(e.target.value)}
                 placeholder="Ex.: mercadoria com defeito"
-                className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+                className="input"
               />
             </div>
             {dados.devolucoes.length > 0 && (
@@ -249,14 +249,14 @@ export function DevolucaoModal({
 
         <div className="flex gap-3 items-center">
           <span className="text-sm font-semibold mr-auto">{escolhidos.length > 0 && `Itens: ${fmtBRL(total)}`}</span>
-          <button type="button" onClick={onClose} disabled={salvando} className="border rounded-lg px-4 py-2 text-sm">
+          <button type="button" onClick={onClose} disabled={salvando} className="btn-secondary">
             Voltar
           </button>
           <button
             type="button"
             onClick={() => void salvar()}
             disabled={salvando || !dados || escolhidos.length === 0 || invalido}
-            className="bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50"
+            className="btn-primary"
           >
             {salvando ? 'Criando…' : 'Criar nota de devolução'}
           </button>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
+import Voltar from '../../components/common/Voltar';
 
 interface EmpresaRow {
   id: string;
@@ -56,7 +57,7 @@ function isCodigoMunicipioValido(cMun: string | null | undefined): boolean {
 }
 
 const FIELD =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 
 export function NfseConfigPage() {
   const [empresas, setEmpresas] = useState<EmpresaRow[]>([]);
@@ -162,13 +163,8 @@ export function NfseConfigPage() {
     <div className="max-w-2xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link
-            to="/configuracoes"
-            className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium mb-2 inline-block"
-          >
-            ← Configurações
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Faturamento (NFS-e)</h1>
+          <Voltar to="/configuracoes">Configurações</Voltar>
+          <h1 className="titulo-pagina">Faturamento (NFS-e)</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Ambiente, numeração e inscrição municipal para emissão de notas de serviço.
           </p>
@@ -181,13 +177,13 @@ export function NfseConfigPage() {
         <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
           Nenhuma empresa cadastrada. Cadastre uma empresa em{' '}
           <Link to="/configuracoes/filiais" className="font-medium underline">
-            Empresas e Filiais
+            Empresas e filiais
           </Link>
           .
         </div>
       ) : (
         <>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-5">
+          <div className="card p-5 space-y-5">
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Empresa</label>
               <select value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={FIELD}>
@@ -201,10 +197,10 @@ export function NfseConfigPage() {
             </div>
 
             <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-sm">
-              <p className="font-semibold text-slate-800 dark:text-slate-100">Adaptador municipal</p>
+              <p className="font-semibold text-slate-800 dark:text-slate-100">Município emissor</p>
               <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                IBGE {selected?.codigo_municipio || '—'} — Emissor Nacional NFS-e. O código do município vem do cadastro da
-                empresa (ou filial). Fluxo: Gerar → Transmitir no Emissor Nacional → Faturar ERP.
+                Código IBGE {selected?.codigo_municipio || 'não informado'}. Ele vem do cadastro da empresa ou da filial, e as notas vão para o Emissor
+                Nacional.
               </p>
             </div>
 
@@ -246,7 +242,7 @@ export function NfseConfigPage() {
               <input
                 value={im}
                 onChange={(e) => setIm(e.target.value)}
-                className={`${FIELD} font-mono`}
+                className={`${FIELD} tabular-nums`}
                 placeholder="Número da inscrição municipal (IM)"
               />
             </div>
@@ -260,7 +256,7 @@ export function NfseConfigPage() {
                   value={nfseSerie}
                   onChange={(e) => setNfseSerie(e.target.value)}
                   maxLength={5}
-                  className={`${FIELD} font-mono`}
+                  className={`${FIELD} tabular-nums`}
                   placeholder="1"
                 />
               </div>
@@ -272,7 +268,7 @@ export function NfseConfigPage() {
                   inputMode="numeric"
                   value={nfseProximoNumero}
                   onChange={(e) => setNfseProximoNumero(e.target.value.replace(/\D/g, ''))}
-                  className={`${FIELD} font-mono`}
+                  className={`${FIELD} tabular-nums`}
                 />
               </div>
             </div>
@@ -284,7 +280,7 @@ export function NfseConfigPage() {
               <input
                 value={codigoServico}
                 onChange={(e) => setCodigoServico(e.target.value)}
-                className={`${FIELD} font-mono`}
+                className={`${FIELD} tabular-nums`}
                 placeholder="Ex: 010101"
               />
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -293,12 +289,12 @@ export function NfseConfigPage() {
               </p>
             </div>
 
-            <div className="rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-3 space-y-2">
+            <div className="card px-3 py-3 space-y-2">
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Checklist de prontidão</p>
               <ul className="space-y-1.5">
                 {checklist.map((item) => (
                   <li key={item.label} className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
-                    <span className={item.ok ? 'text-emerald-600' : 'text-amber-600'}>{item.ok ? '✓' : '!'}</span>
+                    <span className={item.ok ? 'text-emerald-600' : 'text-amber-600'}>{item.ok ? 'Certo' : 'Falta'}</span>
                     <span>{item.label}</span>
                   </li>
                 ))}
@@ -322,19 +318,19 @@ export function NfseConfigPage() {
               type="button"
               disabled={saving}
               onClick={save}
-              className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold disabled:opacity-50"
+              className="btn-primary"
             >
               {saving ? 'Salvando…' : 'Salvar configurações'}
             </button>
             <Link
               to="/configuracoes/filiais"
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="btn-secondary"
             >
-              Empresas e Filiais
+              Empresas e filiais
             </Link>
             <Link
               to="/faturamento/nfse"
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="btn-secondary"
             >
               Ir para NFS-e
             </Link>

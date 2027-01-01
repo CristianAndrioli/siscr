@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import PageContainer from '../../components/common/PageContainer';
 import Button from '../../components/common/Button';
 import Alert from '../../components/common/Alert';
@@ -24,6 +24,7 @@ import {
   type FilialForm,
   FIELD_CLS,
 } from './filiaisFormShared';
+import Voltar from '../../components/common/Voltar';
 
 export default function FilialFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -188,23 +189,18 @@ export default function FilialFormPage() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to="/configuracoes/filiais"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar a empresas e filiais
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
-          {isNew ? 'Nova Filial' : 'Editar Filial'}
+        <Voltar to="/configuracoes/filiais">Empresas e filiais</Voltar>
+        <h1 className="titulo-pagina">
+          {isNew ? 'Nova filial' : 'Editar filial'}
         </h1>
       </div>
 
       {formError && <Alert type="error" message={formError} onClose={() => setFormError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+      <div className="card p-5 sm:p-6 space-y-5">
         <div className="grid grid-cols-2 gap-4">
           <div className="col-span-2">
-            <Field label="Nome da Filial" value={form.nome} onChange={(v) => setFF('nome', v)} required />
+            <Field label="Nome da filial" value={form.nome} onChange={(v) => setFF('nome', v)} required />
           </div>
           <MaskedField
             label="CNPJ"
@@ -248,12 +244,12 @@ export default function FilialFormPage() {
             maxLen={7}
           />
           <Field
-            label="Inscrição Estadual"
+            label="Inscrição estadual"
             value={form.inscricaoEstadual}
             onChange={(v) => setFF('inscricaoEstadual', v)}
           />
           <Field
-            label="Inscrição Municipal"
+            label="Inscrição municipal"
             value={form.inscricaoMunicipal}
             onChange={(v) => setFF('inscricaoMunicipal', v)}
           />
@@ -309,7 +305,7 @@ export default function FilialFormPage() {
                 type="button"
                 onClick={syncCertMeta}
                 disabled={certSyncBusy || certBusy}
-                className="text-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                className="btn-secondary h-8 px-3 text-[13px]"
               >
                 {certSyncBusy ? 'Atualizando…' : meta ? 'Recarregar dados do certificado' : 'Carregar validade e titular'}
               </button>
@@ -337,7 +333,7 @@ export default function FilialFormPage() {
                   value={certPwd}
                   onChange={(e) => setCertPwd(e.target.value)}
                   disabled={!certStorageReady || certBusy || certSyncBusy}
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 disabled:opacity-50"
+                  className="input disabled:opacity-50"
                 />
               </div>
             </div>
@@ -345,7 +341,7 @@ export default function FilialFormPage() {
               type="button"
               onClick={uploadCert}
               disabled={!certStorageReady || certBusy || certSyncBusy}
-              className="text-sm px-4 py-2 rounded-lg bg-slate-800 dark:bg-slate-700 text-white hover:bg-slate-700 dark:hover:bg-slate-600 disabled:opacity-50"
+              className="btn-primary"
             >
               {certBusy ? 'Enviando…' : 'Enviar certificado da filial'}
             </button>

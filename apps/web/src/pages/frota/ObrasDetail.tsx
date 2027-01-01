@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -7,9 +8,12 @@ import {
 } from '../../services/frota';
 import { pessoasService, type Pessoa } from '../../services/cadastros/pessoas';
 import { fmtBRL, fmtDateISO } from '../../utils/format';
+import { hojeLocal } from '../../utils/dataLocal';
 import CurrencyInput from '../../components/common/CurrencyInput';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
 import { formatApiError } from '../../utils/helpers';
+import Voltar from '../../components/common/Voltar';
+import Resumo from '../../components/common/Resumo';
 
 const STATUS_OPTS = [
   { value: 'em_andamento', label: 'Em andamento' },
@@ -17,7 +21,7 @@ const STATUS_OPTS = [
   { value: 'cancelada', label: 'Cancelada' },
 ];
 const EMPTY: ObraForm = { nome: '', clienteId: '', dataInicio: '', dataFim: '', localizacao: '', municipio: '', areaEstimada: '', status: 'em_andamento', observacoes: '' };
-const CLS = 'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+const CLS = 'input';
 
 type Tab = 'dados' | 'maquinas' | 'apontamentos' | 'medicoes';
 
@@ -69,7 +73,7 @@ export function ObrasDetail() {
   const [addValorHora, setAddValorHora] = useState(0);
 
   // Apontamentos
-  const [turnoData, setTurnoData] = useState(new Date().toISOString().slice(0, 10));
+  const [turnoData, setTurnoData] = useState(() => hojeLocal());
   const [apontRows, setApontRows] = useState<ApontRow[]>([]);
   const [ordens, setOrdens] = useState<OrdemServico[]>([]);
 
@@ -216,29 +220,26 @@ export function ObrasDetail() {
   if (loading) return <div className="flex items-center justify-center min-h-64"><svg className="animate-spin w-7 h-7 text-brand-500" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg></div>;
 
   const maquinasDisponiveis = allMaquinas.filter(m => !obraMaquinas.some(om => om.maquina_id === m.id));
-  const statusBadge = record?.status === 'em_andamento' ? '🔵 Em andamento' : record?.status === 'concluida' ? '🟢 Concluída' : '⚫ Cancelada';
+  const statusBadge = record?.status === 'em_andamento' ? 'Em andamento' : record?.status === 'concluida' ? 'Concluída' : 'Cancelada';
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div className="flex items-start justify-between gap-4">
+    <div className="max-w-5xl space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
-          <button onClick={() => navigate('/frota/obras')} className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors">
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
-            Obras
-          </button>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">{isNew ? 'Nova Obra' : (record?.nome ?? 'Detalhe')}</h1>
-          {!isNew && record && <span className="mt-1 inline-block text-xs font-medium text-slate-500 dark:text-slate-400">{statusBadge}{record.data_conclusao ? ` · finalizada em ${fmtDateISO(record.data_conclusao)}` : ''}</span>}
+          <Voltar to="/frota/obras">Obras</Voltar>
+          <h1 className="titulo-pagina">{isNew ? 'Nova obra' : (record?.nome ?? 'Detalhe')}</h1>
+          {!isNew && record && <span className={`mt-1 badge ${record.status === 'concluida' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : record.status === 'em_andamento' ? 'bg-brand-100 text-brand-800 dark:bg-brand-900/70 dark:text-brand-100' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}>{statusBadge}{record.data_conclusao ? `, finalizada em ${fmtDateISO(record.data_conclusao)}` : ''}</span>}
         </div>
         {!isNew && !isEditing && record && (
-          <div className="flex gap-2 flex-wrap justify-end">
+          <div className="flex gap-2 flex-wrap sm:justify-end">
             {record.status === 'em_andamento' && (
-              <button onClick={handleFinalizar} className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-lg text-sm font-medium transition-colors">
+              <button onClick={handleFinalizar} className="btn-primary">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 Finalizar obra
               </button>
             )}
-            <button onClick={() => setIsEditing(true)} className="border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors">Editar</button>
-            <button onClick={handleDelete} className="border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-2 rounded-lg text-sm font-medium transition-colors">Excluir</button>
+            <button onClick={() => setIsEditing(true)} className="btn-secondary">Editar</button>
+            <button onClick={handleDelete} className="btn-danger-outline">Excluir</button>
           </div>
         )}
       </div>
@@ -250,7 +251,7 @@ export function ObrasDetail() {
         <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 px-4 py-3 rounded-lg text-sm flex items-start gap-2">
           <svg className="w-4 h-4 mt-0.5 flex-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" /></svg>
           <span>
-            Obra finalizada. Há <strong>{finalizarAviso.pendentes} apontamento(s)</strong> concluído(s) ainda não faturados. Gere a medição final para criar a nota fiscal.
+            Obra finalizada. Ainda falta faturar <strong>{plural(finalizarAviso.pendentes, 'apontamento concluído', 'apontamentos concluídos')}</strong>. Gere a medição final para criar a nota fiscal.
             {' '}<button onClick={() => setFinalizarAviso(null)} className="underline font-medium ml-1 text-amber-700 dark:text-amber-400">Dispensar</button>
           </span>
         </div>
@@ -262,7 +263,7 @@ export function ObrasDetail() {
           <svg className="w-4 h-4 mt-0.5 flex-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
           <span>
             {info}
-            {' '}<button onClick={() => navigate(infoNotaId ? `/faturamento/nfse/${infoNotaId}` : '/faturamento/nfse')} className="underline font-medium ml-1">Ver NFS-e em Faturamento →</button>
+            {' '}<button onClick={() => navigate(infoNotaId ? `/faturamento/nfse/${infoNotaId}` : '/faturamento/nfse')} className="underline font-medium ml-1">Ver NFS-e</button>
             {' '}<button onClick={() => { setInfo(''); setInfoNotaId(''); }} className="underline text-xs ml-2 opacity-60">Fechar</button>
           </span>
         </div>
@@ -270,7 +271,7 @@ export function ObrasDetail() {
 
       {/* Abas (só quando a obra já existe) */}
       {!isNew && !isEditing && (
-        <div className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] whitespace-nowrap border-b border-slate-200 dark:border-slate-800">
           {([
             { k: 'dados', label: 'Dados' },
             { k: 'maquinas', label: `Máquinas (${obraMaquinas.length})` },
@@ -287,21 +288,21 @@ export function ObrasDetail() {
 
       {/* ── Aba Dados (visualização) ── */}
       {!isNew && !isEditing && record && tab === 'dados' && (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
+        <div className="card p-6">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
             {[
               { label: 'Nome', value: record.nome },
               { label: 'Cliente', value: record.cliente_nome ?? '—' },
               { label: 'Município', value: record.municipio ?? '—' },
-              { label: 'Área Estimada', value: record.area_estimada ?? '—' },
+              { label: 'Área estimada', value: record.area_estimada ?? '—' },
               { label: 'Início', value: fmtDateISO(record.data_inicio) },
               { label: 'Fim', value: fmtDateISO(record.data_fim) },
               { label: 'Localização', value: record.localizacao ?? '—' },
               { label: 'Status', value: statusBadge },
             ].map(({ label, value }) => (
-              <div key={label}><dt className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">{label}</dt><dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{value}</dd></div>
+              <div key={label}><dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt><dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{value}</dd></div>
             ))}
-            {record.observacoes && <div className="col-span-2"><dt className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Observações</dt><dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.observacoes}</dd></div>}
+            {record.observacoes && <div className="col-span-2"><dt className="text-xs font-medium text-slate-500 dark:text-slate-400">Observações</dt><dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{record.observacoes}</dd></div>}
           </dl>
         </div>
       )}
@@ -309,8 +310,8 @@ export function ObrasDetail() {
       {/* ── Aba Máquinas ── */}
       {!isNew && !isEditing && tab === 'maquinas' && (
         <div className="space-y-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">Alocar máquina</p>
+          <div className="card p-4">
+            <h2 className="titulo-bloco mb-3">Alocar máquina</h2>
             <div className="flex flex-col sm:flex-row gap-3 items-end">
               <div className="flex-1 w-full">
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Máquina</label>
@@ -323,16 +324,16 @@ export function ObrasDetail() {
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Valor/hora (R$)</label>
                 <CurrencyInput value={addValorHora} onChange={setAddValorHora} />
               </div>
-              <button onClick={handleAlocar} className="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap">Alocar</button>
+              <button onClick={handleAlocar} className="btn-primary whitespace-nowrap">Alocar</button>
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div className="card overflow-hidden">
             {obraMaquinas.length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400 p-6 text-center">Nenhuma máquina alocada nesta obra.</p>
             ) : (
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-800 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400">
                   <tr><th className="text-left px-4 py-2 font-semibold">Máquina</th><th className="text-left px-4 py-2 font-semibold">Placa</th><th className="text-right px-4 py-2 font-semibold">Valor/hora</th><th className="text-left px-4 py-2 font-semibold">Alocada em</th><th className="px-4 py-2"></th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -357,24 +358,24 @@ export function ObrasDetail() {
       {/* ── Aba Apontamentos ── */}
       {!isNew && !isEditing && tab === 'apontamentos' && (
         <div className="space-y-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 space-y-4">
+          <div className="card p-4 space-y-4">
             <div className="flex items-end justify-between gap-3 flex-wrap">
               <div>
-                <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1">Apontamento rápido</p>
+                <h2 className="titulo-bloco mb-1">Apontamento rápido</h2>
                 <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Data do turno</label>
                 <input type="date" value={turnoData} onChange={e => setTurnoData(e.target.value)} className={`${CLS} w-44`} />
               </div>
-              <button onClick={handleApontar} className="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">Registrar apontamentos</button>
+              <button onClick={handleApontar} className="btn-primary">Registrar apontamentos</button>
             </div>
 
             {apontRows.length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">Aloque máquinas na aba "Máquinas" para apontar horas rapidamente.</p>
             ) : (
               <>
-                <p className="text-xs text-slate-400 dark:text-slate-500">Informe o horário de início e fim <strong className="text-slate-500 dark:text-slate-400">ou</strong> as horas diretamente. O total é calculado automaticamente.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Informe o horário de início e fim <strong className="text-slate-500 dark:text-slate-400">ou</strong> as horas diretamente. O total é calculado automaticamente.</p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    <thead className="text-xs text-slate-500 dark:text-slate-400">
                       <tr>
                         <th className="px-2 py-2 w-8"></th>
                         <th className="text-left px-2 py-2 font-semibold">Máquina</th>
@@ -446,13 +447,13 @@ export function ObrasDetail() {
           </div>
 
           {/* Histórico de apontamentos/OS da obra */}
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest p-4 pb-2">Apontamentos registrados</p>
+          <div className="card overflow-hidden">
+            <h2 className="titulo-bloco p-4 pb-2">Apontamentos registrados</h2>
             {ordens.length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400 px-4 pb-4">Nenhum apontamento ainda.</p>
             ) : (
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-800 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400">
                   <tr><th className="text-left px-4 py-2 font-semibold">Data</th><th className="text-left px-4 py-2 font-semibold">Máquina</th><th className="text-left px-4 py-2 font-semibold">Operador</th><th className="text-right px-4 py-2 font-semibold">Horas</th><th className="text-right px-4 py-2 font-semibold">Total</th><th className="text-left px-4 py-2 font-semibold">Faturado</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -463,7 +464,7 @@ export function ObrasDetail() {
                       <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{o.operador_nome ?? '—'}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{o.horas_trabalhadas != null ? `${o.horas_trabalhadas.toFixed(1)} h` : '—'}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{o.valor_total != null ? fmtBRL(o.valor_total) : '—'}</td>
-                      <td className="px-4 py-2">{o.nota_fiscal_id ? <span className="text-emerald-600 dark:text-emerald-400 text-xs">✓ Faturado</span> : <span className="text-amber-600 dark:text-amber-400 text-xs">Pendente</span>}</td>
+                      <td className="px-4 py-2">{o.nota_fiscal_id ? <span className="text-emerald-600 dark:text-emerald-400 text-xs">Faturado</span> : <span className="text-amber-600 dark:text-amber-400 text-xs">Pendente</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -477,36 +478,30 @@ export function ObrasDetail() {
       {!isNew && !isEditing && tab === 'medicoes' && (
         <div className="space-y-4">
           {resumo && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { label: 'Total apontado', value: fmtBRL(resumo.total_valor), sub: `${resumo.total_horas.toFixed(1)} h` },
-                { label: 'Faturado', value: fmtBRL(resumo.faturado), sub: `${resumo.total_medicoes} medição(ões)` },
-                { label: 'A faturar', value: fmtBRL(resumo.a_faturar), sub: `${resumo.horas_a_faturar.toFixed(1)} h pendentes`, highlight: true },
-                { label: 'Máquinas', value: String(resumo.maquinas_alocadas), sub: 'alocadas' },
-              ].map(card => (
-                <div key={card.label} className={`rounded-xl border p-4 ${card.highlight ? 'border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'}`}>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 uppercase tracking-wide">{card.label}</p>
-                  <p className={`text-lg font-bold mt-1 ${card.highlight ? 'text-brand-600 dark:text-brand-400' : 'text-slate-800 dark:text-slate-100'}`}>{card.value}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{card.sub}</p>
-                </div>
-              ))}
-            </div>
+            <Resumo
+              itens={[
+                { rotulo: 'Total apontado', valor: fmtBRL(resumo.total_valor), detalhe: `${resumo.total_horas.toFixed(1)} h` },
+                { rotulo: 'Faturado', valor: fmtBRL(resumo.faturado), detalhe: `${resumo.total_medicoes} ${resumo.total_medicoes === 1 ? 'medição' : 'medições'}` },
+                { rotulo: 'A faturar', valor: fmtBRL(resumo.a_faturar), detalhe: `${resumo.horas_a_faturar.toFixed(1)} h pendentes` },
+                { rotulo: 'Máquinas alocadas', valor: String(resumo.maquinas_alocadas) },
+              ]}
+            />
           )}
 
           <div className="flex justify-end">
             <button onClick={handleGerarMedicao} disabled={gerando || !resumo || resumo.a_faturar <= 0}
-              className="flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+              className="btn-primary">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" /></svg>
-              {gerando ? 'Gerando...' : record?.status === 'concluida' ? 'Gerar Nota Fiscal Final' : 'Gerar Nota Parcial'}
+              {gerando ? 'Gerando...' : record?.status === 'concluida' ? 'Gerar nota fiscal final' : 'Gerar nota parcial'}
             </button>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div className="card overflow-hidden">
             {medicoes.length === 0 ? (
               <p className="text-sm text-slate-500 dark:text-slate-400 p-6 text-center">Nenhuma medição gerada ainda.</p>
             ) : (
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-800 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <thead className="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400">
                   <tr><th className="text-left px-4 py-2 font-semibold">Nº</th><th className="text-left px-4 py-2 font-semibold">Período</th><th className="text-right px-4 py-2 font-semibold">Horas</th><th className="text-right px-4 py-2 font-semibold">Valor</th><th className="text-left px-4 py-2 font-semibold">Status</th><th className="px-4 py-2"></th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -516,7 +511,7 @@ export function ObrasDetail() {
                       <td className="px-4 py-2 text-slate-500 dark:text-slate-400">{fmtDateISO(m.periodo_inicio)} – {fmtDateISO(m.periodo_fim)}</td>
                       <td className="px-4 py-2 text-right tabular-nums">{m.total_horas != null ? `${m.total_horas.toFixed(1)} h` : '—'}</td>
                       <td className="px-4 py-2 text-right tabular-nums font-semibold">{m.valor_total != null ? fmtBRL(m.valor_total) : '—'}</td>
-                      <td className="px-4 py-2"><span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{m.status}</span></td>
+                      <td className="px-4 py-2"><span className="text-xs px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">{m.status}</span></td>
                       <td className="px-4 py-2 text-right">
                         {m.nota_fiscal_id && <button onClick={() => navigate(`/faturamento/nfse/${m.nota_fiscal_id}`)} className="text-brand-600 dark:text-brand-400 hover:underline text-xs font-medium">Ver NFS-e</button>}
                       </td>
@@ -531,7 +526,7 @@ export function ObrasDetail() {
 
       {/* ── Formulário (novo ou edição) ── */}
       {(isNew || isEditing) && (
-        <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="card p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nome da Obra <span className="text-red-500">*</span></label>
@@ -544,10 +539,10 @@ export function ObrasDetail() {
                 {pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
               </select>
             </div>
-            <div><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data Início</label><input type="date" value={form.dataInicio ?? ''} onChange={e => set('dataInicio', e.target.value)} className={CLS} /></div>
-            <div><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data Fim</label><input type="date" value={form.dataFim ?? ''} onChange={e => set('dataFim', e.target.value)} className={CLS} /></div>
+            <div><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data início</label><input type="date" value={form.dataInicio ?? ''} onChange={e => set('dataInicio', e.target.value)} className={CLS} /></div>
+            <div><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Data fim</label><input type="date" value={form.dataFim ?? ''} onChange={e => set('dataFim', e.target.value)} className={CLS} /></div>
             <div><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Município</label><input type="text" value={form.municipio ?? ''} onChange={e => set('municipio', e.target.value)} className={CLS} /></div>
-            <div><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Área Estimada</label><input type="text" value={form.areaEstimada ?? ''} onChange={e => set('areaEstimada', e.target.value)} className={CLS} placeholder="Ex.: 50 ha" /></div>
+            <div><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Área estimada</label><input type="text" value={form.areaEstimada ?? ''} onChange={e => set('areaEstimada', e.target.value)} className={CLS} placeholder="Ex.: 50 ha" /></div>
             <div className="sm:col-span-2"><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Localização</label><input type="text" value={form.localizacao ?? ''} onChange={e => set('localizacao', e.target.value)} className={CLS} /></div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
@@ -558,8 +553,8 @@ export function ObrasDetail() {
             <div className="sm:col-span-2"><label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Observações</label><textarea rows={3} value={form.observacoes ?? ''} onChange={e => set('observacoes', e.target.value)} className={`${CLS} resize-none`} /></div>
           </div>
           <div className="flex justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <button type="button" onClick={() => isNew ? navigate('/frota/obras') : setIsEditing(false)} className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">Cancelar</button>
-            <button type="submit" disabled={saving} className="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 disabled:bg-slate-400 rounded-lg transition-colors">{saving ? 'Salvando...' : 'Salvar'}</button>
+            <button type="button" onClick={() => isNew ? navigate('/frota/obras') : setIsEditing(false)} className="btn-secondary">Cancelar</button>
+            <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Salvando...' : 'Salvar'}</button>
           </div>
         </form>
       )}

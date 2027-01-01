@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BaseListPage from '../../components/common/BaseListPage';
@@ -82,7 +83,7 @@ export default function ManutencoesFrotaPage() {
 
   return (
     <BaseListPage
-      title="Manutenções Programadas"
+      title="Manutenções programadas"
       description="Agenda de manutenções preventivas e corretivas das máquinas"
       onExport={() => exportRowsToCsv('manutencoes-frota', [
         { label: 'Máquina', value: (r: ManutencaoFrota) => r.maquina_nome ?? '' },
@@ -98,7 +99,7 @@ export default function ManutencoesFrotaPage() {
           <select
             value={maquinaFiltro}
             onChange={e => setMaquinaFiltro(e.target.value)}
-            className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="input w-auto"
           >
             <option value="">Todas as máquinas</option>
             {maquinas.map(m => (
@@ -108,7 +109,7 @@ export default function ManutencoesFrotaPage() {
           <select
             value={statusFiltro}
             onChange={e => setStatusFiltro(e.target.value)}
-            className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="input w-auto"
           >
             <option value="">Todos os status</option>
             <option value="pendente">Pendente</option>
@@ -116,7 +117,7 @@ export default function ManutencoesFrotaPage() {
             <option value="cancelada">Cancelada</option>
           </select>
         </div>
-        <Button variant="primary" onClick={() => navigate('/frota/manutencoes/novo')}>+ Nova manutenção</Button>
+        <Button variant="primary" onClick={() => navigate('/frota/manutencoes/novo')}>Nova manutenção</Button>
       </div>
 
       {success && <Alert type="success" message={success} onClose={() => setSuccess('')} />}
@@ -130,16 +131,16 @@ export default function ManutencoesFrotaPage() {
           <Button variant="primary" size="sm" onClick={() => navigate('/frota/manutencoes/novo')} className="mt-4">Criar primeira manutenção</Button>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card overflow-hidden">
+        <div className="card overflow-hidden">
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Máquina</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Tipo</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Descrição</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Data prevista</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Status</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Ações</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Máquina</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Tipo</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Descrição</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Data prevista</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Status</th>
+                <th className="px-4 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -150,7 +151,7 @@ export default function ManutencoesFrotaPage() {
                   <td className="px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 max-w-xs truncate" title={m.descricao}>{m.descricao}</td>
                   <td className="px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300">{m.data_prevista ? fmtDateISO(m.data_prevista) : '—'}</td>
                   <td className="px-4 py-2.5 text-sm">
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE[m.status]}`}>
+                    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_STYLE[m.status]}`}>
                       {STATUS_LABEL[m.status]}
                     </span>
                   </td>
@@ -172,8 +173,8 @@ export default function ManutencoesFrotaPage() {
               ))}
             </tbody>
           </table>
-          <div className="px-4 py-2 text-xs text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-800">
-            {total} registro(s)
+          <div className="px-4 py-2 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
+            {plural(total, 'registro')}
           </div>
         </div>
       )}

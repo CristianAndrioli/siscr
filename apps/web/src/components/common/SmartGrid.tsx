@@ -1,3 +1,6 @@
+import Button from './Button';
+import Modal from './Modal';
+import { Icon, icons } from '../icons';
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import {
   saveGridPreferences,
@@ -46,6 +49,8 @@ interface SmartGridProps<T extends object> {
   createLabel?: string;
   loading?: boolean;
   emptyMessage?: string;
+  /** Filtros próprios da tela (select de situação, busca), no início da barra da tabela. */
+  filtros?: React.ReactNode;
   /** Render custom action buttons per row (receives the row, should stopPropagation) */
   actions?: (row: T) => React.ReactNode;
   /** Optional extra CSS class for a row */
@@ -59,11 +64,20 @@ interface SmartGridProps<T extends object> {
 
 // ─── Icons (inline SVG helpers) ───────────────────────────────────────────────
 
+/** Seta só na coluna ordenada; nas demais aparece ao passar o mouse. */
 const IconSort = ({ dir }: { dir: 'asc' | 'desc' | null }) => (
-  <span className="inline-flex flex-col ml-1 gap-0.5 leading-none text-[10px]">
-    <span className={dir === 'asc' ? 'text-brand-500' : 'text-slate-300 dark:text-slate-600'}>▲</span>
-    <span className={dir === 'desc' ? 'text-brand-500' : 'text-slate-300 dark:text-slate-600'}>▼</span>
-  </span>
+  <svg
+    aria-hidden
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2.5}
+    className={`w-3 h-3 flex-none transition-opacity ${dir === 'desc' ? 'rotate-180' : ''} ${
+      dir ? 'text-brand-600 dark:text-brand-300' : 'opacity-0 group-hover:opacity-50'
+    }`}
+  >
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-6 6m6-6l6 6" />
+  </svg>
 );
 
 const IconColumns = () => (
@@ -105,6 +119,7 @@ export function SmartGrid<T extends object>({
   actions,
   getRowClass,
   serverPagination,
+  filtros,
 }: SmartGridProps<T>) {
   const pageSizeOptions = serverPagination?.options ?? GRID_PAGE_SIZE_OPTIONS;
   // ── State ──────────────────────────────────────────────────────────────────
@@ -314,6 +329,14 @@ export function SmartGrid<T extends object>({
   const hasActiveFilters = Object.values(filters).some(v => v.trim() !== '');
   const activeFilterCount = Object.values(filters).filter(v => v.trim() !== '').length;
 
+  const layoutAlterado =
+    hasActiveFilters ||
+    Object.keys(columnWidths).length > 0 ||
+    visibleColumns.length !== columns.length ||
+    columnOrder.some((k, i) => k !== columns[i]?.key) ||
+    sort?.key !== defaultSort?.key ||
+    sort?.dir !== defaultSort?.dir;
+
   const pageCount =
     serverPagination != null
       ? Math.max(1, Math.ceil(serverPagination.total / Math.max(serverPagination.pageSize, 1)))
@@ -323,78 +346,53 @@ export function SmartGrid<T extends object>({
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
-  return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
+  const ferramenta =
+    'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-control text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors';
+  const plural = (n: number) => `${n.toLocaleString('pt-BR')} registro${n !== 1 ? 's' : ''}`;
 
-      {/* Toolbar */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex-wrap">
-        <span className="text-xs text-slate-400 dark:text-slate-500 tabular-nums">
-          {serverPagination ? (
-            <>
-              Página {serverPagination.page + 1} de {pageCount} · {serverPagination.total} registro
-              {serverPagination.total !== 1 ? 's' : ''} no servidor
-              {sortedData.length !== serverPagination.pageSize && sortedData.length > 0
-                ? ` (${sortedData.length} nesta página)`
-                : ''}
-            </>
-          ) : (
-            <>
-              {sortedData.length} registro{sortedData.length !== 1 ? 's' : ''}
-              {data.length !== sortedData.length ? ` de ${data.length}` : ''}
-            </>
-          )}
+  return (
+    <div className="card overflow-hidden">
+
+      {/* Barra da tabela */}
+      <div className={`flex items-center gap-1 ${filtros ? 'pl-2' : 'pl-4'} pr-2 py-2 border-b border-slate-200 dark:border-slate-700/70 flex-wrap`}>
+        {filtros}
+        <span className={`text-[13px] text-slate-500 dark:text-slate-400 mr-auto ${filtros ? 'pl-2' : ''}`}>
+          {serverPagination
+            ? plural(serverPagination.total)
+            : data.length !== sortedData.length
+              ? `${sortedData.length} de ${plural(data.length)}`
+              : plural(data.length)}
         </span>
 
-        <div className="flex-1" />
-
-        {/* Filter toggle — só modo cliente (página completa em memória) */}
-        {!serverPagination && (
-          <button
-            onClick={() => setShowFilters(f => !f)}
-            title="Filtros por coluna"
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors border ${
-              showFilters || hasActiveFilters
-                ? 'bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 border-brand-200 dark:border-brand-700'
-                : 'bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
-            }`}
-          >
-            <IconFilter />
-            Filtros
-            {activeFilterCount > 0 && (
-              <span className="bg-brand-500 text-white rounded-full px-1.5 text-[10px] leading-4">{activeFilterCount}</span>
-            )}
+        {/* Limpa filtros, ordem e larguras: só aparece quando há o que desfazer */}
+        {layoutAlterado && (
+          <button type="button" onClick={handleReset} title="Voltar à ordem, às colunas e às larguras originais" className={ferramenta}>
+            <IconReset />
+            Restaurar
           </button>
         )}
 
-        {/* Columns toggle */}
-        <button
-          onClick={() => setShowColumnModal(true)}
-          title="Colunas visíveis"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-        >
+        {/* Filtros por coluna: só no modo cliente (todos os registros em memória) */}
+        {!serverPagination && (
+          <button
+            type="button"
+            onClick={() => setShowFilters(f => !f)}
+            aria-pressed={showFilters}
+            className={`${ferramenta} ${showFilters || hasActiveFilters ? 'bg-brand-50 dark:bg-brand-900/50 text-brand-700 dark:text-brand-200' : ''}`}
+          >
+            <IconFilter />
+            {activeFilterCount > 0 ? `Filtros (${activeFilterCount})` : 'Filtros'}
+          </button>
+        )}
+
+        <button type="button" onClick={() => setShowColumnModal(true)} className={ferramenta}>
           <IconColumns />
           Colunas
         </button>
 
-        {/* Reset */}
-        <button
-          onClick={handleReset}
-          title="Redefinir grid (limpar filtros, ordenação e layout)"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-        >
-          <IconReset />
-          Reset
-        </button>
-
-        {/* New */}
         {onCreate && (
-          <button
-            onClick={onCreate}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold transition-colors"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
+          <button type="button" onClick={onCreate} className="btn-primary h-8 px-3 ml-1.5">
+            <Icon d={icons.plus} className="w-4 h-4" />
             {createLabel}
           </button>
         )}
@@ -412,13 +410,14 @@ export function SmartGrid<T extends object>({
 
           <thead>
             {/* Header row */}
-            <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60">
+            <tr className="border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
               {orderedVisibleColumns.map(col => (
                 <th
                   key={col.key}
-                  className={`relative px-3 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide select-none cursor-grab active:cursor-grabbing ${
-                    col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
-                  } ${col.sortable !== false ? 'hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer' : ''}`}
+                  aria-sort={sort?.key === col.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  className={`group relative px-3 first:pl-4 h-9 text-xs font-medium text-slate-600 dark:text-slate-400 select-none ${
+                    col.sortable !== false ? 'hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer' : 'cursor-grab active:cursor-grabbing'
+                  }`}
                   draggable
                   onDragStart={() => handleDragStart(col.key)}
                   onDragOver={handleDragOver}
@@ -426,8 +425,12 @@ export function SmartGrid<T extends object>({
                   onClick={() => col.sortable !== false && handleSort(col.key)}
                   style={{ width: getWidth(col.key) }}
                 >
-                  <span className="flex items-center gap-0.5 truncate">
-                    {col.label}
+                  <span
+                    className={`flex items-center gap-1 ${
+                      col.align === 'right' ? 'flex-row-reverse' : col.align === 'center' ? 'justify-center' : ''
+                    }`}
+                  >
+                    <span className="truncate">{col.label}</span>
                     {col.sortable !== false && (
                       <IconSort dir={sort?.key === col.key ? sort.dir : null} />
                     )}
@@ -443,7 +446,7 @@ export function SmartGrid<T extends object>({
                 </th>
               ))}
               {actions && (
-                <th className="px-3 py-2.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide text-right">
+                <th className="px-3 pr-4 h-9 text-xs font-medium text-slate-600 dark:text-slate-400 text-right">
                   Ações
                 </th>
               )}
@@ -459,8 +462,9 @@ export function SmartGrid<T extends object>({
                         type="text"
                         value={filters[col.key] ?? ''}
                         onChange={e => handleFilterChange(col.key, e.target.value)}
-                        placeholder={`Filtrar…`}
-                        className="w-full text-xs border border-slate-200 dark:border-slate-700 rounded px-2 py-1 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 placeholder-slate-300 dark:placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-brand-400"
+                        placeholder="Filtrar"
+                        aria-label={`Filtrar por ${col.label}`}
+                        className="input h-7 px-2 text-xs"
                       />
                     ) : (
                       <span />
@@ -484,7 +488,7 @@ export function SmartGrid<T extends object>({
               </tr>
             ) : sortedData.length === 0 ? (
               <tr>
-                <td colSpan={orderedVisibleColumns.length + (actions ? 1 : 0)} className="py-14 text-center text-slate-400 dark:text-slate-500 text-sm">
+                <td colSpan={orderedVisibleColumns.length + (actions ? 1 : 0)} className="py-14 px-4 text-center text-slate-500 dark:text-slate-400 text-sm">
                   {emptyMessage}
                 </td>
               </tr>
@@ -497,12 +501,16 @@ export function SmartGrid<T extends object>({
                   <tr
                     key={rowKey}
                     onClick={() => onRowClick?.(row)}
-                    className={`transition-colors ${onRowClick ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50' : ''} ${extraClass}`}
+                    tabIndex={onRowClick ? 0 : undefined}
+                    onKeyDown={e => {
+                      if (onRowClick && e.key === 'Enter' && e.target === e.currentTarget) onRowClick(row);
+                    }}
+                    className={`transition-colors ${onRowClick ? 'cursor-pointer hover:bg-brand-50/70 dark:hover:bg-slate-800/60 focus-visible:-outline-offset-2' : ''} ${extraClass}`}
                   >
                     {orderedVisibleColumns.map(col => (
                       <td
                         key={col.key}
-                        className={`px-3 py-2.5 text-slate-700 dark:text-slate-200 overflow-hidden ${
+                        className={`px-3 first:pl-4 py-2 text-slate-700 dark:text-slate-200 overflow-hidden ${
                           col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                         }`}
                         style={{ maxWidth: getWidth(col.key) }}
@@ -519,7 +527,7 @@ export function SmartGrid<T extends object>({
                     ))}
                     {actions && (
                       <td
-                        className="px-3 py-2.5 text-right"
+                        className="px-3 pr-4 py-2 text-right"
                         onClick={e => e.stopPropagation()}
                       >
                         {actions(row)}
@@ -533,14 +541,29 @@ export function SmartGrid<T extends object>({
         </table>
       </div>
 
-      {serverPagination && (
-        <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/60 dark:bg-slate-800/40">
-          <div className="flex flex-wrap items-center gap-2">
+      {serverPagination && serverPagination.total > 0 && (
+        <div className="pl-4 pr-2 py-2 border-t border-slate-200 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-slate-600 dark:text-slate-400">
+          <label className="flex items-center gap-2">
+            Linhas por página
+            <select
+              value={serverPagination.pageSize}
+              onChange={e => serverPagination.onPageSizeChange(Number(e.target.value))}
+              className="input w-auto h-8 px-2 text-[13px]"
+            >
+              {pageSizeOptions.map(n => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          <div className="flex items-center gap-1">
+            <span className="mr-2">
+              {serverPagination.page * serverPagination.pageSize + 1} a{' '}
+              {Math.min((serverPagination.page + 1) * serverPagination.pageSize, serverPagination.total)} de{' '}
+              {serverPagination.total.toLocaleString('pt-BR')}
+            </span>
             <button
               type="button"
               disabled={!canPrevPage || loading}
               onClick={() => serverPagination.onPageChange(serverPagination.page - 1)}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+              className="btn-ghost h-8 disabled:opacity-40 disabled:pointer-events-none"
             >
               Anterior
             </button>
@@ -548,88 +571,52 @@ export function SmartGrid<T extends object>({
               type="button"
               disabled={!canNextPage || loading}
               onClick={() => serverPagination.onPageChange(serverPagination.page + 1)}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40"
+              className="btn-ghost h-8 disabled:opacity-40 disabled:pointer-events-none"
             >
-              Seguinte
+              Próxima
             </button>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-            <span>Por página</span>
-            <select
-              value={serverPagination.pageSize}
-              onChange={(e) => {
-                const n = Number(e.target.value);
-                serverPagination.onPageSizeChange(n);
-              }}
-              className="text-xs border border-slate-200 dark:border-slate-600 rounded-lg px-2 py-1.5 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
-              aria-label="Registos por página"
-            >
-              {pageSizeOptions.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
           </div>
         </div>
       )}
 
-      {/* Column visibility modal */}
-      {showColumnModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 w-80 max-h-[80vh] flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-semibold text-slate-800 dark:text-slate-100 text-sm">Colunas visíveis</h3>
-              <button onClick={() => setShowColumnModal(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <div className="overflow-y-auto flex-1 px-4 py-3 space-y-2">
-              {columns.map(col => {
-                const isRequired = col.required;
-                const isVisible = visibleColumns.includes(col.key);
-                return (
-                  <label
-                    key={col.key}
-                    className={`flex items-center gap-3 p-2 rounded-lg ${isRequired ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800'}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isVisible}
-                      disabled={isRequired}
-                      onChange={() => {
-                        if (isRequired) return;
-                        setVisibleColumns(prev =>
-                          prev.includes(col.key) ? prev.filter(k => k !== col.key) : [...prev, col.key],
-                        );
-                      }}
-                      className="w-4 h-4 rounded accent-brand-600"
-                    />
-                    <span className="text-sm text-slate-700 dark:text-slate-200">{col.label}</span>
-                    {isRequired && <span className="text-xs text-slate-400 ml-auto">obrigatória</span>}
-                  </label>
-                );
-              })}
-            </div>
-            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex gap-2 justify-end">
-              <button
-                onClick={() => setVisibleColumns(columns.map(c => c.key))}
-                className="text-xs text-brand-600 dark:text-brand-400 hover:underline"
-              >
-                Mostrar todas
-              </button>
-              <button
-                onClick={() => setShowColumnModal(false)}
-                className="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-xs font-semibold"
-              >
-                Fechar
-              </button>
-            </div>
-          </div>
+      <Modal
+        isOpen={showColumnModal}
+        onClose={() => setShowColumnModal(false)}
+        title="Colunas visíveis"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setVisibleColumns(columns.map(c => c.key))}>Mostrar todas</Button>
+            <Button onClick={() => setShowColumnModal(false)}>Concluir</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
+          Para mudar a ordem, arraste o título da coluna na própria tabela.
+        </p>
+        <div className="-mx-2">
+          {columns.map(col => (
+            <label
+              key={col.key}
+              className={`flex items-center gap-3 px-2 h-9 rounded-control text-sm ${col.required ? 'text-slate-500' : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800'}`}
+            >
+              <input
+                type="checkbox"
+                checked={visibleColumns.includes(col.key)}
+                disabled={col.required}
+                onChange={() =>
+                  setVisibleColumns(prev =>
+                    prev.includes(col.key) ? prev.filter(k => k !== col.key) : [...prev, col.key],
+                  )
+                }
+                className="w-4 h-4 accent-brand-600"
+              />
+              {col.label}
+              {col.required && <span className="ml-auto text-xs">Sempre visível</span>}
+            </label>
+          ))}
         </div>
-      )}
+      </Modal>
     </div>
   );
 }
@@ -644,9 +631,11 @@ interface DeleteBtnProps {
 export function GridDeleteBtn({ onClick, title = 'Excluir' }: DeleteBtnProps) {
   return (
     <button
+      type="button"
       onClick={onClick}
       title={title}
-      className="text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors p-1 rounded"
+      aria-label={title}
+      className="inline-flex items-center justify-center w-7 h-7 rounded-control text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-300 dark:hover:bg-red-950 transition-colors align-middle"
     >
       <IconDelete />
     </button>

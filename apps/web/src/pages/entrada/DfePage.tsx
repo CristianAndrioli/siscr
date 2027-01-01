@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import api from '../../services/api'
@@ -32,7 +33,7 @@ const FILTROS: Array<{ id: Filtro; label: string }> = [
 ]
 
 const MANIFESTACAO: Record<string, { label: string; cls: string }> = {
-  '210210': { label: 'Ciência', cls: 'bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300' },
+  '210210': { label: 'Ciência', cls: 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300' },
   '210200': { label: 'Confirmada', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' },
   '210220': { label: 'Desconhecida', cls: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300' },
   '210240': { label: 'Não realizada', cls: 'bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300' },
@@ -92,7 +93,7 @@ function prazoTexto(n: DfeNota): { texto: string; alerta: boolean } | null {
   const dias = diasAte(n.prazo_conclusiva)
   if (dias == null) return null
   if (dias < 0) return { texto: 'Prazo de manifestação vencido', alerta: true }
-  return { texto: `Manifestar em até ${dias} dia(s)`, alerta: dias <= 10 }
+  return { texto: `Manifestar em até ${plural(dias, 'dia')}`, alerta: dias <= 10 }
 }
 
 export function DfePage() {
@@ -260,7 +261,7 @@ export function DfePage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Notas recebidas</h1>
+          <h1 className="titulo-pagina">Notas recebidas</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             NF-e emitidas contra o CNPJ da empresa, direto da Sefaz, com a manifestação do destinatário
           </p>
@@ -270,7 +271,7 @@ export function DfePage() {
             <select
               value={empresaId}
               onChange={e => setEmpresaId(e.target.value)}
-              className="h-9 pl-3 pr-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+              className="input w-auto pl-3 pr-9"
             >
               {empresas.map(e => (
                 <option key={e.id} value={e.id}>{e.nome_fantasia || e.razao_social || e.cnpj}</option>
@@ -282,7 +283,7 @@ export function DfePage() {
               Buscar notas na Sefaz
             </Button>
             {bloqueadaAte && (
-              <span className="text-[11px] text-slate-400 mt-1">A Sefaz libera a próxima busca às {fmtHora(bloqueadaAte)}</span>
+              <span className="text-xs text-slate-400 mt-1">A Sefaz libera a próxima busca às {fmtHora(bloqueadaAte)}</span>
             )}
           </div>
         </div>
@@ -310,7 +311,7 @@ export function DfePage() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-800 p-0.5 bg-white dark:bg-slate-900">
+        <div className="card inline-flex p-0.5">
           {FILTROS.map(f => (
             <button
               key={f.id}
@@ -328,14 +329,14 @@ export function DfePage() {
 
       {selecionadas.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-200 dark:border-brand-900 bg-brand-50/60 dark:bg-brand-950/30 px-4 py-2.5">
-          <span className="text-sm font-medium text-slate-700 dark:text-slate-200 mr-2">{selecionadas.size} selecionada(s)</span>
+          <span className="text-sm font-medium text-slate-700 dark:text-slate-200 mr-2">{plural(selecionadas.size, 'selecionada')}</span>
           <Button size="sm" variant="secondary" loading={acaoId === 'lote'} onClick={() => pedirManifestacao([...selecionadas], 'ciencia')}>Dar ciência</Button>
           <Button size="sm" variant="secondary" loading={acaoId === 'lote'} onClick={() => pedirManifestacao([...selecionadas], 'confirmacao')}>Confirmar operação</Button>
           <Button size="sm" variant="ghost" onClick={() => setSelecionadas(new Set())}>Limpar</Button>
         </div>
       ) : semManifestacao.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/60 dark:bg-sky-950/30 px-4 py-2.5 text-sm text-sky-800 dark:text-sky-300">
-          <span>{semManifestacao.length} nota(s) sem manifestação. A Sefaz só libera o XML completo depois da ciência ou da confirmação.</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200 dark:border-brand-900 bg-brand-50/60 dark:bg-brand-950/30 px-4 py-2.5 text-sm text-brand-800 dark:text-brand-300">
+          <span>{plural(semManifestacao.length, 'nota')} sem manifestação. A Sefaz só libera o XML completo depois da ciência ou da confirmação.</span>
           <Button size="sm" variant="secondary" loading={acaoId === 'lote'} onClick={() => pedirManifestacao(semManifestacao.map(n => n.id), 'ciencia')}>
             Dar ciência a todas
           </Button>
@@ -347,12 +348,12 @@ export function DfePage() {
       ) : notas.length === 0 ? (
         <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700">
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">Nenhuma nota aqui</p>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             Clique em "Buscar notas na Sefaz" para trazer as NF-e emitidas contra o CNPJ da empresa.
           </p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card">
+        <div className="card">
           <div className="overflow-x-auto">
             <table className="w-full text-sm" style={{ minWidth: 960 }}>
               <thead className="bg-slate-50 dark:bg-slate-800/60">
@@ -367,7 +368,7 @@ export function DfePage() {
                     />
                   </th>
                   {['Emitente', 'Emissão', 'Valor', 'Situação', 'Manifestação', 'XML', 'Ações'].map(h => (
-                    <th key={h} className="px-3 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{h}</th>
+                    <th key={h} className="px-3 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400">{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -389,7 +390,7 @@ export function DfePage() {
                       </td>
                       <td className="px-3 py-3 max-w-[260px]">
                         <p className="text-slate-700 dark:text-slate-200 truncate" title={n.emitente_nome ?? ''}>{n.emitente_nome ?? '—'}</p>
-                        <p className="text-[11px] text-slate-400 font-mono">{fmtCnpj(n.emitente_cnpj)}</p>
+                        <p className="text-xs text-slate-400 tabular-nums">{fmtCnpj(n.emitente_cnpj)}</p>
                       </td>
                       <td className="px-3 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{fmtData(n.dh_emissao)}</td>
                       <td className="px-3 py-3 text-slate-700 dark:text-slate-300 whitespace-nowrap tabular-nums">{fmtBRL(n.valor_total)}</td>
@@ -399,13 +400,13 @@ export function DfePage() {
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
                         {man ? (
-                          <button onClick={() => void abrirHistorico(n)} className={`inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold ${man.cls}`} title="Ver histórico">
+                          <button onClick={() => void abrirHistorico(n)} className={`inline-flex px-1.5 py-0.5 rounded text-xs font-medium ${man.cls}`} title="Ver histórico">
                             {man.label}
                           </button>
                         ) : (
                           <span className="text-xs text-slate-400">Sem manifestação</span>
                         )}
-                        {prazo && <span className={`block text-[11px] mt-0.5 ${prazo.alerta ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}>{prazo.texto}</span>}
+                        {prazo && <span className={`block text-xs mt-0.5 ${prazo.alerta ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}>{prazo.texto}</span>}
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap text-xs">
                         {n.tem_xml_completo ? (
@@ -442,7 +443,7 @@ export function DfePage() {
                               <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
                             </button>
                             {menuId === n.id && (
-                              <div role="menu" onClick={(e) => e.stopPropagation()} className="absolute right-0 z-20 mt-1 w-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1">
+                              <div role="menu" onClick={(e) => e.stopPropagation()} className="absolute right-0 z-20 mt-1 w-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-pop py-1">
                                 {ACOES.map(a => (
                                   <button
                                     key={a.evento}
@@ -451,7 +452,7 @@ export function DfePage() {
                                     className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800"
                                   >
                                     <span className="block text-sm text-slate-700 dark:text-slate-200">{a.label}</span>
-                                    <span className="block text-[11px] text-slate-400">{a.descricao}</span>
+                                    <span className="block text-xs text-slate-400">{a.descricao}</span>
                                   </button>
                                 ))}
                               </div>
@@ -486,7 +487,7 @@ export function DfePage() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 text-sm text-slate-600 dark:text-slate-400 space-y-2">
+      <div className="card p-5 text-sm text-slate-600 dark:text-slate-400 space-y-2">
         <h3 className="font-semibold text-slate-700 dark:text-slate-200">Como funciona</h3>
         <p>
           A busca usa o serviço gratuito de <strong>Distribuição DF-e</strong> da Sefaz. Primeiro chega só o <strong>resumo</strong> da
@@ -528,9 +529,9 @@ export function DfePage() {
             maxLength={255}
             rows={3}
             aria-label="Justificativa"
-            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+            className="input h-auto py-2"
           />
-          <p className="text-[11px] text-slate-400 text-right">{justificativa.trim().length}/255</p>
+          <p className="text-xs text-slate-400 text-right">{justificativa.trim().length}/255</p>
         </div>
       </Modal>
 
@@ -551,7 +552,7 @@ export function DfePage() {
                       {m.registrada ? `Registrada${m.protocolo ? ` · protocolo ${m.protocolo}` : ''}` : `Recusada: ${m.cstat} — ${m.xmotivo}`}
                     </p>
                     {m.justificativa && <p className="text-xs text-slate-500">Justificativa: {m.justificativa}</p>}
-                    <p className="text-[11px] text-slate-400">{fmtData(m.data_registro ?? m.created_at)} às {fmtHora(m.data_registro ?? m.created_at)}</p>
+                    <p className="text-xs text-slate-400">{fmtData(m.data_registro ?? m.created_at)} às {fmtHora(m.data_registro ?? m.created_at)}</p>
                   </li>
                 ))}
               </ul>

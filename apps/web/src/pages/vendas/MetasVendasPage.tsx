@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Layout from '../../components/Layout';
 import { metasVendasService, type MetaVendedor } from '../../services/metasVendas';
 import { fmtBRL } from '../../utils/format';
+import Resumo from '../../components/common/Resumo';
 
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
@@ -59,18 +60,18 @@ export default function MetasVendasPage() {
 
   return (
     <Layout>
-      <div className="space-y-5 animate-fade-up">
+      <div className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100">Metas de Vendas</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Acompanhamento de meta x realizado por vendedor</p>
+            <h1 className="titulo-pagina">Metas de vendas</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Quanto cada vendedor já vendeu no mês em relação à meta</p>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => mudarMes(-1)} className="btn-secondary px-2.5">
+            <button aria-label="Mês anterior" onClick={() => mudarMes(-1)} className="btn-secondary px-2.5">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" /></svg>
             </button>
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 w-32 text-center font-mono">{MESES[mes - 1]}/{ano}</span>
-            <button onClick={() => mudarMes(1)} className="btn-secondary px-2.5">
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 w-32 text-center tabular-nums">{MESES[mes - 1]}/{ano}</span>
+            <button aria-label="Próximo mês" onClick={() => mudarMes(1)} className="btn-secondary px-2.5">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
             </button>
           </div>
@@ -78,26 +79,19 @@ export default function MetasVendasPage() {
 
         {error && <div className="px-4 py-3 rounded-card border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm">{error}</div>}
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="card p-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500 mb-2">Meta total</p>
-            <p className="text-[22px] font-mono font-bold text-slate-900 dark:text-slate-100">{fmtBRL(totalMeta)}</p>
-          </div>
-          <div className="card p-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500 mb-2">Realizado total</p>
-            <p className="text-[22px] font-mono font-bold text-positive dark:text-positive-dark">{fmtBRL(totalRealizado)}</p>
-          </div>
-          <div className="card p-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500 mb-2">Atingimento</p>
-            <p className="text-[22px] font-mono font-bold text-slate-900 dark:text-slate-100">{totalMeta > 0 ? `${((totalRealizado / totalMeta) * 100).toFixed(0)}%` : '—'}</p>
-          </div>
-        </div>
+        <Resumo
+          itens={[
+            { rotulo: 'Meta da equipe', valor: fmtBRL(totalMeta) },
+            { rotulo: 'Vendido no mês', valor: fmtBRL(totalRealizado) },
+            { rotulo: 'Meta atingida', valor: totalMeta > 0 ? `${((totalRealizado / totalMeta) * 100).toFixed(0)}%` : 'Sem meta' },
+          ]}
+        />
 
         <div className="card p-5">
           {loading ? (
             <div className="space-y-3">{[...Array(3)].map((_, i) => <div key={i} className="h-16 bg-slate-100 dark:bg-slate-800 rounded-lg animate-pulse" />)}</div>
           ) : vendedores.length === 0 ? (
-            <p className="text-sm text-slate-400 dark:text-slate-500 py-10 text-center">
+            <p className="text-sm text-slate-500 dark:text-slate-400 py-10 text-center">
               Nenhum vendedor cadastrado. Cadastre em <span className="font-medium">Cadastros › Vendedores</span>.
             </p>
           ) : (
@@ -105,7 +99,7 @@ export default function MetasVendasPage() {
               {vendedores.map(v => {
                 const meta = v.valor_meta ?? 0;
                 const pct = meta > 0 ? Math.min(100, (v.valor_realizado / meta) * 100) : 0;
-                const barCls = pct >= 100 ? 'bg-positive dark:bg-positive-dark' : pct >= 60 ? 'bg-warn' : 'bg-negative';
+                const barCls = pct >= 100 ? 'bg-positive dark:bg-positive-dark' : pct >= 60 ? 'bg-brand-600 dark:bg-brand-400' : 'bg-amber-400';
                 return (
                   <div key={v.id}>
                     <div className="flex items-center justify-between text-sm mb-1.5">
@@ -122,8 +116,8 @@ export default function MetasVendasPage() {
                           <button onClick={() => setEditando(null)} className="text-xs text-slate-400 hover:underline">Cancelar</button>
                         </div>
                       ) : (
-                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                          {fmtBRL(v.valor_realizado)} / {fmtBRL(meta)}
+                        <span className="tabular-nums text-xs text-slate-500 dark:text-slate-400">
+                          {fmtBRL(v.valor_realizado)}{meta > 0 ? ` de ${fmtBRL(meta)}` : ', sem meta definida'}
                           <button onClick={() => abrirEdicao(v)} className="ml-2 text-brand-600 dark:text-brand-400 hover:underline font-semibold">Editar meta</button>
                         </span>
                       )}

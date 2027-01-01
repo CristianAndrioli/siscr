@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -7,6 +8,7 @@ import {
   type VerificacaoAssinaturaNfe,
 } from '../../services/faturamentoService';
 import { fmtBRL, fmtDate } from '../../utils/format';
+import { hojeLocal, somarDias } from '../../utils/dataLocal';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
 import Tabs, { type Tab } from '../../components/common/Tabs';
 import {
@@ -30,6 +32,7 @@ import { CartaCorrecaoModal, CartasCorrecaoLista, InutilizarNumeroModal } from '
 import { mensagemErro, nfeEventosService, type CartaCorrecao } from '../../services/nfeEventosService';
 import type { ErrorLogEntry } from '../../utils/errorLogger';
 import { baixarBlob } from '../../utils/arquivo';
+import Voltar from '../../components/common/Voltar';
 
 const STATUS_STYLE: Record<NFStatus, string> = {
   rascunho: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
@@ -102,7 +105,7 @@ export default function NfeVendaDetail() {
   const [faturarError, setFaturarError] = useState('');
   const [condicao, setCondicao] = useState<CondicaoPagamento>({
     parcelas: 1,
-    vencimento: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+    vencimento: somarDias(hojeLocal(), 30),
     intervalo_dias: 30,
   });
 
@@ -259,9 +262,9 @@ export default function NfeVendaDetail() {
             (dev
               ? (dev.abatido ? ` ${fmtBRL(dev.abatido)} abatidos dos títulos da nota de origem.` : '') +
                 (dev.credito ? ` ${fmtBRL(dev.credito)} lançados como ${nota.devolucao_origem_tipo === 'compra' ? 'crédito a receber do fornecedor' : 'reembolso a pagar ao cliente'}.` : '') +
-                (fat?.ok && fat.itensBaixados ? ` Estoque atualizado em ${fat.itensBaixados} item(ns).` : '')
-              : (fat?.ok && fat.parcelasCriadas ? ` ${fat.parcelasCriadas} parcela(s) no Contas a Receber.` : '') +
-                (fat?.ok && fat.itensBaixados ? ` ${fat.itensBaixados} item(ns) baixado(s) do estoque.` : '')),
+                (fat?.ok && fat.itensBaixados ? ` Estoque atualizado em ${plural(fat.itensBaixados, 'item', 'itens')}.` : '')
+              : (fat?.ok && fat.parcelasCriadas ? ` ${plural(fat.parcelasCriadas, 'parcela')} no Contas a Receber.` : '') +
+                (fat?.ok && fat.itensBaixados ? ` ${plural(fat.itensBaixados, 'item baixado', 'itens baixados')} do estoque.` : '')),
           'success',
         );
       }
@@ -348,7 +351,7 @@ export default function NfeVendaDetail() {
       const e = r.estorno;
       const estorno =
         e && (e.contasCanceladas || e.movimentosEstornados || e.lancamentosEstornados)
-          ? ` Estornos: ${e.contasCanceladas} título(s), ${e.movimentosEstornados} movimentação(ões) de estoque, ${e.lancamentosEstornados} lançamento(s).`
+          ? ` Estornos: ${plural(e.contasCanceladas, 'título')}, ${plural(e.movimentosEstornados, 'movimentação', 'movimentações')} de estoque, ${plural(e.lancamentosEstornados, 'lançamento')}.`
           : '';
       notify(`${r.message}${estorno}`, 'success');
       await load();
@@ -441,7 +444,7 @@ export default function NfeVendaDetail() {
                   status: 'done',
                   label:
                     res.itens_baixados > 0
-                      ? `${res.itens_baixados} item(ns) com baixa de estoque`
+                      ? `${plural(res.itens_baixados, 'item', 'itens')} com baixa de estoque`
                       : 'Sem produtos vinculados — estoque não alterado',
                 }
               : s,
@@ -457,7 +460,7 @@ export default function NfeVendaDetail() {
                   status: 'done',
                   label:
                     res.parcelas_criadas > 0
-                      ? `${res.parcelas_criadas} parcela(s) em Contas a Receber`
+                      ? `${plural(res.parcelas_criadas, 'parcela')} em Contas a Receber`
                       : 'Sem destinatário — Contas a Receber não gerado',
                 }
               : s,
@@ -512,41 +515,31 @@ export default function NfeVendaDetail() {
 
     const detalhes = (
       <div className="space-y-6">
-        <div className="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-800 rounded-xl px-4 py-3 text-xs text-brand-800 dark:text-brand-200 leading-relaxed">
-          Fluxo alinhado aos ERPs (ex. Protheus):{' '}
-          <strong>1. Gerar XML</strong> → <strong>2. Confrontar leiaute</strong> →{' '}
-          <strong>3. Transmitir SEFAZ</strong> → só então{' '}
-          <strong>4. Estoque + Contas a Receber</strong>. Parcelamento e baixa de estoque
-          ocorrem após a autorização fiscal.
-        </div>
-
         {nota.status === 'pendente_emissao' && !nota.protocolo_autorizacao && (
           <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/80 rounded-lg px-3 py-2 border border-slate-200 dark:border-slate-700">
-            XML e chave prontos. A confrontação roda automaticamente ao transmitir. Use{' '}
-            <strong>Transmitir à SEFAZ</strong> (conexão <code className="font-mono">sefaz-dfe</code>
-            ).
+            XML e chave prontos. Ao transmitir, o SISCR confere o arquivo antes de enviar à Sefaz.
           </p>
         )}
 
         {nota.protocolo_autorizacao && (
-          <div className="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/40 px-4 py-3 text-sm space-y-1">
-            <p className="font-semibold text-sky-900 dark:text-sky-200">Autorização SEFAZ</p>
-            <p className="font-mono text-xs text-sky-800 dark:text-sky-300">
+          <div className="rounded-xl border border-brand-200 dark:border-brand-900 bg-brand-50 dark:bg-brand-950/40 px-4 py-3 text-sm space-y-1">
+            <p className="font-semibold text-brand-900 dark:text-brand-200">Autorização SEFAZ</p>
+            <p className="tabular-nums text-xs text-brand-800 dark:text-brand-300">
               Protocolo: {nota.protocolo_autorizacao}
             </p>
             {nota.data_autorizacao && (
-              <p className="text-xs text-sky-700 dark:text-sky-400">
+              <p className="text-xs text-brand-700 dark:text-brand-400">
                 Recebido: {nota.data_autorizacao}
               </p>
             )}
             {nota.cstat_ultimo && (
-              <p className="text-xs text-sky-700 dark:text-sky-400">
+              <p className="text-xs text-brand-700 dark:text-brand-400">
                 cStat {nota.cstat_ultimo}
                 {nota.xmotivo_ultimo ? ` — ${nota.xmotivo_ultimo}` : ''}
               </p>
             )}
             {nota.status !== 'emitida' && (
-              <p className="text-xs text-sky-800 dark:text-sky-300 pt-1">
+              <p className="text-xs text-brand-800 dark:text-brand-300 pt-1">
                 Próximo passo: <strong>Faturar no ERP</strong> (estoque e parcelas).
               </p>
             )}
@@ -560,19 +553,19 @@ export default function NfeVendaDetail() {
         )}
 
         <div className="grid sm:grid-cols-2 gap-4 text-sm">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2">
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+          <div className="card p-4 space-y-2">
+            <h2 className="titulo-bloco">
               Destinatário
-            </p>
+            </h2>
             <p className="font-semibold text-slate-800 dark:text-slate-100">
               {nota.destinatario || '—'}
             </p>
-            {nota.cpf_cnpj && <p className="text-xs text-slate-500 font-mono">{nota.cpf_cnpj}</p>}
+            {nota.cpf_cnpj && <p className="text-xs text-slate-500 tabular-nums">{nota.cpf_cnpj}</p>}
           </div>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2">
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+          <div className="card p-4 space-y-2">
+            <h2 className="titulo-bloco">
               Operação
-            </p>
+            </h2>
             <p className="font-medium text-slate-700 dark:text-slate-200">
               {nota.natureza_operacao || '—'}
             </p>
@@ -581,10 +574,10 @@ export default function NfeVendaDetail() {
         </div>
 
         {nota.itens && nota.itens.length > 0 && (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide px-4 pt-4 pb-2">
+          <div className="card overflow-hidden">
+            <h2 className="titulo-bloco px-4 pt-4 pb-2">
               Itens
-            </p>
+            </h2>
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-800">
                 <tr>
@@ -606,7 +599,7 @@ export default function NfeVendaDetail() {
                     </td>
                     <td className="px-3 py-2 tabular-nums">{item.quantidade}</td>
                     <td className="px-3 py-2 text-slate-500">{item.unidade}</td>
-                    <td className="px-3 py-2 font-mono text-slate-500">{item.cfop || '—'}</td>
+                    <td className="px-3 py-2 tabular-nums text-slate-500">{item.cfop || '—'}</td>
                     <td className="px-3 py-2 tabular-nums">{fmtBRL(item.valorUnitario)}</td>
                     <td className="px-3 py-2 font-bold tabular-nums">
                       {fmtBRL(item.valor_total ?? 0)}
@@ -615,7 +608,7 @@ export default function NfeVendaDetail() {
                 ))}
               </tbody>
             </table>
-            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex justify-end text-sm font-bold">
+            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex justify-end text-sm font-semibold">
               Total NF-e:{' '}
               <span className="text-brand-600 dark:text-brand-400 ml-2">
                 {fmtBRL(nota.valor_total)}
@@ -625,9 +618,9 @@ export default function NfeVendaDetail() {
         )}
 
         {nota.chave_acesso && (
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-xs space-y-2">
+          <div className="card px-4 py-3 text-xs space-y-2">
             <p className="font-semibold text-slate-600 dark:text-slate-300">Chave de acesso</p>
-            <p className="font-mono text-[11px] break-all text-slate-800 dark:text-slate-100">
+            <p className="tabular-nums text-xs break-all text-slate-800 dark:text-slate-100">
               {nota.chave_acesso}
             </p>
             <div className="flex flex-wrap gap-2 pt-1">
@@ -635,7 +628,7 @@ export default function NfeVendaDetail() {
                 type="button"
                 onClick={() => handleDownloadXml()}
                 disabled={xmlToolsBusy}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                className="btn-secondary h-8 px-3 text-[13px]"
               >
                 Baixar XML
               </button>
@@ -643,7 +636,7 @@ export default function NfeVendaDetail() {
                 type="button"
                 onClick={() => handleDanfePreview()}
                 disabled={xmlToolsBusy}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                className="btn-secondary h-8 px-3 text-[13px]"
               >
                 {nota.protocolo_autorizacao ? 'DANFE (PDF)' : 'Prévia DANFE (PDF)'}
               </button>
@@ -651,7 +644,7 @@ export default function NfeVendaDetail() {
                 type="button"
                 onClick={() => void handleBaixarDanfe()}
                 disabled={xmlToolsBusy}
-                className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                className="btn-secondary h-8 px-3 text-[13px]"
               >
                 Baixar PDF
               </button>
@@ -674,11 +667,11 @@ export default function NfeVendaDetail() {
         {xmlValidationErrors.length > 0 && (
           <div className="border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 rounded-xl px-3 py-3 space-y-2">
             <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
-              Confrontação leiaute NF-e — {xmlValidationErrors.length} item(ns)
+              Conferência do leiaute da NF-e: {plural(xmlValidationErrors.length, 'item', 'itens')}
             </p>
             <ul className="text-xs text-amber-900 dark:text-amber-100 space-y-1.5 max-h-48 overflow-y-auto list-none pl-0">
               {xmlValidationErrors.map((e, i) => (
-                <li key={`${e.path}-${i}`} className="font-mono leading-snug">
+                <li key={`${e.path}-${i}`} className="tabular-nums leading-snug">
                   <span className="text-amber-700 dark:text-amber-300">{e.path}</span>
                   <span className="text-slate-600 dark:text-slate-300"> — {e.message}</span>
                 </li>
@@ -740,19 +733,12 @@ export default function NfeVendaDetail() {
         )}
 
         <div className="flex flex-wrap gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => navigate('/faturamento/nf-venda')}
-            className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            Voltar
-          </button>
           {podeGerarXml && (
             <button
               type="button"
               onClick={() => handlePrepararXml(Boolean(nota.chave_acesso))}
               disabled={busyXml}
-              className="px-4 py-2.5 text-sm bg-slate-700 hover:bg-slate-800 text-white font-medium rounded-xl disabled:opacity-50"
+              className={nota.chave_acesso ? 'btn-secondary' : 'btn-primary'}
             >
               {busyXml ? 'Gerando…' : nota.chave_acesso ? 'Regerar XML' : 'Gerar XML NF-e'}
             </button>
@@ -762,7 +748,7 @@ export default function NfeVendaDetail() {
               type="button"
               onClick={() => handleValidarXml()}
               disabled={busyValidar}
-              className="px-4 py-2.5 text-sm border border-sky-300 dark:border-sky-700 text-sky-800 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/50 font-medium rounded-xl disabled:opacity-50"
+              className="btn-secondary"
             >
               {busyValidar ? 'Validando…' : 'Validar XML'}
             </button>
@@ -772,7 +758,7 @@ export default function NfeVendaDetail() {
               type="button"
               onClick={() => (ehDevolucao ? void handleTransmitir(condicaoPadrao()) : setModal('transmitir'))}
               disabled={busyTx}
-              className="px-4 py-2.5 text-sm bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl disabled:opacity-50"
+              className="btn-primary"
             >
               {busyTx ? 'Transmitindo…' : ehDevolucao ? 'Transmitir devolução' : 'Transmitir e faturar'}
             </button>
@@ -786,12 +772,12 @@ export default function NfeVendaDetail() {
                 setFaturarError('');
                 setCondicao({
                   parcelas: 1,
-                  vencimento: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+                  vencimento: somarDias(hojeLocal(), 30),
                   intervalo_dias: 30,
                 });
                 setModal('faturar');
               }}
-              className="px-4 py-2.5 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
+              className="btn-primary"
             >
               Faturar no ERP
             </button>
@@ -800,7 +786,7 @@ export default function NfeVendaDetail() {
             <button
               type="button"
               onClick={() => setModal('email')}
-              className="px-4 py-2.5 text-sm bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl"
+              className="btn-secondary"
             >
               Enviar por e-mail
             </button>
@@ -812,7 +798,7 @@ export default function NfeVendaDetail() {
                 setEventoErro('');
                 setModal('cce');
               }}
-              className="px-4 py-2.5 text-sm border border-indigo-300 dark:border-indigo-700 text-indigo-800 dark:text-indigo-200 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 font-medium rounded-xl"
+              className="btn-secondary"
             >
               Carta de correção
             </button>
@@ -824,7 +810,7 @@ export default function NfeVendaDetail() {
                 setEventoErro('');
                 setModal('inutilizar');
               }}
-              className="px-4 py-2.5 text-sm border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40 font-medium rounded-xl"
+              className="btn-danger-outline"
             >
               Inutilizar número
             </button>
@@ -833,7 +819,7 @@ export default function NfeVendaDetail() {
             <button
               type="button"
               onClick={() => setModal('devolucao')}
-              className="px-4 py-2.5 text-sm border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 font-medium rounded-xl"
+              className="btn-secondary"
             >
               Registrar devolução
             </button>
@@ -844,7 +830,7 @@ export default function NfeVendaDetail() {
               onClick={() => void handleConsultar()}
               disabled={busyConsulta || busyTx}
               title="Consulta a SEFAZ e sincroniza autorização ou cancelamento"
-              className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+              className="btn-secondary"
             >
               {busyConsulta ? 'Consultando…' : 'Consultar situação'}
             </button>
@@ -853,7 +839,7 @@ export default function NfeVendaDetail() {
             <button
               type="button"
               onClick={() => setModal('cancel')}
-              className="px-4 py-2.5 text-sm bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl"
+              className="btn-danger-outline"
             >
               {nota.protocolo_autorizacao ? 'Cancelar NF-e' : 'Descartar'}
             </button>
@@ -880,12 +866,12 @@ export default function NfeVendaDetail() {
 
         {nota.transmissao_erro && (
           <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm">
-            <p className="text-xs font-semibold text-amber-800 dark:text-amber-200 uppercase tracking-wide">
+            <p className="text-xs font-medium text-amber-800 dark:text-amber-200">
               Último retorno SEFAZ (na nota)
             </p>
             <p className="mt-1 text-amber-900 dark:text-amber-100">{nota.transmissao_erro}</p>
             {nota.cstat_ultimo && (
-              <p className="mt-1 text-xs font-mono text-amber-800 dark:text-amber-300">
+              <p className="mt-1 text-xs tabular-nums text-amber-800 dark:text-amber-300">
                 cStat {nota.cstat_ultimo}
                 {nota.xmotivo_ultimo ? ` — ${nota.xmotivo_ultimo}` : ''}
               </p>
@@ -911,7 +897,7 @@ export default function NfeVendaDetail() {
                     <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
                       {log.friendly_message}
                     </p>
-                    <time className="text-[11px] text-slate-500 whitespace-nowrap">
+                    <time className="text-xs text-slate-500 whitespace-nowrap">
                       {fmtLogWhen(log.timestamp || log.created_at)}
                     </time>
                   </div>
@@ -919,7 +905,7 @@ export default function NfeVendaDetail() {
                     <p className="text-xs text-slate-500 mt-1">{log.context}</p>
                   )}
                   {log.technical && (
-                    <pre className="mt-2 text-[11px] font-mono text-slate-600 dark:text-slate-400 whitespace-pre-wrap max-h-24 overflow-y-auto">
+                    <pre className="mt-2 text-xs font-mono text-slate-600 dark:text-slate-400 whitespace-pre-wrap max-h-24 overflow-y-auto">
                       {log.technical}
                     </pre>
                   )}
@@ -1061,9 +1047,7 @@ export default function NfeVendaDetail() {
   if (!nota) {
     return (
       <div className="space-y-4">
-        <Link to="/faturamento/nf-venda" className="text-sm text-brand-600 hover:underline">
-          ← Voltar à lista
-        </Link>
+        <Voltar to="/faturamento/nf-venda">NF-e de venda</Voltar>
         <p className="text-red-600 dark:text-red-400">Nota não encontrada.</p>
       </div>
     );
@@ -1073,20 +1057,15 @@ export default function NfeVendaDetail() {
     <PageContainer variant="detail" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link
-            to="/faturamento/nf-venda"
-            className="text-xs font-medium text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400"
-          >
-            ← NF-e Venda
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display mt-1">
+          <Voltar to="/faturamento/nf-venda">NF-e de venda</Voltar>
+          <h1 className="titulo-pagina mt-1">
             NF-e{' '}
             {nota.numero
               ? `${String(nota.numero).padStart(6, '0')}/${nota.serie ?? '1'}`
               : '(Rascunho)'}
           </h1>
           <span
-            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold mt-2 ${STATUS_STYLE[nota.status] ?? STATUS_STYLE.rascunho}`}
+            className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium mt-2 ${STATUS_STYLE[nota.status] ?? STATUS_STYLE.rascunho}`}
           >
             {STATUS_LABEL[nota.status] ?? nota.status}
           </span>
@@ -1101,11 +1080,11 @@ export default function NfeVendaDetail() {
       <Tabs tabs={tabs} defaultTab="detalhes" />
 
       {modal === 'faturar' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-md space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-md space-y-5">
             {!faturarConfirmando && (
               <>
-                <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">
+                <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">
                   Condição de pagamento (ERP)
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -1117,7 +1096,7 @@ export default function NfeVendaDetail() {
                     <select
                       value={condicao.parcelas}
                       onChange={(e) => setCondicao((c) => ({ ...c, parcelas: Number(e.target.value) }))}
-                      className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+                      className="input"
                     >
                       {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => (
                         <option key={n} value={n}>
@@ -1127,12 +1106,12 @@ export default function NfeVendaDetail() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">1º Venc.</label>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1">1º venc.</label>
                     <input
                       type="date"
                       value={condicao.vencimento}
                       onChange={(e) => setCondicao((c) => ({ ...c, vencimento: e.target.value }))}
-                      className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+                      className="input"
                     />
                   </div>
                   <div>
@@ -1142,7 +1121,7 @@ export default function NfeVendaDetail() {
                       onChange={(e) =>
                         setCondicao((c) => ({ ...c, intervalo_dias: Number(e.target.value) }))
                       }
-                      className="w-full border rounded-lg px-2 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+                      className="input"
                     >
                       <option value={7}>7 dias</option>
                       <option value={14}>14 dias</option>
@@ -1155,14 +1134,14 @@ export default function NfeVendaDetail() {
                   <button
                     type="button"
                     onClick={() => setModal(null)}
-                    className="flex-1 px-4 py-2.5 text-sm border rounded-xl"
+                    className="btn-secondary flex-1"
                   >
                     Fechar
                   </button>
                   <button
                     type="button"
                     onClick={confirmarFaturamento}
-                    className="flex-1 px-4 py-2.5 text-sm bg-emerald-600 text-white font-semibold rounded-xl"
+                    className="btn-primary flex-1"
                   >
                     Confirmar
                   </button>
@@ -1171,7 +1150,7 @@ export default function NfeVendaDetail() {
             )}
             {faturarConfirmando && (
               <>
-                <h2 className="text-base font-bold text-center">
+                <h2 className="text-base font-semibold text-center">
                   {faturarDone ? 'Faturamento ERP concluído!' : 'Processando…'}
                 </h2>
                 <div className="space-y-3">
@@ -1204,7 +1183,7 @@ export default function NfeVendaDetail() {
                       setFaturarError('');
                     }}
                     disabled={saving}
-                    className="w-full px-4 py-2.5 text-sm bg-brand-600 text-white font-semibold rounded-xl"
+                    className="btn-primary w-full"
                   >
                     Fechar
                   </button>

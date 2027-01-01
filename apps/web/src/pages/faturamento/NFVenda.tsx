@@ -1,6 +1,9 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { notasService, type NotaFiscal, type NFStatus } from '../../services/faturamentoService';
+import Resumo from '../../components/common/Resumo';
+import Alert from '../../components/common/Alert';
 import { fmtBRL, fmtDate } from '../../utils/format';
 import PageContainer from '../../components/common/PageContainer';
 import { InutilizacaoNumeracaoModal } from '../../components/faturamento/NfeEventosModals';
@@ -18,8 +21,8 @@ const STATUS_STYLE: Record<NFStatus, string> = {
 const STATUS_LABEL: Record<NFStatus, string> = {
   rascunho: 'Rascunho',
   pendente_emissao: 'XML gerado',
-  autorizada: 'Autorizada — sem financeiro',
-  emitida: 'Faturada (ERP)',
+  autorizada: 'Autorizada, sem faturar',
+  emitida: 'Faturada',
   cancelada: 'Cancelada',
   inutilizada: 'Inutilizada',
 };
@@ -30,7 +33,8 @@ export function NFVendaPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busca, setBusca] = useState('');
-  const [statusFiltro, setStatusFiltro] = useState('');
+  const [searchParams] = useSearchParams();
+  const [statusFiltro, setStatusFiltro] = useState(() => searchParams.get('status') ?? '');
   const [numeracao, setNumeracao] = useState<SituacaoNumeracao | null>(null);
   const [inutAberto, setInutAberto] = useState(false);
   const [inutBusy, setInutBusy] = useState(false);
@@ -90,25 +94,27 @@ export function NFVendaPage() {
     return matchBusca && matchStatus;
   });
 
+  const qtd = (status: NFStatus) => notas.filter((n) => n.status === status).length;
+
   // Devoluções (finalidade 4) não somam como venda emitida.
   const totalEmitido = notas
     .filter((n) => n.status === 'emitida' && Number(n.finalidade ?? 1) !== 4)
     .reduce((s, n) => s + (n.valor_total ?? 0), 0);
 
   return (
-    <PageContainer variant="list" className="space-y-6">
+    <PageContainer variant="list" className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
-            NF-e Venda
+          <h1 className="titulo-pagina">
+            NF-e de venda
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Notas fiscais eletrônicas de venda de mercadorias
+            Gere o XML, envie à Sefaz e fature para lançar no estoque e no financeiro.
           </p>
         </div>
         <Link
           to="/faturamento/nf-venda/nova"
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors"
+          className="btn-primary"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -120,7 +126,7 @@ export function NFVendaPage() {
       {numeracao && pulados > 0 && (
         <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-amber-900 dark:text-amber-200">
-            <strong>{pulados} número(s) pulado(s)</strong> na numeração da NF-e (série {numeracao.serie}). Inutilize na Sefaz até o dia 10 do mês
+            <strong>{plural(pulados, 'número pulado', 'números pulados')}</strong> na numeração da NF-e (série {numeracao.serie}). Inutilize na Sefaz até o dia 10 do mês
             seguinte.
           </p>
           <button
@@ -129,7 +135,7 @@ export function NFVendaPage() {
               setInutErro('');
               setInutAberto(true);
             }}
-            className="px-3 py-1.5 text-xs font-medium rounded-lg bg-amber-600 hover:bg-amber-700 text-white"
+            className="btn-primary h-8 px-3 text-[13px]"
           >
             Inutilizar numeração
           </button>
@@ -153,74 +159,37 @@ export function NFVendaPage() {
         />
       )}
 
-      <div className="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-800 rounded-xl px-4 py-3 flex gap-3 items-start">
-        <svg
-          className="w-5 h-5 text-brand-600 dark:text-brand-400 mt-0.5 shrink-0"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2}
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"
-          />
-        </svg>
-        <div>
-          <p className="text-sm font-semibold text-brand-800 dark:text-brand-200">
-            Fluxo da NF-e neste sistema
-          </p>
-          <p className="text-xs text-brand-600 dark:text-brand-400 mt-0.5 leading-relaxed">
-            <strong className="text-brand-800 dark:text-brand-200">XML gerado</strong> →{' '}
-            <strong className="text-brand-800 dark:text-brand-200">Autorizada (SEFAZ)</strong> →{' '}
-            <strong className="text-brand-800 dark:text-brand-200">Faturada (ERP)</strong>{' '}
-            (estoque/financeiro). Clique na nota para abrir a tela completa.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-        {(
+      <Resumo
+        itens={(
           [
-            ['Total', notas.length],
-            ['XML gerado', notas.filter((n) => n.status === 'pendente_emissao').length],
-            ['Autorizadas', notas.filter((n) => n.status === 'autorizada').length],
-            ['Faturadas (ERP)', notas.filter((n) => n.status === 'emitida').length],
-            ['Canceladas', notas.filter((n) => n.status === 'cancelada').length],
+            ['', 'Todas', notas.length, undefined],
+            ['pendente_emissao', 'XML gerado', qtd('pendente_emissao'), 'Falta enviar à Sefaz'],
+            ['autorizada', 'Autorizadas', qtd('autorizada'), 'Falta faturar'],
+            ['emitida', 'Faturadas', qtd('emitida'), fmtBRL(totalEmitido)],
+            ['cancelada', 'Canceladas', qtd('cancelada'), undefined],
           ] as const
-        ).map(([label, val]) => (
-          <div
-            key={label}
-            className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-slate-50/50 dark:bg-slate-800/40"
-          >
-            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-              {label}
-            </p>
-            <p className="text-xl font-bold mt-1 text-slate-800 dark:text-slate-100">{val}</p>
-          </div>
-        ))}
-      </div>
+        ).map(([status, rotulo, valor, detalhe]) => ({
+          rotulo, valor, detalhe,
+          ativo: statusFiltro === status,
+          onClick: () => setStatusFiltro(status),
+        }))}
+      />
 
-      {error && (
-        <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
-          {error}
-        </div>
-      )}
+      <Alert type="error" message={error} className="mb-0" />
 
       <div className="flex flex-wrap gap-3">
         <input
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
           placeholder="Buscar por destinatário ou número..."
-          className="flex-1 min-w-[200px] border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="input flex-1 min-w-[200px]"
         />
         <select
           value={statusFiltro}
           onChange={(e) => setStatusFiltro(e.target.value)}
-          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="input w-auto"
         >
-          <option value="">Todos os status</option>
+          <option value="">Todas as situações</option>
           {Object.entries(STATUS_LABEL).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
@@ -229,7 +198,7 @@ export function NFVendaPage() {
         </select>
       </div>
 
-      <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <div className="card overflow-hidden">
         {loading ? (
           <div className="flex items-center justify-center py-16">
             <svg className="animate-spin w-7 h-7 text-brand-500" fill="none" viewBox="0 0 24 24">
@@ -242,7 +211,7 @@ export function NFVendaPage() {
             </svg>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-16 text-slate-400 dark:text-slate-500 text-sm">
+          <div className="text-center py-16 text-slate-500 dark:text-slate-400 text-sm">
             Nenhuma NF-e encontrada.
           </div>
         ) : (
@@ -254,7 +223,7 @@ export function NFVendaPage() {
                     (h) => (
                       <th
                         key={h}
-                        className="text-left px-4 py-3 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide"
+                        className="text-left px-4 py-2 text-xs font-medium text-slate-500 dark:text-slate-400"
                       >
                         {h}
                       </th>
@@ -269,38 +238,38 @@ export function NFVendaPage() {
                     className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer"
                     onClick={() => navigate(`/faturamento/nf-venda/${n.id}`)}
                   >
-                    <td className="px-4 py-3 font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <td className="px-4 py-2 tabular-nums text-xs font-semibold text-slate-700 dark:text-slate-300">
                       {n.numero
                         ? `${String(n.numero).padStart(6, '0')}/${n.serie ?? '1'}`
                         : 'Rascunho'}
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100">
+                    <td className="px-4 py-2 font-medium text-slate-800 dark:text-slate-100">
                       {n.destinatario || (
                         <span className="text-slate-400 italic">Sem destinatário</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs max-w-[180px] truncate">
+                    <td className="px-4 py-2 text-slate-500 dark:text-slate-400 text-xs max-w-[180px] truncate">
                       {Number(n.finalidade ?? 1) === 4 && (
-                        <span className="mr-1.5 inline-flex px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[10px] font-semibold">
+                        <span className="mr-1.5 inline-flex px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-xs font-semibold">
                           {Number(n.tipo_operacao ?? 1) === 0 ? 'Devolução · entrada' : 'Devolução'}
                         </span>
                       )}
                       {n.natureza_operacao || '—'}
                     </td>
-                    <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-100 tabular-nums">
+                    <td className="px-4 py-2 font-bold text-slate-800 dark:text-slate-100 tabular-nums">
                       {fmtBRL(n.valor_total)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_STYLE[n.status] ?? STATUS_STYLE.rascunho}`}
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_STYLE[n.status] ?? STATUS_STYLE.rascunho}`}
                       >
                         {STATUS_LABEL[n.status] ?? n.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-slate-400 dark:text-slate-500 text-xs">
+                    <td className="px-4 py-2 text-slate-500 dark:text-slate-400 text-xs">
                       {fmtDate(n.created_at)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-2">
                       <svg
                         className="w-4 h-4 text-slate-400"
                         fill="none"
@@ -317,8 +286,8 @@ export function NFVendaPage() {
             </table>
             {totalEmitido > 0 && (
               <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                <span className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                  Total faturado (ERP):{' '}
+                <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                  Total faturado:{' '}
                   <span className="text-emerald-600 dark:text-emerald-400">
                     {fmtBRL(totalEmitido)}
                   </span>

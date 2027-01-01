@@ -19,9 +19,9 @@ const fmtDate = (s: string) => s ? new Date(s).toLocaleString('pt-BR') : '—';
 const TIPO_STYLE: Record<string, string> = {
   entrada: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300',
   saida: 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300',
-  ajuste: 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
+  ajuste: 'bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300',
   transferencia_saida: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300',
-  transferencia_entrada: 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  transferencia_entrada: 'bg-brand-100 text-brand-700 dark:bg-brand-950 dark:text-brand-300',
 };
 
 const TIPO_LABEL: Record<string, string> = {
@@ -101,7 +101,7 @@ function ProdutoBusca({ onSelect }: { onSelect: (p: Produto) => void }) {
           onFocus={() => resultados.length > 0 && setAberto(true)}
           onBlur={() => setTimeout(() => setAberto(false), 150)}
           placeholder="Digite o SKU ou nome do produto..."
-          className={`w-full border rounded-lg px-3 py-2 pr-8 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white dark:bg-slate-800 dark:text-slate-100 ${selecionado ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-300 dark:border-slate-600'}`}
+          className={`w-full input pr-8 ${selecionado ? 'border-emerald-400 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-300 dark:border-slate-600'}`}
         />
         {buscando && (
           <svg className="absolute right-2.5 w-4 h-4 animate-spin text-slate-400" fill="none" viewBox="0 0 24 24">
@@ -118,7 +118,7 @@ function ProdutoBusca({ onSelect }: { onSelect: (p: Produto) => void }) {
         )}
       </div>
       {aberto && resultados.length > 0 && (
-        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden">
+        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-pop overflow-hidden">
           {resultados.map(p => (
             <button
               key={p.id}
@@ -126,7 +126,7 @@ function ProdutoBusca({ onSelect }: { onSelect: (p: Produto) => void }) {
               onMouseDown={() => selecionar(p)}
               className="w-full text-left px-4 py-2.5 hover:bg-brand-50 dark:hover:bg-brand-950 transition-colors border-b border-slate-100 dark:border-slate-700 last:border-0"
             >
-              <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">{p.codigo}</span>
+              <span className="tabular-nums text-xs font-semibold text-brand-600 dark:text-brand-400">{p.codigo}</span>
               <span className="ml-2 text-sm text-slate-700 dark:text-slate-200">{p.descricao}</span>
               <span className="ml-1 text-xs text-slate-400">({p.unidade})</span>
             </button>
@@ -134,7 +134,7 @@ function ProdutoBusca({ onSelect }: { onSelect: (p: Produto) => void }) {
         </div>
       )}
       {aberto && !buscando && resultados.length === 0 && query.length >= 2 && (
-        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
+        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-pop px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
           Nenhum produto encontrado para "{query}"
         </div>
       )}
@@ -226,17 +226,17 @@ export function MovimentacoesList() {
 
   const COLUMNS: SmartColumn<Movimentacao>[] = [
     { key: 'codigo', label: '#', width: 70, required: true, align: 'center',
-      render: v => <span className="font-mono text-xs font-semibold text-slate-400 dark:text-slate-500">{v != null && v !== '' ? String(v) : '—'}</span> },
+      render: v => <span className="tabular-nums text-xs font-semibold text-slate-500 dark:text-slate-400">{v != null && v !== '' ? String(v) : '—'}</span> },
     { key: 'produto', label: 'Produto', width: 220, required: true,
       render: (v, row) => (
         <div>
           <div className="font-medium text-slate-800 dark:text-slate-100">{String(v ?? '—')}</div>
-          {row.produto_codigo && <div className="text-xs text-slate-400 dark:text-slate-500 font-mono">{String(row.produto_codigo)}</div>}
+          {row.produto_codigo && <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{String(row.produto_codigo)}</div>}
         </div>
       ) },
     { key: 'tipo', label: 'Tipo', width: 140, filterable: false,
       render: v => (
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${TIPO_STYLE[String(v)] ?? ''}`}>
+        <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${TIPO_STYLE[String(v)] ?? ''}`}>
           {TIPO_LABEL[String(v)] ?? String(v)}
         </span>
       ) },
@@ -250,10 +250,10 @@ export function MovimentacoesList() {
         );
       } },
     { key: 'location', label: 'Local', width: 110,
-      render: v => <span className="font-mono text-xs">{String(v ?? '—')}</span> },
+      render: v => <span className="tabular-nums text-xs">{String(v ?? '—')}</span> },
     { key: 'motivo', label: 'Motivo', width: 200 },
     { key: 'created_at', label: 'Data', width: 130, filterable: false,
-      render: v => <span className="text-xs text-slate-400 dark:text-slate-500">{fmtDate(String(v ?? ''))}</span> },
+      render: v => <span className="text-xs text-slate-500 dark:text-slate-400">{fmtDate(String(v ?? ''))}</span> },
   ];
 
   return (
@@ -262,18 +262,6 @@ export function MovimentacoesList() {
       description="Entradas, saídas e ajustes de estoque"
       onExport={() => exportRowsToCsv('movimentacoes-estoque', smartColumnsToCsv(COLUMNS), movs)}
     >
-      <div className="flex items-center justify-end">
-        <button
-          onClick={openModal}
-          className="flex items-center gap-2 px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg transition-colors"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-          </svg>
-          Nova Movimentação
-        </button>
-      </div>
-
       {error && (
         <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">{error}</div>
       )}
@@ -286,14 +274,14 @@ export function MovimentacoesList() {
             setTipoFiltro(e.target.value);
             setPage(0);
           }}
-          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="input w-auto"
         >
           <option value="">Todos os tipos</option>
           <option value="entrada">Entrada</option>
           <option value="saida">Saída</option>
           <option value="ajuste">Ajuste</option>
-          <option value="transferencia_saida">Transf. Saída</option>
-          <option value="transferencia_entrada">Transf. Entrada</option>
+          <option value="transferencia_saida">Transferência (saída)</option>
+          <option value="transferencia_entrada">Transferência (entrada)</option>
         </select>
       </div>
 
@@ -303,6 +291,8 @@ export function MovimentacoesList() {
         columns={COLUMNS}
         defaultSort={{ key: 'created_at', dir: 'desc' }}
         loading={loading}
+        onCreate={openModal}
+        createLabel="Nova movimentação"
         emptyMessage="Nenhuma movimentação registrada."
         serverPagination={{
           total,
@@ -318,11 +308,11 @@ export function MovimentacoesList() {
 
       {/* Modal Nova Movimentação */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl p-6 w-full max-w-md space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-pop p-6 w-full max-w-md space-y-5">
 
             <div>
-              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Nova Movimentação</h2>
+              <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Nova movimentação</h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Busque o produto pelo SKU ou nome, informe quantidade e local.</p>
             </div>
 
@@ -337,13 +327,13 @@ export function MovimentacoesList() {
                 {([
                   ['entrada', 'Entrada', 'border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-700'],
                   ['saida', 'Saída', 'border-red-400 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300 dark:border-red-700'],
-                  ['ajuste', 'Ajuste', 'border-blue-400 bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-700'],
+                  ['ajuste', 'Ajuste', 'border-brand-400 bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300 dark:border-brand-700'],
                 ] as const).map(([val, label, cls]) => (
                   <button
                     key={val}
                     type="button"
                     onClick={() => setForm(p => ({ ...p, tipo: val }))}
-                    className={`py-2.5 rounded-xl border-2 text-sm font-bold transition-colors ${form.tipo === val ? cls : 'border-transparent bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
+                    className={`py-2.5 rounded-xl border-2 text-sm font-semibold transition-colors ${form.tipo === val ? cls : 'border-transparent bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'}`}
                   >
                     {label}
                   </button>
@@ -359,7 +349,7 @@ export function MovimentacoesList() {
               <ProdutoBusca key={resetKey} onSelect={setProdutoSelecionado} />
               {produtoSelecionado && (
                 <p className="mt-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                  ✓ {produtoSelecionado.descricao} — unidade: {produtoSelecionado.unidade}
+                  {produtoSelecionado.descricao} — unidade: {produtoSelecionado.unidade}
                 </p>
               )}
             </div>
@@ -377,7 +367,7 @@ export function MovimentacoesList() {
                   value={form.quantidade}
                   onChange={e => setForm(p => ({ ...p, quantidade: e.target.value }))}
                   placeholder="Ex: 10"
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  className="input"
                 />
               </div>
               <div>
@@ -389,7 +379,7 @@ export function MovimentacoesList() {
                   value={form.location}
                   onChange={e => setForm(p => ({ ...p, location: e.target.value.toUpperCase() }))}
                   placeholder="GERAL"
-                  className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  className="input"
                 />
                 <datalist id="locais-mov">
                   {locais.map(l => <option key={l} value={l} />)}
@@ -399,27 +389,27 @@ export function MovimentacoesList() {
 
             {/* Motivo */}
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Motivo / Referência</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Motivo / referência</label>
               <input
                 type="text"
                 value={form.motivo}
                 onChange={e => setForm(p => ({ ...p, motivo: e.target.value }))}
                 placeholder="Ex: Compra NF 001, Inventário Jan/2026..."
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="input"
               />
             </div>
 
             <div className="flex gap-3 pt-1">
               <button
                 onClick={() => setShowModal(false)}
-                className="flex-1 px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="btn-secondary flex-1"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="flex-1 px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl transition-colors disabled:opacity-50"
+                className="btn-primary flex-1"
               >
                 {saving ? 'Registrando...' : 'Registrar'}
               </button>

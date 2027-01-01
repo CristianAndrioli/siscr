@@ -189,7 +189,7 @@ export function DataGrid<T extends Record<string, unknown> = Record<string, unkn
                 className="w-full h-9 pl-10 pr-4 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 transition-colors"
               />
               <svg
-                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500"
+                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500 dark:text-slate-400"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -226,7 +226,7 @@ export function DataGrid<T extends Record<string, unknown> = Record<string, unkn
                   <th
                     key={column.key}
                     style={{ width: getColumnWidth(column.key) }}
-                    className={`px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider relative select-none ${
+                    className={`px-5 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 relative select-none ${
                       column.sortable !== false ? 'cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800' : ''
                     }`}
                     onClick={() => column.sortable !== false && handleSort(column.key)}
@@ -253,7 +253,7 @@ export function DataGrid<T extends Record<string, unknown> = Record<string, unkn
                 ))}
                 {showActions && (onDelete || onEdit) && (
                   <th
-                    className="px-5 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
+                    className="px-5 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400"
                     style={{ width: 100 }}
                   >
                     Ações
@@ -270,7 +270,7 @@ export function DataGrid<T extends Record<string, unknown> = Record<string, unkn
                   >
                     <div className="flex flex-col items-center gap-2">
                       <div className="animate-spin rounded-full h-7 w-7 border-2 border-slate-200 dark:border-slate-700 border-t-brand-600 dark:border-t-brand-400" />
-                      <p className="text-sm text-slate-400 dark:text-slate-500">Carregando...</p>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">Carregando...</p>
                     </div>
                   </td>
                 </tr>
@@ -280,7 +280,7 @@ export function DataGrid<T extends Record<string, unknown> = Record<string, unkn
                     colSpan={visibleColumnsData.length + (showActions ? 1 : 0)}
                     className="px-5 py-12 text-center"
                   >
-                    <p className="text-sm text-slate-400 dark:text-slate-500">{emptyMessage}</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{emptyMessage}</p>
                   </td>
                 </tr>
               ) : (
@@ -381,7 +381,7 @@ export function DataGrid<T extends Record<string, unknown> = Record<string, unkn
       <Modal
         isOpen={showColumnModal}
         onClose={() => setShowColumnModal(false)}
-        title="Personalizar Colunas"
+        title="Personalizar colunas"
         size="sm"
         footer={
           <>
@@ -395,7 +395,7 @@ export function DataGrid<T extends Record<string, unknown> = Record<string, unkn
                 setShowColumnModal(false);
               }}
             >
-              Mostrar Todas
+              Mostrar todas
             </Button>
           </>
         }
@@ -426,7 +426,7 @@ export function DataGrid<T extends Record<string, unknown> = Record<string, unkn
                 <span className="text-sm text-slate-700 dark:text-slate-300">
                   {column.label}
                   {isRequired && (
-                    <span className="ml-2 text-xs text-slate-400 dark:text-slate-500">(obrigatória)</span>
+                    <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">(obrigatória)</span>
                   )}
                 </span>
               </label>

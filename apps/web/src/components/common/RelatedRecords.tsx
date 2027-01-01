@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useNavigate } from 'react-router-dom';
 import { DataGrid } from './DataGrid';
 import LoadingSpinner from './LoadingSpinner';
@@ -43,7 +44,7 @@ export default function RelatedRecords<T extends RelatedRecord = RelatedRecord>(
       <div className="mb-3">
         <h3 className="text-base font-semibold font-display text-slate-800 dark:text-slate-200">{title}</h3>
         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          {records.length} registro(s) encontrado(s)
+          {plural(records.length, 'registro encontrado', 'registros encontrados')}
         </p>
       </div>
 

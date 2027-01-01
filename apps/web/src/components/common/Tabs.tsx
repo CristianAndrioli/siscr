@@ -14,7 +14,7 @@ interface TabsProps {
 }
 
 /**
- * Componente de abas estilo Salesforce
+ * Abas de uma ficha (detalhe de registro)
  */
 export default function Tabs({ tabs, defaultTab, className = '' }: TabsProps) {
   const [activeTab, setActiveTab] = useState(() => {
@@ -47,7 +47,7 @@ export default function Tabs({ tabs, defaultTab, className = '' }: TabsProps) {
     <div className={className}>
       {/* Cabeçalho das abas — rolável no mobile */}
       <div className="border-b border-slate-200 dark:border-slate-800 overflow-x-auto overflow-y-hidden">
-        <nav className="-mb-px flex gap-6 whitespace-nowrap" aria-label="Tabs">
+        <nav className="flex gap-6 whitespace-nowrap" aria-label="Seções">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -55,19 +55,18 @@ export default function Tabs({ tabs, defaultTab, className = '' }: TabsProps) {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={`
-                  inline-flex items-center gap-2 py-3 px-1 border-b-2 font-medium text-sm transition-colors
-                  focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40 rounded-t
+                  inline-flex items-center gap-2 h-10 border-b-2 font-medium text-sm transition-colors focus-visible:-outline-offset-2
                   ${
                     isActive
-                      ? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300'
-                      : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
+                      ? 'border-brand-600 text-slate-900 dark:border-brand-300 dark:text-slate-50'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'
                   }
                 `}
                 aria-current={isActive ? 'page' : undefined}
               >
                 {tab.label}
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span className={`py-0.5 px-2 text-xs font-semibold rounded-full ${
+                  <span className={`py-0.5 px-1.5 text-xs font-medium rounded ${
                     isActive
                       ? 'bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300'
                       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
@@ -82,7 +81,7 @@ export default function Tabs({ tabs, defaultTab, className = '' }: TabsProps) {
       </div>
 
       {/* Conteúdo da aba ativa */}
-      <div className="mt-6">
+      <div className="mt-5">
         {tabs.find((tab) => tab.id === activeTab)?.content}
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import PageContainer from '../../components/common/PageContainer';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
@@ -7,6 +7,7 @@ import Alert from '../../components/common/Alert';
 import { locaisService, type Local } from '../../services/estoqueService';
 import { inventariosService } from '../../services/inventarios';
 import { formatApiError } from '../../utils/helpers';
+import Voltar from '../../components/common/Voltar';
 
 export default function InventarioFormPage() {
   const navigate = useNavigate();
@@ -40,13 +41,8 @@ export default function InventarioFormPage() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to="/estoque/inventario"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar aos inventários
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
+        <Voltar to="/estoque/inventario">Inventários</Voltar>
+        <h1 className="titulo-pagina">
           Novo inventário
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -56,7 +52,7 @@ export default function InventarioFormPage() {
 
       {formError && <Alert type="error" message={formError} onClose={() => setFormError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+      <div className="card p-5 sm:p-6 space-y-4">
         <Input
           label="Descrição"
           name="descricao"
@@ -76,7 +72,7 @@ export default function InventarioFormPage() {
             ))}
           </select>
         </div>
-        <p className="text-xs text-slate-400 dark:text-slate-500">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           O inventário parte da posição de estoque atual (snapshot) no momento da abertura.
         </p>
 

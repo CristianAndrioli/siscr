@@ -6,11 +6,13 @@ import { comprasService, type ItemPedidoCompraRow, type PedidoCompraListItem } f
 import { produtosService, type Produto } from '../../services/cadastros/produtos';
 import { PessoaBusca } from '../../components/PessoaBusca';
 import { fmtBRL, fmtDate } from '../../utils/format';
+import { hojeLocal } from '../../utils/dataLocal';
 import { formatApiError } from '../../utils/helpers';
 import { useErrorNotification } from '../../context/ErrorNotificationContext';
 import { DevolucaoModal } from '../../components/faturamento/DevolucaoModal';
 import { DevolucoesTab } from '../../components/faturamento/DevolucoesTab';
 import { resumoDevolucoes, type ResumoDevolucoes } from '../../services/devolucaoService';
+import Voltar from '../../components/common/Voltar';
 
 interface EmpresaRow { id: string; razao_social: string }
 interface FilialRow { id: string; nome: string; empresa_id: string }
@@ -77,7 +79,7 @@ export default function NfEntradaDetail() {
   const [fornecedorNome, setFornecedorNome] = useState('');
   const [numero, setNumero] = useState('');
   const [serie, setSerie] = useState('1');
-  const [dataEmissao, setDataEmissao] = useState(() => new Date().toISOString().slice(0, 10));
+  const [dataEmissao, setDataEmissao] = useState(() => hojeLocal());
   const [naturezaOperacao, setNaturezaOperacao] = useState('Compra de mercadorias');
   const [descontoNota, setDescontoNota] = useState(0);
   const [itens, setItens] = useState<ItemForm[]>([emptyItem()]);
@@ -260,7 +262,7 @@ export default function NfEntradaDetail() {
       navigate(`/entrada/notas/${res.id}`);
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao lançar nota de entrada.');
-      reportError(msg, err, 'Nota de Entrada');
+      reportError(msg, err, 'Nota de entrada');
       setError(msg);
     } finally {
       setSaving(false);
@@ -302,19 +304,10 @@ export default function NfEntradaDetail() {
   // ─── formulário novo ────────────────────────────────────────────────────────
   if (isNew) {
     return (
-      <div className="max-w-3xl space-y-6">
+      <div className="max-w-5xl space-y-6">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate('/entrada/notas')}
-            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            Notas de entrada
-          </button>
-          <h1 className="text-2xl font-bold font-display text-slate-800 dark:text-slate-100">
+          <Voltar to="/entrada/notas">Notas de entrada</Voltar>
+          <h1 className="titulo-pagina">
             Lançamento manual
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -329,9 +322,9 @@ export default function NfEntradaDetail() {
         )}
 
         <div className="card p-5 space-y-5">
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+          <h2 className="titulo-bloco">
             Cabeçalho
-          </p>
+          </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="input-label">Empresa *</label>
@@ -437,11 +430,11 @@ export default function NfEntradaDetail() {
 
         <div className="card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+            <h2 className="titulo-bloco">
               Itens
-            </p>
+            </h2>
             <button type="button" onClick={addItem} className="btn-ghost text-xs">
-              + Adicionar item
+              Adicionar item
             </button>
           </div>
           <div className="space-y-3">
@@ -558,8 +551,8 @@ export default function NfEntradaDetail() {
                 onChange={(e) => setDescontoNota(Number(e.target.value) || 0)}
               />
             </div>
-            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              Total: <span className="font-mono text-brand-600 dark:text-brand-400">{fmtBRL(totalNota)}</span>
+            <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Total: <span className="tabular-nums text-brand-600 dark:text-brand-400">{fmtBRL(totalNota)}</span>
             </p>
           </div>
         </div>
@@ -567,9 +560,9 @@ export default function NfEntradaDetail() {
         <div className="card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+              <h2 className="titulo-bloco">
                 Duplicatas
-              </p>
+              </h2>
               <p className="text-xs text-slate-400 mt-1">
                 Opcional. Sem duplicatas, gera um título com o total na data de emissão.
               </p>
@@ -581,7 +574,7 @@ export default function NfEntradaDetail() {
                 setDuplicatas((prev) => [...prev, { vencimento: dataEmissao, valor: totalNota || 0 }])
               }
             >
-              + Duplicata
+              Adicionar duplicata
             </button>
           </div>
           {duplicatas.map((d, idx) => (
@@ -628,9 +621,9 @@ export default function NfEntradaDetail() {
         </div>
 
         <div className="card p-5 space-y-3">
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+          <h2 className="titulo-bloco">
             Integrações
-          </p>
+          </h2>
           <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
             <input type="checkbox" checked={gerarEstoque} onChange={(e) => setGerarEstoque(e.target.checked)} />
             Gerar movimentação de estoque
@@ -667,11 +660,9 @@ export default function NfEntradaDetail() {
   // ─── detalhe leitura ────────────────────────────────────────────────────────
   if (loading || !data) {
     return (
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-5xl">
         <p className="text-slate-500">{loading ? 'Carregando…' : 'Registro não encontrado.'}</p>
-        <Link to="/entrada/notas" className="text-brand-600 text-sm mt-4 inline-block">
-          ← Voltar
-        </Link>
+        <Voltar to="/entrada/notas">Notas de entrada</Voltar>
       </div>
     );
   }
@@ -687,13 +678,11 @@ export default function NfEntradaDetail() {
   const podeDevolver = !isManual && temFornecedor && String(data.modelo ?? '55') !== '65';
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link to="/entrada/notas" className="text-sm text-brand-600 dark:text-brand-400 hover:underline">
-            ← Notas de entrada
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white mt-2">
+          <Voltar to="/entrada/notas">Notas de entrada</Voltar>
+          <h1 className="titulo-pagina mt-2">
             {String(data.emitente_nome || 'Fornecedor')}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -721,7 +710,7 @@ export default function NfEntradaDetail() {
           ) : null}
         </div>
         <div className="text-right">
-          <div className="text-2xl font-bold text-slate-900 dark:text-white">
+          <div className="text-xl font-semibold text-slate-900 dark:text-white">
             {fmtBRL(Number(data.valor_total))}
           </div>
           <div className="text-xs text-slate-500">Total</div>
@@ -758,7 +747,7 @@ export default function NfEntradaDetail() {
           )}
 
           {!temFornecedor && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+            <div className="card p-4 space-y-3">
               <h2 className="font-semibold text-slate-800 dark:text-slate-100">Vincular fornecedor</h2>
               <p className="text-sm text-slate-500">
                 Não encontramos cadastro de fornecedor com o CNPJ{' '}
@@ -777,7 +766,7 @@ export default function NfEntradaDetail() {
                 type="button"
                 disabled={vincBusy || !fornecedorIdRead}
                 onClick={vincularFornecedor}
-                className="px-4 py-2 rounded-lg bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 text-sm font-medium disabled:opacity-50"
+                className="btn-primary"
               >
                 {vincBusy ? 'Salvando…' : 'Salvar vínculo'}
               </button>
@@ -798,7 +787,7 @@ export default function NfEntradaDetail() {
                 type="button"
                 disabled={!podeDevolver}
                 onClick={() => setDevolvendo(true)}
-                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium disabled:opacity-50"
+                className="btn-primary"
               >
                 Devolver ao fornecedor
               </button>
@@ -818,7 +807,7 @@ export default function NfEntradaDetail() {
                 type="button"
                 disabled={gerando}
                 onClick={gerarCp}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-50"
+                className="btn-primary"
               >
                 {gerando ? 'Gerando…' : 'Gerar contas a pagar'}
               </button>
@@ -833,7 +822,7 @@ export default function NfEntradaDetail() {
                   <li key={c.id}>
                     <Link
                       to={`/financeiro/contas-pagar/${c.id}`}
-                      className="flex justify-between gap-4 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                      className="btn-secondary"
                     >
                       <span className="text-sm text-slate-700 dark:text-slate-200">{c.descricao}</span>
                       <span className="text-sm tabular-nums">
@@ -848,9 +837,9 @@ export default function NfEntradaDetail() {
 
           <div>
             <h2 className="font-semibold text-slate-800 dark:text-slate-100 mb-2">Itens</h2>
-            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+            <div className="card overflow-x-auto">
               <table className="min-w-full text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs uppercase text-slate-500">
+                <thead className="bg-slate-50 dark:bg-slate-800/50 text-left text-xs text-slate-500">
                   <tr>
                     <th className="px-3 py-2">Descrição</th>
                     <th className="px-3 py-2">Produto</th>
@@ -885,7 +874,7 @@ export default function NfEntradaDetail() {
                           '—'
                         )}
                       </td>
-                      <td className="px-3 py-2 font-mono text-xs">{it.cfop ?? '—'}</td>
+                      <td className="px-3 py-2 tabular-nums text-xs">{it.cfop ?? '—'}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{it.quantidade}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{fmtBRL(it.valorTotal)}</td>
                     </tr>

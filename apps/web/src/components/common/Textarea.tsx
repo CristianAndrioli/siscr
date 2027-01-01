@@ -44,14 +44,14 @@ export default function Textarea({
         placeholder={placeholder}
         required={required}
         className={`
-          block w-full px-3 py-2 rounded-lg border text-sm
+          block w-full px-3 py-2 rounded-control border text-sm
           bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100
           placeholder-slate-400 dark:placeholder-slate-500
           transition-colors duration-150
           focus:outline-none focus:ring-2
           ${error
-            ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-            : 'border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500/20'}
+            ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25'
+            : 'border-slate-300 dark:border-slate-600 focus:border-brand-500 focus:ring-brand-500/25'}
         `}
         {...props}
       />

@@ -1,3 +1,4 @@
+import Resumo from '../../components/common/Resumo';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../../components/Layout';
@@ -52,14 +53,14 @@ function StepBar({ current }: { current: number }) {
         return (
           <div key={i} className="flex items-center flex-1 last:flex-none">
             <div className="flex flex-col items-center">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border-2 transition-colors ${
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold border-2 transition-colors ${
                 done   ? 'bg-brand-600 border-brand-600 text-white' :
                 active ? 'border-brand-600 text-brand-600 bg-white dark:bg-slate-900' :
-                         'border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500 bg-white dark:bg-slate-900'
+                         'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900'
               }`}>
                 {done ? <Icon d={icons.check} className="w-4 h-4" /> : i + 1}
               </div>
-              <span className={`mt-1 text-xs font-medium ${active ? 'text-brand-600 dark:text-brand-400' : done ? 'text-slate-700 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>
+              <span className={`mt-1 text-xs font-medium ${active ? 'text-brand-600 dark:text-brand-400' : done ? 'text-slate-700 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>
                 {label}
               </span>
             </div>
@@ -93,8 +94,8 @@ function Step1({ contas, selected, onSelect, onNext }: {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Selecionar conta bancária</h2>
-        <p className="text-sm text-slate-400 dark:text-slate-500 mt-0.5">Escolha a conta cujo extrato será importado.</p>
+        <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Selecionar conta bancária</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Escolha a conta cujo extrato será importado.</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -109,17 +110,12 @@ function Step1({ contas, selected, onSelect, onNext }: {
             }`}
           >
             <div className="flex items-center gap-3">
-              <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                selected?.id === c.id ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-              }`}>
-                <Icon d={icons.bank} className="w-5 h-5" />
-              </div>
               <div className="min-w-0 flex-1">
                 <div className="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">{c.nome}</div>
-                <div className="text-xs text-slate-400 dark:text-slate-500 truncate">
-                  {c.banco_nome ?? 'Sem banco'}{c.agencia ? ` · Ag. ${c.agencia}` : ''}{c.conta ? ` · Cc. ${c.conta}` : ''}
+                <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {[c.banco_nome ?? 'Sem banco', c.agencia && `agência ${c.agencia}`, c.conta && `conta ${c.conta}`].filter(Boolean).join(', ')}
                 </div>
-                <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400 mt-0.5">
+                <div className="text-xs font-medium text-slate-700 dark:text-slate-200 mt-0.5">
                   {fmtCurrency(c.saldo_atual)}
                 </div>
               </div>
@@ -134,7 +130,7 @@ function Step1({ contas, selected, onSelect, onNext }: {
       </div>
 
       {/* Method hint */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden mt-2">
+      <div className="card overflow-hidden mt-2">
         <div className="flex">
           <button className="flex-1 flex items-center gap-3 p-4 bg-brand-50 dark:bg-brand-950 border-r border-brand-200 dark:border-brand-800">
             <div className="w-9 h-9 rounded-lg bg-brand-600 flex items-center justify-center flex-none">
@@ -151,7 +147,7 @@ function Step1({ contas, selected, onSelect, onNext }: {
             </div>
             <div className="text-left">
               <div className="text-sm font-semibold text-slate-500 dark:text-slate-400">Integração bancária</div>
-              <div className="text-xs text-slate-400 dark:text-slate-500">Em desenvolvimento</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">Em desenvolvimento</div>
             </div>
           </div>
         </div>
@@ -161,7 +157,7 @@ function Step1({ contas, selected, onSelect, onNext }: {
         <button
           onClick={onNext}
           disabled={!selected}
-          className="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="btn-primary"
         >
           Continuar
         </button>
@@ -204,8 +200,8 @@ function Step2({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Importar extrato OFX</h2>
-        <p className="text-sm text-slate-400 dark:text-slate-500 mt-0.5">
+        <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Importar extrato OFX</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
           Exporte o extrato do seu banco no formato OFX e selecione o arquivo abaixo.
         </p>
       </div>
@@ -239,12 +235,10 @@ function Step2({
           </div>
         ) : (
           <>
-            <div className="w-14 h-14 rounded-xl bg-brand-100 dark:bg-brand-900 flex items-center justify-center">
-              <Icon d={icons.upload} className="w-7 h-7 text-brand-600 dark:text-brand-400" />
-            </div>
+            <Icon d={icons.upload} className="w-6 h-6 text-slate-500 dark:text-slate-400" />
             <div className="text-center">
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Arraste e solte ou clique para selecionar</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Formatos suportados: .OFX, .QFX</p>
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Arraste o arquivo ou clique para escolher</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Arquivo OFX ou QFX, baixado no site do banco</p>
             </div>
           </>
         )}
@@ -259,7 +253,7 @@ function Step2({
 
       {/* Instructions */}
       <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4 space-y-2">
-        <p className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Como exportar o OFX do seu banco</p>
+        <h2 className="titulo-bloco">Como exportar o OFX do seu banco</h2>
         <ul className="text-xs text-slate-500 dark:text-slate-400 space-y-1 list-disc list-inside">
           <li><strong>Bradesco / Santander:</strong> Extratos → Exportar → Formato OFX</li>
           <li><strong>Itaú:</strong> Extrato → Download → Internet Banking (OFX)</li>
@@ -270,7 +264,7 @@ function Step2({
       </div>
 
       <div className="flex justify-between pt-2">
-        <button onClick={onBack} className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+        <button onClick={onBack} className="btn-secondary">
           Voltar
         </button>
       </div>
@@ -284,9 +278,9 @@ type LeftFilter = 'all' | 'pendente' | 'vinculado' | 'ignorado';
 type RightFilter = 'all' | 'contas_receber' | 'contas_pagar';
 
 function StatusPill({ acao }: { acao: string | null | undefined }) {
-  if (acao === 'conciliar') return <span className="inline-flex px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">vinculado</span>;
-  if (acao === 'ignorar')   return <span className="inline-flex px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">ignorado</span>;
-  if (acao === 'manual')    return <span className="inline-flex px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300">manual</span>;
+  if (acao === 'conciliar') return <span className="inline-flex px-1.5 py-0.5 text-xs font-semibold rounded bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">vinculado</span>;
+  if (acao === 'ignorar')   return <span className="inline-flex px-1.5 py-0.5 text-xs font-semibold rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">ignorado</span>;
+  if (acao === 'manual')    return <span className="inline-flex px-1.5 py-0.5 text-xs font-semibold rounded bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300">manual</span>;
   return null;
 }
 
@@ -439,8 +433,8 @@ function Step3({
   return (
     <div className="space-y-3">
       <div>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Vincular transações</h2>
-        <p className="text-sm text-slate-400 dark:text-slate-500 mt-0.5">
+        <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Vincular transações</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
           Selecione uma linha do extrato (esquerda) e o lançamento correspondente (direita), depois clique em <strong>Vincular</strong>.
         </p>
       </div>
@@ -451,11 +445,11 @@ function Step3({
           { label: 'Total',      v: ofxResult.transactions.length, cls: 'text-slate-700 dark:text-slate-200' },
           { label: 'Pendentes',  v: pending.length,  cls: 'text-amber-600 dark:text-amber-400' },
           { label: 'Vinculados', v: countVinc,        cls: 'text-emerald-600 dark:text-emerald-400' },
-          { label: 'Ignorados',  v: countIgn + countMan, cls: 'text-slate-400 dark:text-slate-500' },
+          { label: 'Ignorados',  v: countIgn + countMan, cls: 'text-slate-500 dark:text-slate-400' },
         ].map(s => (
-          <div key={s.label} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 text-center">
-            <div className={`text-xl font-bold ${s.cls}`}>{s.v}</div>
-            <div className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">{s.label}</div>
+          <div key={s.label} className="card p-2.5 text-center">
+            <div className={`text-xl font-semibold ${s.cls}`}>{s.v}</div>
+            <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{s.label}</div>
           </div>
         ))}
       </div>
@@ -474,14 +468,14 @@ function Step3({
       <div className="grid grid-cols-[1fr_32px_1fr] gap-0 items-stretch">
 
         {/* ──── Left: OFX transactions ──── */}
-        <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden flex flex-col">
+        <div className="card overflow-hidden flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex-none">
             <div>
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Extrato bancário (OFX)</p>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500">Selecione uma linha do banco</p>
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Extrato bancário (OFX)</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Selecione uma linha do banco</p>
             </div>
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-900">
+            <span className="text-xs font-semibold px-1.5 py-0.5 rounded-md bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 border border-brand-100 dark:border-brand-900">
               {ofxResult.transactions.length} linhas
             </span>
           </div>
@@ -493,13 +487,13 @@ function Step3({
                 value={leftSearch}
                 onChange={e => setLeftSearch(e.target.value)}
                 placeholder="Buscar…"
-                className="w-full pl-6 pr-2 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="input h-8 px-2 pl-6 pr-2 text-xs"
               />
             </div>
             <select
               value={leftFilter}
               onChange={e => setLeftFilter(e.target.value as LeftFilter)}
-              className="text-[11px] px-1.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 focus:outline-none"
+              className="input h-8 px-2 w-auto text-xs"
             >
               <option value="all">Todos</option>
               <option value="pendente">Pendentes</option>
@@ -510,7 +504,7 @@ function Step3({
           {/* List */}
           <div className="overflow-y-auto flex-1" style={{ maxHeight: '44vh' }}>
             {filteredLeft.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400 dark:text-slate-500">Nenhuma transação.</div>
+              <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">Nenhuma transação.</div>
             ) : filteredLeft.map(t => {
               const dec = decisions[t.fitid];
               const isSelected = selectedFitid === t.fitid;
@@ -531,7 +525,7 @@ function Step3({
                         : 'hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer',
                   ].join(' ')}
                 >
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-none mt-0.5 text-[10px] font-bold ${
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-none mt-0.5 text-xs font-semibold ${
                     isCr ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300'
                          : 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300'
                   }`}>
@@ -540,22 +534,22 @@ function Step3({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1 flex-wrap">
                       <span className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate max-w-[110px]">{t.descricao}</span>
-                      {isDup && <span className="text-[9px] px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300">dup</span>}
+                      {isDup && <span className="text-xs px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-900 text-amber-700 dark:text-amber-300">dup</span>}
                       {dec && <StatusPill acao={dec.acao} />}
                     </div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">{fmtDate(t.data)}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{fmtDate(t.data)}</div>
                     {dec?.acao === 'conciliar' && dec.origem_desc && (
-                      <div className="text-[10px] text-emerald-600 dark:text-emerald-400 truncate">↔ {dec.origem_desc}</div>
+                      <div className="text-xs text-slate-600 dark:text-slate-300 truncate">Vinculado a {dec.origem_desc}</div>
                     )}
                   </div>
                   <div className="flex-none flex flex-col items-end gap-1">
-                    <span className={`text-xs font-bold ${isCr ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                    <span className={`text-xs font-semibold ${isCr ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                       {isCr ? '+' : '−'}{fmtCurrency(t.valor)}
                     </span>
                     {isDone && (
                       <button
                         onClick={e => { e.stopPropagation(); handleUndoDecision(t.fitid); }}
-                        className="text-[9px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline"
+                        className="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 underline"
                       >
                         desfazer
                       </button>
@@ -581,12 +575,12 @@ function Step3({
         </div>
 
         {/* ──── Right: CR/CP records ──── */}
-        <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden flex flex-col">
+        <div className="card overflow-hidden flex flex-col">
           {/* Header */}
           <div className="flex items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex-none">
             <div>
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">Lançamentos financeiros</p>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500">
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">Lançamentos financeiros</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {selectedFitid
                   ? currentSugg.length > 0
                     ? `${currentSugg.length} sugestão${currentSugg.length > 1 ? 'ões' : ''} para esta linha`
@@ -597,7 +591,7 @@ function Step3({
             <select
               value={rightFilter}
               onChange={e => setRightFilter(e.target.value as RightFilter)}
-              className="text-[10px] px-1.5 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300 focus:outline-none"
+              className="input h-8 px-2 w-auto text-xs"
             >
               <option value="all">CR + CP</option>
               <option value="contas_receber">Só CR</option>
@@ -612,18 +606,18 @@ function Step3({
                 value={rightSearch}
                 onChange={e => setRightSearch(e.target.value)}
                 placeholder="Buscar por nome, valor…"
-                className="w-full pl-6 pr-2 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="input h-8 px-2 pl-6 pr-2 text-xs"
               />
             </div>
           </div>
           {/* List */}
           <div className="overflow-y-auto flex-1" style={{ maxHeight: '44vh' }}>
             {!selectedFitid ? (
-              <div className="py-10 text-center text-xs text-slate-400 dark:text-slate-500 px-4">
-                ← Selecione uma linha do extrato para ver sugestões
+              <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400 px-4">
+                Selecione uma linha do extrato para ver sugestões
               </div>
             ) : filteredRight.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400 dark:text-slate-500 px-4">
+              <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400 px-4">
                 Nenhum lançamento encontrado.<br />
                 Use <span className="font-semibold">Baixar sem vínculo</span> para criar um movimento avulso.
               </div>
@@ -645,7 +639,7 @@ function Step3({
                         : 'hover:bg-slate-50 dark:hover:bg-slate-800',
                   ].join(' ')}
                 >
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-none mt-0.5 text-[9px] font-bold ${
+                  <div className={`w-5 h-5 rounded-full flex items-center justify-center flex-none mt-0.5 text-xs font-semibold ${
                     isCr ? 'bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300'
                          : 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300'
                   }`}>
@@ -655,19 +649,19 @@ function Step3({
                     <div className="flex items-center gap-1 flex-wrap">
                       <span className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate max-w-[100px]">{r.descricao}</span>
                       {isSugg && (
-                        <span className="text-[9px] px-1 py-0.5 rounded bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300">sugerido</span>
+                        <span className="text-xs px-1 py-0.5 rounded bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300">sugerido</span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {r.pessoa_nome ? `${r.pessoa_nome} · ` : ''}{fmtDate(r.data)}
                     </div>
                   </div>
                   <div className="flex-none text-right">
-                    <div className={`text-xs font-bold ${isCr ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+                    <div className={`text-xs font-semibold ${isCr ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                       {fmtCurrency(r.valor)}
                     </div>
                     {isSugg && (
-                      <div className="text-[10px] text-slate-400 dark:text-slate-500">{r.score}%</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{r.score}%</div>
                     )}
                   </div>
                 </div>
@@ -687,13 +681,13 @@ function Step3({
           }`}>
             {selectedOFXTrn ? (
               <>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 mb-0.5">Extrato selecionado</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Extrato selecionado</div>
                 <div className={`font-bold ${selectedOFXTrn.tipo === 'credito' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                   {selectedOFXTrn.tipo === 'credito' ? '+' : '−'}{fmtCurrency(selectedOFXTrn.valor)}
                 </div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500">{fmtDate(selectedOFXTrn.data)}</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400">{fmtDate(selectedOFXTrn.data)}</div>
               </>
-            ) : <span className="text-slate-400 dark:text-slate-500 text-xs">—</span>}
+            ) : <span className="text-slate-500 dark:text-slate-400 text-xs">—</span>}
           </div>
 
           <div className={`px-3 py-2 rounded-xl border text-center min-w-[80px] ${
@@ -703,13 +697,13 @@ function Step3({
                 ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950'
                 : 'border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950'
           }`}>
-            <div className="text-[10px] text-slate-400 dark:text-slate-500 mb-0.5">Δ diferença</div>
-            <div className={`text-xs font-bold ${
+            <div className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Δ diferença</div>
+            <div className={`text-xs font-semibold ${
               delta === null ? 'text-slate-400'
               : deltaOk ? 'text-emerald-600 dark:text-emerald-400'
               : 'text-amber-600 dark:text-amber-400'
             }`}>
-              {delta === null ? '—' : deltaOk ? 'R$ 0,00 ✓' : fmtCurrency(delta)}
+              {delta === null ? '—' : deltaOk ? 'R$ 0,00' : fmtCurrency(delta)}
             </div>
           </div>
 
@@ -720,15 +714,15 @@ function Step3({
           }`}>
             {selectedMatch ? (
               <>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 mb-0.5">Lançamento selecionado</div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Lançamento selecionado</div>
                 <div className={`font-bold ${selectedMatch.tipo === 'contas_receber' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
                   {fmtCurrency(selectedMatch.valor)}
                 </div>
-                <div className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                   {selectedMatch.pessoa_nome ?? selectedMatch.descricao}
                 </div>
               </>
-            ) : <span className="text-slate-400 dark:text-slate-500 text-xs">—</span>}
+            ) : <span className="text-slate-500 dark:text-slate-400 text-xs">—</span>}
           </div>
         </div>
       )}
@@ -738,7 +732,7 @@ function Step3({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={onBack}
-            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            className="btn-secondary"
           >
             Voltar
           </button>
@@ -746,13 +740,13 @@ function Step3({
             <>
               <button
                 onClick={handleIgnorar}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="btn-secondary"
               >
                 Ignorar linha
               </button>
               <button
                 onClick={handleManual}
-                className="px-3 py-2 rounded-xl border border-amber-200 dark:border-amber-800 text-sm text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950 transition-colors"
+                className="btn-secondary"
               >
                 Baixar sem vínculo
               </button>
@@ -765,18 +759,18 @@ function Step3({
             onClick={handleVincular}
             disabled={!canVincular}
             title={!canVincular ? 'Selecione uma linha de cada painel' : ''}
-            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
+            className="btn-primary"
           >
             <Icon d={icons.link} className="w-4 h-4" />
-            Vincular ↔
+            Vincular
           </button>
           <button
             onClick={onNext}
             disabled={!allDecided}
             title={!allDecided ? `${pending.length} transação${pending.length > 1 ? 'ões' : ''} sem decisão` : ''}
-            className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="btn-primary"
           >
-            {allDecided ? 'Confirmar →' : `${pending.length} pendente${pending.length > 1 ? 's' : ''}`}
+            {allDecided ? 'Confirmar' : `${pending.length} pendente${pending.length > 1 ? 's' : ''}`}
           </button>
         </div>
       </div>
@@ -809,18 +803,18 @@ function Step4({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">Confirmar importação</h2>
-        <p className="text-sm text-slate-400 dark:text-slate-500 mt-0.5">Revise o resumo antes de finalizar.</p>
+        <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Confirmar importação</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Revise o resumo antes de finalizar.</p>
       </div>
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
         {[
           { label: 'Conta bancária', value: conta.nome },
-          { label: 'Período', value: ofxResult.dateStart && ofxResult.dateEnd ? `${fmtDate(ofxResult.dateStart)} → ${fmtDate(ofxResult.dateEnd)}` : '—' },
+          { label: 'Período', value: ofxResult.dateStart && ofxResult.dateEnd ? `${fmtDate(ofxResult.dateStart)} a ${fmtDate(ofxResult.dateEnd)}` : '—' },
           { label: 'Saldo final (extrato)', value: ofxResult.balAmount != null ? fmtCurrency(ofxResult.balAmount) : '—' },
           { label: 'Total de transações', value: summary.total },
-          { label: 'Créditos', value: `${summary.totalCreditos} · ${fmtCurrency(summary.valorCreditos)}` },
-          { label: 'Débitos', value: `${summary.totalDebitos} · ${fmtCurrency(summary.valorDebitos)}` },
+          { label: 'Créditos', value: `${fmtCurrency(summary.valorCreditos)} em ${summary.totalCreditos}` },
+          { label: 'Débitos', value: `${fmtCurrency(summary.valorDebitos)} em ${summary.totalDebitos}` },
         ].map(row => (
           <div key={row.label} className="flex items-center justify-between px-4 py-3">
             <span className="text-sm text-slate-500 dark:text-slate-400">{row.label}</span>
@@ -829,22 +823,15 @@ function Step4({
         ))}
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        <div className="bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 rounded-xl p-4 text-center">
-          <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{conciliar}</div>
-          <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">Vinculados</div>
-        </div>
-        <div className="bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-center">
-          <div className="text-2xl font-bold text-amber-700 dark:text-amber-300">{manual}</div>
-          <div className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">Manuais</div>
-        </div>
-        <div className="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-4 text-center">
-          <div className="text-2xl font-bold text-slate-600 dark:text-slate-300">{ignorar}</div>
-          <div className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Ignorados</div>
-        </div>
-      </div>
+      <Resumo
+        itens={[
+          { rotulo: 'Vinculados', valor: String(conciliar) },
+          { rotulo: 'Manuais', valor: String(manual) },
+          { rotulo: 'Ignorados', valor: String(ignorar) },
+        ]}
+      />
 
-      <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-xl p-3 text-sm text-blue-700 dark:text-blue-300 flex items-start gap-2">
+      <div className="bg-brand-50 dark:bg-brand-950 border border-brand-200 dark:border-brand-800 rounded-xl p-3 text-sm text-brand-700 dark:text-brand-300 flex items-start gap-2">
         <Icon d={icons.warning} className="w-4 h-4 mt-0.5 flex-none" />
         <span>
           Os registros <strong>{manual} manuais</strong> serão criados como movimentos bancários.
@@ -853,13 +840,13 @@ function Step4({
       </div>
 
       <div className="flex justify-between pt-2">
-        <button onClick={onBack} disabled={submitting} className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors">
+        <button onClick={onBack} disabled={submitting} className="btn-secondary">
           Voltar
         </button>
         <button
           onClick={onConfirm}
           disabled={submitting}
-          className="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+          className="btn-primary"
         >
           {submitting ? (
             <>
@@ -1000,13 +987,13 @@ export function ConciliacaoWizard() {
 
   return (
     <Layout>
-      <div className="max-w-5xl mx-auto">
+      <div className="max-w-5xl">
         <div className="mb-6">
-          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100 font-display">Conciliação Bancária</h1>
-          <p className="text-sm text-slate-400 dark:text-slate-500 mt-0.5">Importe um extrato OFX e vincule as transações ao financeiro.</p>
+          <h1 className="titulo-pagina">Conciliação bancária</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Importe um extrato OFX e vincule as transações ao financeiro.</p>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-6 shadow-sm">
+        <div className="card p-6">
           <StepBar current={step} />
 
           {step === 0 && (

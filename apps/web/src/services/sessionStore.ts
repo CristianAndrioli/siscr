@@ -77,6 +77,7 @@ export interface SessionSnapshot {
 const KEYS = {
   token: 'access_token',
   tenantSlug: 'tenant_slug',
+  tenantNome: 'tenant_nome',
   tenantStatus: 'tenant_status',
   user: 'user',
   userNome: 'user_nome',
@@ -107,6 +108,11 @@ export const sessionStore = {
     return localStorage.getItem(KEYS.tenantSlug)
   },
 
+  /** Nome da empresa; vazio em sessões abertas antes de ele ser guardado. */
+  getTenantNome(): string | null {
+    return localStorage.getItem(KEYS.tenantNome) || null
+  },
+
   /** Status cache do tenant — 'active' | 'suspended' | etc. */
   getTenantStatus(): string | null {
     return localStorage.getItem(KEYS.tenantStatus)
@@ -131,6 +137,7 @@ export const sessionStore = {
   save(snapshot: SessionSnapshot): void {
     localStorage.setItem(KEYS.token, snapshot.token)
     localStorage.setItem(KEYS.tenantSlug, snapshot.tenant.slug)
+    localStorage.setItem(KEYS.tenantNome, snapshot.tenant.nome ?? '')
     localStorage.setItem(KEYS.tenantStatus, snapshot.tenant.status ?? 'active')
     localStorage.setItem(KEYS.user, JSON.stringify(snapshot.user))
     localStorage.setItem(KEYS.userNome, snapshot.user.nome || snapshot.user.email || '')
@@ -158,6 +165,7 @@ export const sessionStore = {
   clear(): void {
     localStorage.removeItem(KEYS.token)
     localStorage.removeItem(KEYS.tenantSlug)
+    localStorage.removeItem(KEYS.tenantNome)
     localStorage.removeItem(KEYS.tenantStatus)
     localStorage.removeItem(KEYS.user)
     localStorage.removeItem(KEYS.userNome)

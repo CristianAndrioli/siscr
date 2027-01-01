@@ -24,9 +24,9 @@ const VARIANT_UI: Record<
     link: 'text-emerald-600 hover:text-emerald-800 dark:hover:text-emerald-300',
   },
   info: {
-    border: 'border-sky-200 dark:border-sky-800',
-    icon: 'text-sky-500',
-    link: 'text-sky-600 hover:text-sky-800 dark:hover:text-sky-300',
+    border: 'border-brand-200 dark:border-brand-800',
+    icon: 'text-brand-500',
+    link: 'text-brand-600 hover:text-brand-800 dark:hover:text-brand-300',
   },
 };
 
@@ -72,7 +72,7 @@ export default function ErrorToastStack() {
         return (
           <div
             key={n.id}
-            className={`flex flex-col gap-2 bg-white dark:bg-slate-800 border ${ui.border} rounded-xl shadow-xl px-4 py-3 animate-slide-in`}
+            className={`flex flex-col gap-2 bg-white dark:bg-slate-800 border ${ui.border} rounded-xl shadow-pop px-4 py-3 animate-fade-in`}
             role="status"
             onMouseEnter={() => pauseDismiss(n.id)}
             onMouseLeave={() => resumeDismiss(n.id)}
@@ -106,7 +106,7 @@ export default function ErrorToastStack() {
                   }}
                   className={`text-xs underline underline-offset-2 transition-colors ${ui.link}`}
                 >
-                  Ver detalhes do erro →
+                  Ver detalhes do erro
                 </button>
               </div>
             )}

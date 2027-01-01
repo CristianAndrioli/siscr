@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BaseListPage from '../../components/common/BaseListPage';
@@ -68,8 +69,8 @@ export default function TabelasPrecoPage() {
 
   return (
     <BaseListPage
-      title="Tabelas de Preço"
-      description="Cabeçalho de tabelas de preço — percentuais ou valores fixos de ajuste sobre o preço base"
+      title="Tabelas de preço"
+      description="Ajustes em percentual ou valor fixo sobre o preço base"
       onExport={() => exportRowsToCsv('tabelas-preco', [
         { label: 'Nome', value: (r: TabelaPreco) => r.nome },
         { label: 'Tipo de ajuste', value: (r: TabelaPreco) => TIPO_AJUSTE_LABEL[r.tipo_ajuste] ?? r.tipo_ajuste },
@@ -90,13 +91,13 @@ export default function TabelasPrecoPage() {
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
             placeholder="Buscar em tabelas de preço…"
-            className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            className="input flex-1"
           />
-          <button type="submit" className="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+          <button type="submit" className="btn-secondary">
             Buscar
           </button>
         </form>
-        <Button variant="primary" onClick={() => navigate(`${BASE}/novo`)}>+ Novo</Button>
+        <Button variant="primary" onClick={() => navigate(`${BASE}/novo`)}>Nova tabela</Button>
       </div>
 
       {success && <Alert type="success" message={success} onClose={() => setSuccess('')} />}
@@ -110,16 +111,16 @@ export default function TabelasPrecoPage() {
           <Button variant="primary" size="sm" onClick={() => navigate(`${BASE}/novo`)} className="mt-4">Criar primeira tabela</Button>
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-card overflow-hidden">
+        <div className="card overflow-hidden">
           <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
             <thead className="bg-slate-50 dark:bg-slate-800/60">
               <tr>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Nome</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Ajuste</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Vigência</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Itens</th>
-                <th className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Situação</th>
-                <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Ações</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Nome</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Ajuste</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Vigência</th>
+                <th className="px-4 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400">Itens</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-slate-500 dark:text-slate-400">Situação</th>
+                <th className="px-4 py-2.5 text-right text-xs font-medium text-slate-500 dark:text-slate-400">Ações</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -133,7 +134,7 @@ export default function TabelasPrecoPage() {
                   <td className="px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300">
                     {TIPO_AJUSTE_LABEL[t.tipo_ajuste] ?? t.tipo_ajuste}
                     {t.valor_ajuste != null && (
-                      <span className="ml-1 font-mono text-xs">
+                      <span className="ml-1 tabular-nums text-xs">
                         ({t.tipo_ajuste === 'percentual' ? `${t.valor_ajuste}%` : `R$ ${t.valor_ajuste}`})
                       </span>
                     )}
@@ -141,12 +142,12 @@ export default function TabelasPrecoPage() {
                   <td className="px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400">
                     {t.vigencia_inicio || t.vigencia_fim ? `${fmtDate(t.vigencia_inicio)} — ${fmtDate(t.vigencia_fim)}` : '—'}
                   </td>
-                  <td className="px-4 py-2.5 text-sm text-right text-slate-600 dark:text-slate-300 font-mono">{t.num_itens ?? 0}</td>
+                  <td className="px-4 py-2.5 text-sm text-right text-slate-600 dark:text-slate-300 tabular-nums">{t.num_itens ?? 0}</td>
                   <td className="px-4 py-2.5 text-sm">
                     {t.ativo === 1 ? (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Ativo</span>
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Ativo</span>
                     ) : (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Inativo</span>
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Inativo</span>
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-right" onClick={e => e.stopPropagation()}>
@@ -167,8 +168,8 @@ export default function TabelasPrecoPage() {
               ))}
             </tbody>
           </table>
-          <div className="px-4 py-2 text-xs text-slate-400 dark:text-slate-500 border-t border-slate-100 dark:border-slate-800">
-            {total} registro(s)
+          <div className="px-4 py-2 text-xs text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800">
+            {plural(total, 'registro')}
           </div>
         </div>
       )}

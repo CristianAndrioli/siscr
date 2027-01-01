@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import PageContainer from '../../components/common/PageContainer';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import Alert from '../../components/common/Alert';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import { formatApiError } from '../../utils/helpers';
+import { hojeLocal } from '../../utils/dataLocal';
 import {
   abastecimentosService,
   type Abastecimento,
   type AbastecimentoForm,
 } from '../../services/abastecimentos';
 import { maquinasService, obrasService, type Maquina, type Obra } from '../../services/frota';
+import Voltar from '../../components/common/Voltar';
 
 interface FormState {
   maquinaId: string;
@@ -27,7 +29,7 @@ interface FormState {
 const EMPTY_FORM: FormState = {
   maquinaId: '',
   obraId: '',
-  data: new Date().toISOString().slice(0, 10),
+  data: '',
   litros: '',
   valorTotal: '',
   horimetro: '',
@@ -56,7 +58,7 @@ export default function AbastecimentoFormPage() {
   const [maquinas, setMaquinas] = useState<Maquina[]>([]);
   const [obras, setObras] = useState<Obra[]>([]);
   const [editing, setEditing] = useState<Abastecimento | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [form, setForm] = useState<FormState>(() => ({ ...EMPTY_FORM, data: hojeLocal() }));
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -147,13 +149,8 @@ export default function AbastecimentoFormPage() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to="/frota/abastecimentos"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar aos abastecimentos
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
+        <Voltar to="/frota/abastecimentos">Abastecimentos</Voltar>
+        <h1 className="titulo-pagina">
           {editing ? 'Editar abastecimento' : 'Novo abastecimento'}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -163,7 +160,7 @@ export default function AbastecimentoFormPage() {
 
       {formError && <Alert type="error" message={formError} onClose={() => setFormError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+      <div className="card p-5 sm:p-6 space-y-4">
         <div>
           <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5">
             Máquina<span className="text-red-500 ml-1">*</span>
@@ -171,7 +168,7 @@ export default function AbastecimentoFormPage() {
           <select
             value={form.maquinaId}
             onChange={(e) => set('maquinaId', e.target.value)}
-            className="block w-full h-9 px-3 rounded-lg border text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:border-brand-500 focus:ring-brand-500/20"
+            className="input"
           >
             <option value="">Selecione…</option>
             {maquinas.map((m) => (
@@ -189,7 +186,7 @@ export default function AbastecimentoFormPage() {
           <select
             value={form.obraId}
             onChange={(e) => set('obraId', e.target.value)}
-            className="block w-full h-9 px-3 rounded-lg border text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:border-brand-500 focus:ring-brand-500/20"
+            className="input"
           >
             <option value="">Nenhuma</option>
             {obras.map((o) => (
@@ -257,7 +254,7 @@ export default function AbastecimentoFormPage() {
             value={form.observacoes}
             onChange={(e) => set('observacoes', e.target.value)}
             rows={3}
-            className="block w-full px-3 py-2 rounded-lg border text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:border-brand-500 focus:ring-brand-500/20"
+            className="input h-auto py-2"
           />
         </div>
 

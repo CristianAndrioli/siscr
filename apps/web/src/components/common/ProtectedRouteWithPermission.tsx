@@ -57,7 +57,7 @@ export default function ProtectedRouteWithPermission({
       if (!hasModuleAccess(requiredModule)) {
         return (
           <AccessDenied
-            title="Acesso Negado"
+            title="Acesso negado"
             message="Você não tem acesso a este módulo."
           />
         );
@@ -69,7 +69,7 @@ export default function ProtectedRouteWithPermission({
   if (requiredPermission && !hasPermission(requiredPermission)) {
     return (
       <AccessDenied
-        title="Acesso Negado"
+        title="Acesso negado"
         message="Você não tem permissão para acessar esta funcionalidade."
       />
     );

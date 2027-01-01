@@ -1,19 +1,20 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import PageContainer from '../../components/common/PageContainer';
 import Button from '../../components/common/Button';
 import Alert from '../../components/common/Alert';
 import { PessoaBusca } from '../../components/PessoaBusca';
 import { formatApiError } from '../../utils/helpers';
+import { hojeLocal } from '../../utils/dataLocal';
 import {
   pessoaInteracoesService,
   TIPO_INTERACAO_LABEL,
   type InteracaoForm,
   type InteracaoTipo,
 } from '../../services/pessoaInteracoes';
+import Voltar from '../../components/common/Voltar';
 
-const hoje = () => new Date().toISOString().slice(0, 10);
-const emptyForm = (): InteracaoForm => ({ pessoaId: '', tipo: 'ligacao', data: hoje(), descricao: '' });
+const emptyForm = (): InteracaoForm => ({ pessoaId: '', tipo: 'ligacao', data: hojeLocal(), descricao: '' });
 
 export default function InteracaoFormPage() {
   const navigate = useNavigate();
@@ -42,13 +43,8 @@ export default function InteracaoFormPage() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to="/vendas-crm/interacoes"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar às interações
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
+        <Voltar to="/vendas-crm/interacoes">Interações</Voltar>
+        <h1 className="titulo-pagina">
           Nova interação
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -58,7 +54,7 @@ export default function InteracaoFormPage() {
 
       {formError && <Alert type="error" message={formError} onClose={() => setFormError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+      <div className="card p-5 sm:p-6 space-y-4">
         <div>
           <label className="input-label">Pessoa</label>
           <PessoaBusca

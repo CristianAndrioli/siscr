@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useState } from 'react';
 import {
   CCE_TEXTO_MAX,
@@ -13,8 +14,8 @@ const quando = (iso: string | null | undefined) => (iso ? new Date(iso).toLocale
 function Contador({ n, min, max }: { n: number; min: number; max: number }) {
   const ok = n >= min && n <= max;
   return (
-    <span className={`text-[11px] ${ok ? 'text-slate-500' : 'text-amber-600 dark:text-amber-400'}`}>
-      {n < min ? `faltam ${min - n} caractere(s)` : `${n}/${max}`}
+    <span className={`text-xs ${ok ? 'text-slate-500' : 'text-amber-600 dark:text-amber-400'}`}>
+      {n < min ? `faltam ${plural(min - n, 'caractere')}` : `${n}/${max}`}
     </span>
   );
 }
@@ -42,9 +43,9 @@ export function CartaCorrecaoModal({
   const ok = n >= CCE_TEXTO_MIN && n <= CCE_TEXTO_MAX && cartas.length < 20;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4">
-        <h2 className="text-lg font-bold">Carta de correção (CC-e)</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-pop p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4">
+        <h2 className="text-base font-semibold">Carta de correção (CC-e)</h2>
         <div className="text-xs rounded-lg border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 px-3 py-2 space-y-1">
           <p>
             Serve para corrigir erros que <strong>não</strong> mudam: valores, impostos, base, alíquota ou quantidade;
@@ -69,21 +70,21 @@ export function CartaCorrecaoModal({
             maxLength={CCE_TEXTO_MAX + 200}
             onChange={(e) => setTexto(e.target.value)}
             placeholder="Ex.: Onde se lê endereço de entrega Rua A, 10, leia-se Rua B, 50."
-            className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+            className="input h-auto py-2"
           />
-          <p className="text-[11px] text-slate-500 mt-1">Quebras de linha viram espaço (o leiaute aceita uma linha só).</p>
+          <p className="text-xs text-slate-500 mt-1">Quebras de linha viram espaço (o leiaute aceita uma linha só).</p>
         </div>
         {cartas.length >= 20 && <p className="text-sm text-red-600">A NF-e já tem 20 cartas de correção, o máximo permitido.</p>}
         {erro && <p className="text-sm text-red-600 dark:text-red-400">{erro}</p>}
         <div className="flex gap-3">
-          <button type="button" onClick={onClose} disabled={saving} className="flex-1 border rounded-lg py-2 text-sm">
+          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary flex-1">
             Voltar
           </button>
           <button
             type="button"
             onClick={() => onConfirm(texto)}
             disabled={saving || !ok}
-            className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50"
+            className="btn-primary flex-1"
           >
             {saving ? 'Enviando à Sefaz…' : 'Registrar na Sefaz'}
           </button>
@@ -98,22 +99,22 @@ export function CartasCorrecaoLista({ cartas, onBaixar }: { cartas: CartaCorreca
   if (!cartas.length) return null;
   const vigente = cartas[cartas.length - 1]!.sequencia;
   return (
-    <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/60 dark:bg-indigo-950/30 px-4 py-3 space-y-2">
-      <p className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">Cartas de correção</p>
+    <div className="rounded-xl border border-brand-200 dark:border-brand-900 bg-brand-50/60 dark:bg-brand-950/30 px-4 py-3 space-y-2">
+      <p className="text-xs font-semibold text-brand-900 dark:text-brand-200">Cartas de correção</p>
       <ul className="space-y-2">
         {[...cartas].reverse().map((c) => (
           <li key={c.id} className="text-xs text-slate-700 dark:text-slate-200">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">Nº {c.sequencia}</span>
               {c.sequencia === vigente ? (
-                <span className="px-1.5 rounded bg-indigo-600 text-white text-[10px] font-semibold">vigente</span>
+                <span className="px-1.5 rounded bg-brand-600 text-white text-xs font-semibold">vigente</span>
               ) : (
-                <span className="text-[10px] text-slate-500">substituída</span>
+                <span className="text-xs text-slate-500">substituída</span>
               )}
               <span className="text-slate-500">
                 {quando(c.data_registro ?? c.created_at)} · protocolo <span className="font-mono">{c.protocolo ?? '—'}</span>
               </span>
-              <button type="button" onClick={() => onBaixar(c.sequencia)} className="text-indigo-700 dark:text-indigo-300 hover:underline">
+              <button type="button" onClick={() => onBaixar(c.sequencia)} className="text-brand-700 dark:text-brand-300 hover:underline">
                 Baixar XML
               </button>
             </div>
@@ -145,9 +146,9 @@ export function InutilizarNumeroModal({
   const n = just.replace(/\s+/g, ' ').trim().length;
   const ok = n >= JUSTIFICATIVA_MIN && n <= JUSTIFICATIVA_MAX;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-xl p-6 w-full max-w-md space-y-4">
-        <h2 className="text-lg font-bold">Inutilizar o número {numero}</h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-pop p-6 w-full max-w-md space-y-4">
+        <h2 className="text-base font-semibold">Inutilizar o número {numero}</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">
           Avisa a Sefaz que o número <strong>{numero}</strong> da série {serie} não será usado. Não dá para desfazer: esta nota fica como
           <strong> Inutilizada</strong> e não pode mais ser transmitida.
@@ -165,19 +166,19 @@ export function InutilizarNumeroModal({
             value={just}
             onChange={(e) => setJust(e.target.value)}
             placeholder="Ex.: Nota emitida com erro e substituída por outra"
-            className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+            className="input"
           />
         </div>
         {erro && <p className="text-sm text-red-600 dark:text-red-400">{erro}</p>}
         <div className="flex gap-3">
-          <button type="button" onClick={onClose} disabled={saving} className="flex-1 border rounded-lg py-2 text-sm">
+          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary flex-1">
             Voltar
           </button>
           <button
             type="button"
             onClick={() => onConfirm(just)}
             disabled={saving || !ok}
-            className="flex-1 bg-red-600 hover:bg-red-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50"
+            className="btn-danger flex-1"
           >
             {saving ? 'Enviando à Sefaz…' : 'Inutilizar número'}
           </button>
@@ -215,10 +216,10 @@ export function InutilizacaoNumeracaoModal({
   const faixaTxt = (f: { inicio: number; fim: number }) => (f.inicio === f.fim ? `${f.inicio}` : `${f.inicio} a ${f.fim}`);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-pop p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4">
         <div>
-          <h2 className="text-lg font-bold">Inutilizar numeração da NF-e</h2>
+          <h2 className="text-base font-semibold">Inutilizar numeração da NF-e</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
             Série {situacao.serie} · {situacao.ambiente === 1 ? 'produção' : 'homologação'} · último número reservado {situacao.ultimoNumero || '—'}.
             Números pulados precisam ser inutilizados na Sefaz até o dia 10 do mês seguinte.
@@ -236,13 +237,13 @@ export function InutilizacaoNumeracaoModal({
             value={just}
             onChange={(e) => setJust(e.target.value)}
             placeholder="Ex.: Números pulados por notas excluídas antes da transmissão"
-            className="w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600"
+            className="input"
           />
         </div>
 
         <div>
           <p className="text-sm font-semibold mb-2">
-            {total ? `${total} número(s) sem nota no sistema` : 'Nenhum número pulado na sequência.'}
+            {total ? `${plural(total, 'número')} sem nota no sistema` : 'Nenhum número pulado na sequência.'}
           </p>
           {situacao.faixas.length > 0 && (
             <ul className="divide-y border rounded-lg dark:border-slate-700 dark:divide-slate-800">
@@ -255,7 +256,7 @@ export function InutilizacaoNumeracaoModal({
                     type="button"
                     disabled={saving || !justOk}
                     onClick={() => onInutilizar(f, just)}
-                    className="px-3 py-1 text-xs font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50"
+                    className="btn-danger h-8 px-3 text-[13px]"
                   >
                     Inutilizar
                   </button>
@@ -264,7 +265,7 @@ export function InutilizacaoNumeracaoModal({
             </ul>
           )}
           {situacao.ambiente === 1 && situacao.faixas.some((f) => f.inicio === 1) && (
-            <p className="text-[11px] text-slate-500 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Números que só foram usados em homologação aparecem aqui: em produção eles também precisam ser inutilizados.
             </p>
           )}
@@ -275,17 +276,17 @@ export function InutilizacaoNumeracaoModal({
           <div className="flex flex-wrap items-end gap-2 mt-2">
             <label className="text-xs">
               De
-              <input type="number" min={1} value={inicio} onChange={(e) => setInicio(e.target.value)} className="block w-28 border rounded px-2 py-1 bg-white dark:bg-slate-800 dark:border-slate-600" />
+              <input type="number" min={1} value={inicio} onChange={(e) => setInicio(e.target.value)} className="input h-8 px-2 w-28" />
             </label>
             <label className="text-xs">
               Até
-              <input type="number" min={1} value={fim} onChange={(e) => setFim(e.target.value)} placeholder={inicio} className="block w-28 border rounded px-2 py-1 bg-white dark:bg-slate-800 dark:border-slate-600" />
+              <input type="number" min={1} value={fim} onChange={(e) => setFim(e.target.value)} placeholder={inicio} className="input h-8 px-2 w-28" />
             </label>
             <button
               type="button"
               disabled={saving || !justOk || !manualOk}
               onClick={() => onInutilizar({ inicio: ini, fim: fi }, just)}
-              className="px-3 py-1.5 text-xs font-medium rounded-lg bg-red-600 hover:bg-red-700 text-white disabled:opacity-50"
+              className="btn-danger h-8 px-3 text-[13px]"
             >
               Inutilizar faixa
             </button>
@@ -315,7 +316,7 @@ export function InutilizacaoNumeracaoModal({
         )}
 
         <div className="flex justify-end">
-          <button type="button" onClick={onClose} disabled={saving} className="border rounded-lg px-4 py-2 text-sm">
+          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary">
             Fechar
           </button>
         </div>

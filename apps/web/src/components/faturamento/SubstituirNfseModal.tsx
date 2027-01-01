@@ -84,17 +84,17 @@ export function SubstituirNfseModal({ notaId, onClose, onCriada }: { notaId: str
     <div>
       <span className="block text-xs font-medium text-slate-500">{rotulo}</span>
       <span className="text-sm text-slate-800 dark:text-slate-100" title="A regra do Sistema Nacional não deixa mudar este campo na substituição">
-        🔒 {valorTxt}
+        {valorTxt}
       </span>
     </div>
   );
-  const input = 'w-full border rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:border-slate-600';
+  const input = 'input';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border shadow-pop p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4">
         <div>
-          <h2 className="text-lg font-bold">Substituir NFS-e{info ? ` nº ${info.original.numero}` : ''}</h2>
+          <h2 className="text-base font-semibold">Substituir NFS-e{info ? ` nº ${info.original.numero}` : ''}</h2>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
             Cria uma NFS-e nova com a correção. Quando ela for autorizada, a Sefin cancela esta por substituição e os títulos dela passam para a
             nova.
@@ -149,7 +149,7 @@ export function SubstituirNfseModal({ notaId, onClose, onCriada }: { notaId: str
               )}
             </div>
             {travado('valor') && (
-              <p className="text-[11px] text-slate-500 -mt-2">
+              <p className="text-xs text-slate-500 -mt-2">
                 No Simples Nacional a substituta não pode mudar competência, tomador nem valor. Para isso, cancele a NFS-e e emita outra.
               </p>
             )}
@@ -165,7 +165,7 @@ export function SubstituirNfseModal({ notaId, onClose, onCriada }: { notaId: str
               ) : (
                 <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
                   Código de tributação nacional
-                  <input type="text" value={codigo} onChange={(e) => setCodigo(e.target.value)} className={`${input} mt-1 font-mono`} />
+                  <input type="text" value={codigo} onChange={(e) => setCodigo(e.target.value)} className={`${input} mt-1 tabular-nums`} />
                 </label>
               )}
               <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -183,14 +183,14 @@ export function SubstituirNfseModal({ notaId, onClose, onCriada }: { notaId: str
         {erro && <p className="text-sm text-red-600 dark:text-red-400">{erro}</p>}
 
         <div className="flex gap-3">
-          <button type="button" onClick={onClose} disabled={salvando} className="flex-1 border rounded-lg py-2 text-sm">
+          <button type="button" onClick={onClose} disabled={salvando} className="btn-secondary flex-1">
             Voltar
           </button>
           <button
             type="button"
             onClick={() => void salvar()}
             disabled={salvando || !ok}
-            className="flex-1 bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 text-sm font-medium disabled:opacity-50"
+            className="btn-primary flex-1"
           >
             {salvando ? 'Criando…' : 'Criar NFS-e substituta'}
           </button>

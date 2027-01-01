@@ -16,7 +16,7 @@ import { FieldHelp } from './FieldHelp';
  */
 
 const INPUT =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 const CAIXA = 'rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 p-3 text-sm space-y-2';
 const NOTA = 'text-xs text-slate-500 dark:text-slate-400';
 const APLICAR = 'px-2 py-1 text-xs font-medium rounded-md bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-50';
@@ -105,7 +105,7 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
             onChange={(e) => set('cTribNac', e.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="00.00.00"
             inputMode="numeric"
-            className={`${INPUT} font-mono max-w-[9rem]`}
+            className={`${INPUT} tabular-nums max-w-[9rem]`}
           />
           <input
             type="text"
@@ -120,7 +120,7 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
           />
         </div>
         {aberto && lista.length > 0 && (
-          <div className="absolute z-40 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg">
+          <div className="absolute z-40 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-pop">
             {lista.map((s) => (
               <button
                 key={s.cTribNac}
@@ -129,9 +129,9 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
                 onClick={() => escolherServico(s)}
                 className="flex w-full flex-col gap-0.5 border-b border-slate-100 dark:border-slate-700 px-3 py-2 text-left last:border-0 hover:bg-slate-50 dark:hover:bg-slate-700/80"
               >
-                <span className="font-mono text-xs font-semibold text-brand-600 dark:text-brand-400">{formatarCTribNac(s.cTribNac)}</span>
+                <span className="tabular-nums text-xs font-semibold text-brand-600 dark:text-brand-400">{formatarCTribNac(s.cTribNac)}</span>
                 <span className="text-xs text-slate-700 dark:text-slate-200">{s.descricao}</span>
-                <span className="text-[10px] text-slate-400">{s.grupo}</span>
+                <span className="text-xs text-slate-400">{s.grupo}</span>
               </button>
             ))}
           </div>
@@ -142,7 +142,7 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
       {sug && (
         <div className={CAIXA}>
           <div>
-            <span className="font-mono font-semibold">{formatarCTribNac(sug.servico.cTribNac)}</span> — {sug.servico.descricao}
+            <span className="tabular-nums font-semibold">{formatarCTribNac(sug.servico.cTribNac)}</span> — {sug.servico.descricao}
             <div className={NOTA}>{sug.servico.grupo}</div>
           </div>
           {simples && sug.impeditivaSimples && (
@@ -167,7 +167,7 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
           </label>
           {sug && sug.nbs.length > 0 ? (
             <select value={form.nbs ?? ''} onChange={(e) => set('nbs', e.target.value)} className={INPUT}>
-              <option value="">— não informar —</option>
+              <option value="">Não informar</option>
               {sug.nbs.map((n) => (
                 <option key={n.nbs} value={n.nbs}>
                   {n.formatado} — {n.descricao}
@@ -182,7 +182,7 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
               onChange={(e) => set('nbs', e.target.value.replace(/\D/g, '').slice(0, 9))}
               placeholder="9 dígitos"
               inputMode="numeric"
-              className={`${INPUT} font-mono`}
+              className={`${INPUT} tabular-nums`}
             />
           )}
           <input
@@ -197,7 +197,7 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
               {listaNbs.map((n) => (
                 <div key={n.nbs} className="flex items-start justify-between gap-3">
                   <span className="text-xs">
-                    <span className="font-mono font-semibold">{n.formatado}</span> — {n.descricao}
+                    <span className="tabular-nums font-semibold">{n.formatado}</span> — {n.descricao}
                   </span>
                   <button type="button" className={APLICAR} onClick={() => { set('nbs', n.nbs); setQNbs(''); }}>
                     Usar
@@ -238,7 +238,7 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
             inputMode="numeric"
             value={form.cTribMun ?? ''}
             onChange={(e) => set('cTribMun', e.target.value.replace(/\D/g, '').slice(0, 3))}
-            className={`${INPUT} font-mono`}
+            className={`${INPUT} tabular-nums`}
           />
         </div>
         <div className="sm:col-span-2 flex items-center gap-3">
@@ -263,7 +263,7 @@ export function ServicoFiscalCampos({ form, set, simples }: Props) {
           {sug.cClassTrib.map((c) => (
             <div key={c.cClassTrib} className="flex items-start justify-between gap-3">
               <span className="text-xs">
-                <span className="font-mono font-semibold">{c.cClassTrib}</span> {c.cst && <span className="text-slate-500">CST {c.cst}</span>}{' '}
+                <span className="tabular-nums font-semibold">{c.cClassTrib}</span> {c.cst && <span className="text-slate-500">CST {c.cst}</span>}{' '}
                 {c.pRedIBS > 0 && <span className="text-emerald-700 dark:text-emerald-300">redução {c.pRedIBS}%</span>}
                 <div>{c.nome}</div>
               </span>

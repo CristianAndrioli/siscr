@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import PageContainer from '../../components/common/PageContainer';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
@@ -14,6 +14,7 @@ import {
   type ManutencaoStatus,
 } from '../../services/manutencoesFrota';
 import { maquinasService, type Maquina } from '../../services/frota';
+import Voltar from '../../components/common/Voltar';
 
 interface FormState {
   maquinaId: string;
@@ -140,13 +141,8 @@ export default function ManutencaoFrotaFormPage() {
   return (
     <PageContainer variant="form" className="space-y-6 pb-16">
       <div>
-        <Link
-          to="/frota/manutencoes"
-          className="text-sm text-brand-600 dark:text-brand-400 hover:underline inline-flex items-center gap-1 mb-2"
-        >
-          ← Voltar às manutenções
-        </Link>
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">
+        <Voltar to="/frota/manutencoes">Manutenções</Voltar>
+        <h1 className="titulo-pagina">
           {editing ? 'Editar manutenção' : 'Nova manutenção'}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -156,7 +152,7 @@ export default function ManutencaoFrotaFormPage() {
 
       {formError && <Alert type="error" message={formError} onClose={() => setFormError('')} />}
 
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
+      <div className="card p-5 sm:p-6 space-y-4">
         <div>
           <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-300 mb-1.5">
             Máquina<span className="text-red-500 ml-1">*</span>
@@ -164,7 +160,7 @@ export default function ManutencaoFrotaFormPage() {
           <select
             value={form.maquinaId}
             onChange={(e) => set('maquinaId', e.target.value)}
-            className="block w-full h-9 px-3 rounded-lg border text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:border-brand-500 focus:ring-brand-500/20"
+            className="input"
           >
             <option value="">Selecione…</option>
             {maquinas.map((m) => (
@@ -183,7 +179,7 @@ export default function ManutencaoFrotaFormPage() {
             <select
               value={form.tipo}
               onChange={(e) => set('tipo', e.target.value as ManutencaoTipo)}
-              className="block w-full h-9 px-3 rounded-lg border text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:border-brand-500 focus:ring-brand-500/20"
+              className="input"
             >
               <option value="preventiva">Preventiva</option>
               <option value="corretiva">Corretiva</option>
@@ -196,7 +192,7 @@ export default function ManutencaoFrotaFormPage() {
             <select
               value={form.status}
               onChange={(e) => set('status', e.target.value as ManutencaoStatus)}
-              className="block w-full h-9 px-3 rounded-lg border text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:border-brand-500 focus:ring-brand-500/20"
+              className="input"
             >
               <option value="pendente">Pendente</option>
               <option value="concluida">Concluída</option>
@@ -213,7 +209,7 @@ export default function ManutencaoFrotaFormPage() {
             value={form.descricao}
             onChange={(e) => set('descricao', e.target.value)}
             rows={2}
-            className="block w-full px-3 py-2 rounded-lg border text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:border-brand-500 focus:ring-brand-500/20"
+            className="input h-auto py-2"
           />
         </div>
 
@@ -244,7 +240,7 @@ export default function ManutencaoFrotaFormPage() {
             value={form.observacoes}
             onChange={(e) => set('observacoes', e.target.value)}
             rows={3}
-            className="block w-full px-3 py-2 rounded-lg border text-sm text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:border-brand-500 focus:ring-brand-500/20"
+            className="input h-auto py-2"
           />
         </div>
 

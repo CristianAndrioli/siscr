@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
 import { CnaeLookupInput } from '../../components/cadastros/CnaeLookupInput';
+import Voltar from '../../components/common/Voltar';
 
 interface EmpresaRow {
   id: string;
@@ -41,7 +42,7 @@ function normalizeEmpresa(row: unknown): EmpresaRow {
 }
 
 const FIELD =
-  'w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500';
+  'input';
 
 export function FaturamentoConfigPage() {
   const [empresas, setEmpresas] = useState<EmpresaRow[]>([]);
@@ -133,13 +134,8 @@ export function FaturamentoConfigPage() {
     <div className="max-w-2xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link
-            to="/configuracoes"
-            className="text-xs text-brand-600 dark:text-brand-400 hover:underline font-medium mb-2 inline-block"
-          >
-            ← Configurações
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100 font-display">Faturamento (NF-e)</h1>
+          <Voltar to="/configuracoes">Configurações</Voltar>
+          <h1 className="titulo-pagina">Faturamento (NF-e)</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             Ambiente SEFAZ, numeração e perfil fiscal usados na emissão de NF-e por empresa.
           </p>
@@ -152,13 +148,13 @@ export function FaturamentoConfigPage() {
         <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
           Nenhuma empresa cadastrada. Cadastre uma empresa em{' '}
           <Link to="/configuracoes/filiais" className="font-medium underline">
-            Empresas e Filiais
+            Empresas e filiais
           </Link>
           .
         </div>
       ) : (
         <>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-5">
+          <div className="card p-5 space-y-5">
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Empresa</label>
               <select
@@ -213,7 +209,7 @@ export function FaturamentoConfigPage() {
                   value={nfeSerie}
                   onChange={(e) => setNfeSerie(e.target.value)}
                   maxLength={3}
-                  className={`${FIELD} font-mono`}
+                  className={`${FIELD} tabular-nums`}
                   placeholder="1"
                 />
               </div>
@@ -225,7 +221,7 @@ export function FaturamentoConfigPage() {
                   inputMode="numeric"
                   value={nfeProximoNumero}
                   onChange={(e) => setNfeProximoNumero(e.target.value.replace(/\D/g, ''))}
-                  className={`${FIELD} font-mono`}
+                  className={`${FIELD} tabular-nums`}
                 />
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   Ajuste com cuidado em produção para não duplicar ou pular numeração indevida.
@@ -252,7 +248,7 @@ export function FaturamentoConfigPage() {
                 value={cnae}
                 onChange={setCnae}
                 disabled={saving}
-                inputClassName={`${FIELD} font-mono`}
+                inputClassName={`${FIELD} tabular-nums`}
                 hintClassName="text-xs text-slate-500 dark:text-slate-400"
               />
             </div>
@@ -274,13 +270,13 @@ export function FaturamentoConfigPage() {
               type="button"
               disabled={saving}
               onClick={save}
-              className="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold disabled:opacity-50"
+              className="btn-primary"
             >
               {saving ? 'Salvando…' : 'Salvar configurações'}
             </button>
             <Link
               to="/configuracoes/filiais"
-              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="btn-secondary"
             >
               Dados cadastrais da empresa
             </Link>

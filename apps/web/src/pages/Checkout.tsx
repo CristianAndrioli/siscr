@@ -9,8 +9,7 @@ import {
   type PlanRow,
   type PaidPlanId,
 } from '../services/subscriptions';
-import ErrorMessage from '../components/common/ErrorMessage';
-import LoadingSpinner from '../components/common/LoadingSpinner';
+import TelaEntrada, { ErroEntrada, Espera } from '../components/entrada/TelaEntrada';
 
 const PAID_IDS: PaidPlanId[] = ['basico', 'pro', 'enterprise'];
 
@@ -96,108 +95,48 @@ export default function Checkout() {
 
   const features = plan ? planFeatureLabels(plan) : [];
 
-  if (loadingPlan) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <LoadingSpinner />
-      </div>
-    );
-  }
+  if (loadingPlan) return <Espera texto="Carregando o plano…" />;
 
   if (!planParam || !plan) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center px-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 max-w-md w-full shadow-sm">
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 font-display mb-2">Escolha um plano</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
-            Use um link com o plano desejado, por exemplo <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1 rounded">/checkout?plan=basico</code>.
-          </p>
-          <Link
-            to="/plans"
-            className="block w-full text-center btn-primary py-3"
-          >
-            Ver planos
-          </Link>
-        </div>
-      </div>
+      <TelaEntrada titulo="Escolha um plano" descricao={error || 'Veja os planos disponíveis e escolha o que serve para a sua empresa.'}>
+        <Link to="/plans" className="btn-primary w-full h-10">Ver planos</Link>
+      </TelaEntrada>
     );
   }
 
-  const priceLabel = formatPlanReais(plan.preco_mensal);
-
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <header className="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex justify-between items-center">
-          <Link to="/" className="font-display font-bold text-lg text-brand-600 dark:text-brand-400">
-            SISCR
-          </Link>
-          <Link to="/plans" className="text-sm font-medium text-slate-500 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400">
-            ← Planos
-          </Link>
+    <TelaEntrada
+      titulo={`Assinar o plano ${plan.nome}`}
+      descricao="Nos planos pagos, os primeiros 14 dias são de teste."
+      rodape={<Link to="/plans" className="link">Ver outros planos</Link>}
+    >
+      <div className="mb-5 border border-slate-200 dark:border-slate-700">
+        <div className="flex items-baseline justify-between px-4 py-3">
+          <span className="text-sm text-slate-600 dark:text-slate-300">Por mês, impostos inclusos</span>
+          <span className="text-xl font-semibold text-slate-900 dark:text-slate-50 [font-stretch:88%]">{formatPlanReais(plan.preco_mensal)}</span>
         </div>
-      </header>
+        {features.length > 0 && (
+          <ul className="px-4 pb-2 text-[13px] text-slate-700 dark:text-slate-200">
+            {features.slice(0, 12).map((f) => (
+              <li key={f} className="py-1.5 border-t border-slate-200 dark:border-slate-700">{f}</li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-      <main className="max-w-2xl mx-auto px-4 py-10">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 sm:p-8 shadow-sm">
-          <h1 className="text-2xl font-bold font-display text-slate-800 dark:text-slate-100 mb-6">Assinar plano</h1>
+      {error && <ErroEntrada>{error}</ErroEntrada>}
 
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-5 mb-6">
-            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-100">{plan.nome}</h2>
-            <p className="text-2xl font-bold text-brand-600 dark:text-brand-400 mt-2">
-              {priceLabel}
-              <span className="text-base font-normal text-slate-500 dark:text-slate-400"> /mês</span>
-            </p>
-            {plan.preco_anual > 0 && (
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                ou {formatPlanReais(plan.preco_anual)}/ano (2 meses grátis)
-              </p>
-            )}
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-              Impostos inclusos. Trial de 14 dias nos planos pagos.
-            </p>
-            {features.length > 0 && (
-              <ul className="mt-4 space-y-1.5 text-sm text-slate-600 dark:text-slate-400 border-t border-slate-200 dark:border-slate-700 pt-4">
-                {features.slice(0, 12).map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <svg className="w-4 h-4 mt-0.5 flex-none text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {error && <ErrorMessage message={error} onClose={() => setError('')} />}
-
-          {!isAuthenticated ? (
-            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3 text-sm text-amber-900 dark:text-amber-200 mb-4">
-              <p className="mb-2">Faça login com a conta do tenant que deseja assinar.</p>
-              <Link
-                to={`/login?redirect=/checkout?plan=${encodeURIComponent(plan.id)}`}
-                className="font-semibold text-brand-600 dark:text-brand-400 underline"
-              >
-                Entrar
-              </Link>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handleCheckout}
-              disabled={loadingCheckout}
-              className="w-full btn-primary py-3.5 justify-center"
-            >
-              {loadingCheckout ? 'Redirecionando…' : 'Pagar com Stripe'}
-            </button>
-          )}
-
-          <p className="text-xs text-slate-400 dark:text-slate-500 text-center mt-4">
-            Cobrança segura via Stripe. Após o pagamento, o plano é atualizado automaticamente.
-          </p>
-        </div>
-      </main>
-    </div>
+      {isAuthenticated ? (
+        <button type="button" onClick={handleCheckout} disabled={loadingCheckout} className="btn-primary w-full h-10">
+          {loadingCheckout ? 'Abrindo o pagamento…' : 'Ir para o pagamento'}
+        </button>
+      ) : (
+        <Link to={`/login?redirect=/checkout?plan=${encodeURIComponent(plan.id)}`} className="btn-primary w-full h-10">
+          Entrar para assinar
+        </Link>
+      )}
+      <p className="mt-3 text-[13px] text-slate-600 dark:text-slate-400">O pagamento é feito na página segura da Stripe.</p>
+    </TelaEntrada>
   );
 }

@@ -9,6 +9,7 @@ import api from '../../services/api';
 import { ServicoFiscalCampos } from '../../components/cadastros/ServicoFiscalCampos';
 import { formatarCTribNac } from '../../services/cadastros/fiscal';
 import { camposPorRegime, type EmpresaRegime } from '../../utils/regimeTributario';
+import Voltar from '../../components/common/Voltar';
 
 const UNIDADES = ['UN', 'HR', 'DIA', 'MES', 'KM', 'SV'];
 
@@ -90,7 +91,7 @@ export function ServicosDetail() {
       }
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao salvar serviço. Verifique os dados e tente novamente.');
-      reportError(msg, err, 'Cadastro de Serviço');
+      reportError(msg, err, 'Cadastro de serviço');
       setError(msg);
     } finally {
       setSaving(false);
@@ -104,7 +105,7 @@ export function ServicosDetail() {
       navigate('/cadastros/servicos');
     } catch (err) {
       const msg = formatApiError(err, 'Erro ao excluir serviço.');
-      reportError(msg, err, 'Cadastro de Serviço');
+      reportError(msg, err, 'Cadastro de serviço');
       setError(msg);
     }
   };
@@ -121,27 +122,19 @@ export function ServicosDetail() {
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <button
-            onClick={() => navigate('/cadastros/servicos')}
-            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            Serviços
-          </button>
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">
-            {isNew ? 'Novo Serviço' : (record?.descricao ?? 'Detalhe')}
+          <Voltar to="/cadastros/servicos">Serviços</Voltar>
+          <h1 className="titulo-pagina">
+            {isNew ? 'Novo serviço' : (record?.descricao ?? 'Detalhe')}
           </h1>
         </div>
         {!isNew && !isEditing && (
           <div className="flex gap-2">
             <button
               onClick={() => setIsEditing(true)}
-              className="flex items-center gap-1.5 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="btn-secondary"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
@@ -150,7 +143,7 @@ export function ServicosDetail() {
             </button>
             <button
               onClick={handleDelete}
-              className="flex items-center gap-1.5 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
+              className="btn-danger-outline"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
@@ -169,9 +162,9 @@ export function ServicosDetail() {
 
       {/* Visualização */}
       {!isNew && !isEditing && record && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
+        <div className="card p-6">
           <div className="mb-4">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs font-mono font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs tabular-nums font-semibold">
               # {record.codigo}
             </span>
           </div>
@@ -189,7 +182,7 @@ export function ServicosDetail() {
               { label: 'Situação', value: record.ativo ? 'Ativo' : 'Inativo' },
             ].map(({ label, value }) => (
               <div key={label}>
-                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">{label}</dt>
+                <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
                 <dd className="mt-1 text-sm text-slate-800 dark:text-slate-100">{value}</dd>
               </div>
             ))}
@@ -199,11 +192,11 @@ export function ServicosDetail() {
 
       {/* Formulário */}
       {(isNew || isEditing) && (
-        <form onSubmit={handleSubmit} className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="card p-6 space-y-5">
           {!isNew && record && (
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-700">
               <span className="text-xs text-slate-500 dark:text-slate-400">Código gerado pelo sistema:</span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-mono font-semibold">
+              <span className="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs tabular-nums font-semibold">
                 # {record.codigo}
               </span>
             </div>
@@ -218,7 +211,7 @@ export function ServicosDetail() {
                 value={form.sku ?? ''}
                 onChange={e => set('sku', e.target.value)}
                 placeholder="Ex: SERV-CONSULT-01"
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="input"
               />
             </div>
             <div>
@@ -229,7 +222,7 @@ export function ServicosDetail() {
                 value={form.unidade}
                 onChange={e => set('unidade', e.target.value)}
                 required
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="input"
               >
                 {UNIDADES.map(u => <option key={u} value={u}>{u}</option>)}
               </select>
@@ -244,7 +237,7 @@ export function ServicosDetail() {
                 onChange={e => set('descricao', e.target.value)}
                 required
                 placeholder="Descrição do serviço"
-                className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="input"
               />
             </div>
             <div>
@@ -275,14 +268,14 @@ export function ServicosDetail() {
             <button
               type="button"
               onClick={() => isNew ? navigate('/cadastros/servicos') : setIsEditing(false)}
-              className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              className="btn-secondary"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 disabled:bg-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors"
+              className="btn-primary"
             >
               {saving ? 'Salvando...' : 'Salvar'}
             </button>

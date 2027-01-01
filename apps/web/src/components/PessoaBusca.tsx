@@ -111,7 +111,7 @@ export function PessoaBusca({ value, displayValue, onChange, tipoCadastro, place
           onChange={handleChange}
           onFocus={handleFocus}
           placeholder={placeholder}
-          className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 pr-8 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500 placeholder-slate-400"
+          className="input pr-8"
         />
         {query && (
           <button type="button" onClick={limpar} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
@@ -131,7 +131,7 @@ export function PessoaBusca({ value, displayValue, onChange, tipoCadastro, place
       </div>
 
       {aberto && buscou && resultados.length === 0 && !loading && (
-        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl px-4 py-3">
+        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-pop px-4 py-3">
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {query.trim()
               ? `Nenhum ${rotulo} encontrado para “${query.trim()}”.`
@@ -141,12 +141,12 @@ export function PessoaBusca({ value, displayValue, onChange, tipoCadastro, place
       )}
 
       {aberto && resultados.length > 0 && (
-        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl overflow-hidden max-h-52 overflow-y-auto">
+        <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-pop overflow-hidden max-h-52 overflow-y-auto">
           {resultados.map(p => (
             <button key={p.id} type="button" onMouseDown={() => selecionar(p)}
               className="w-full text-left px-4 py-2.5 hover:bg-brand-50 dark:hover:bg-brand-950 transition-colors border-b border-slate-100 dark:border-slate-700 last:border-0">
               <div className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">{p.nome}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">{p.cpf_cnpj || p.tipo_cadastro}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{p.cpf_cnpj || p.tipo_cadastro}</div>
             </button>
           ))}
         </div>

@@ -27,13 +27,10 @@ const VISUALIZACOES: { key: RelatorioVisualizacao; label: string }[] = [
   { key: 'linha', label: 'Linha' }, { key: 'pizza', label: 'Pizza' },
 ];
 
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+function Step({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500 mb-2.5">
-        <span className="w-4 h-4 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center text-[10px] font-bold flex-none">{n}</span>
-        {title}
-      </p>
+      <p className="text-[13px] font-medium text-slate-900 dark:text-slate-100 mb-2">{title}</p>
       {children}
     </div>
   );
@@ -44,8 +41,11 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     <button
       type="button"
       onClick={onClick}
-      className={`px-3 h-8 rounded-control text-xs font-medium transition-colors ${
-        active ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+      aria-pressed={active}
+      className={`px-2.5 h-8 rounded-control border text-[13px] transition-colors ${
+        active
+          ? 'bg-brand-50 dark:bg-brand-900/50 border-brand-400 dark:border-brand-500 text-brand-800 dark:text-brand-100 font-medium'
+          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-500'
       }`}
     >
       {children}
@@ -55,17 +55,9 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 function Segmented<T extends string>({ options, value, onChange }: { options: { key: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="flex items-center gap-0.5 p-0.5 rounded-control bg-slate-100 dark:bg-slate-800 w-fit">
+    <div className="alternador max-w-full [&>button]:px-2.5">
       {options.map(o => (
-        <button
-          key={o.key}
-          onClick={() => onChange(o.key)}
-          className={`px-3 h-7 rounded-[7px] text-xs font-semibold transition-colors ${
-            value === o.key ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-          }`}
-        >
-          {o.label}
-        </button>
+        <button key={o.key} type="button" aria-pressed={value === o.key} onClick={() => onChange(o.key)}>{o.label}</button>
       ))}
     </div>
   );
@@ -192,20 +184,20 @@ export default function RelatoriosPage() {
   return (
     <Layout>
       {/* Conteúdo interativo — some na impressão, ver bloco .print-only abaixo */}
-      <div className="space-y-5 animate-fade-up print:hidden">
+      <div className="space-y-5 print:hidden">
         <div>
-          <h1 className="text-2xl font-bold font-display text-slate-900 dark:text-slate-100">Relatórios</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Construtor dinâmico — monte, salve e exporte relatórios sob medida.</p>
+          <h1 className="titulo-pagina">Relatórios</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Escolha os dados, confira a prévia ao lado e exporte em PDF ou CSV.</p>
         </div>
 
         {error && (
           <div className="px-4 py-3 rounded-card border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-sm">{error}</div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-5 items-start">
           {/* Painel de configuração */}
           <div className="card p-5 space-y-6">
-            <Step n={1} title="Fonte de dados">
+            <Step title="Fonte de dados">
               <div className="flex flex-wrap gap-2">
                 {FONTE_ORDEM.map(f => (
                   <Chip key={f} active={fonte === f} onClick={() => handleTrocarFonte(f)}>{fontes?.[f]?.label ?? f}</Chip>
@@ -213,7 +205,7 @@ export default function RelatoriosPage() {
               </div>
             </Step>
 
-            <Step n={2} title="Colunas">
+            <Step title="Colunas">
               <div className="flex flex-wrap gap-2">
                 {Object.entries(fonteInfo?.colunas ?? {}).map(([key, col]) => (
                   <Chip key={key} active={colunas.includes(key)} onClick={() => toggleColuna(key)}>{col.label}</Chip>
@@ -221,11 +213,11 @@ export default function RelatoriosPage() {
               </div>
             </Step>
 
-            <Step n={3} title="Período">
+            <Step title="Período">
               <Segmented options={PERIODOS} value={periodo} onChange={setPeriodo} />
             </Step>
 
-            <Step n={4} title="Agrupar por">
+            <Step title="Agrupar por">
               <div className="flex flex-wrap gap-2">
                 <Chip active={agrupamento === 'nenhum'} onClick={() => setAgrupamento('nenhum')}>Sem agrupamento</Chip>
                 {(fonteInfo?.groupable ?? []).map(key => (
@@ -234,24 +226,19 @@ export default function RelatoriosPage() {
               </div>
             </Step>
 
-            <Step n={5} title="Visualização">
+            <Step title="Visualização">
               <Segmented options={VISUALIZACOES} value={visualizacao} onChange={handleVisualizacaoChange} />
             </Step>
           </div>
 
           {/* Preview */}
-          <div className="space-y-5">
+          <div className="space-y-5 min-w-0">
             <div className="card p-5">
               <div className="flex items-center justify-between flex-wrap gap-3 mb-4">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-lg font-bold font-display text-slate-900 dark:text-slate-100">{tituloGerado}</h2>
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 tracking-wide">
-                      PRÉVIA AO VIVO
-                    </span>
-                  </div>
-                  <p className="text-xs font-mono text-slate-400 dark:text-slate-500 mt-0.5">
-                    {result ? `${result.meta.registros} registro(s) · ${PERIODOS.find(p => p.key === periodo)?.label}` : '—'}
+                  <h2 className="titulo-bloco">{tituloGerado}</h2>
+                  <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                    {result ? `${result.meta.registros} registros, ${PERIODOS.find(p => p.key === periodo)?.label}` : '—'}
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -273,7 +260,7 @@ export default function RelatoriosPage() {
 
             {/* Relatórios salvos */}
             <div className="card p-5">
-              <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500 mb-3">Relatórios salvos</p>
+              <h2 className="titulo-bloco mb-3">Relatórios salvos</h2>
               <div className="flex gap-2 mb-4">
                 <input
                   type="text"
@@ -283,18 +270,18 @@ export default function RelatoriosPage() {
                   className="input flex-1"
                 />
                 <button onClick={handleSalvar} disabled={salvando || !nomeSalvar.trim()} className="btn-secondary">
-                  Salvar configuração
+                  Salvar relatório
                 </button>
               </div>
               {salvos.length === 0 ? (
-                <p className="text-xs text-slate-400 dark:text-slate-500">Nenhum relatório salvo ainda.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Nenhum relatório salvo ainda.</p>
               ) : (
                 <ul className="space-y-1.5">
                   {salvos.map(r => (
                     <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-2 rounded-control border border-slate-200 dark:border-slate-800 hover:border-brand-300 dark:hover:border-brand-700 transition-colors">
                       <button onClick={() => handleAbrirSalvo(r)} className="flex-1 min-w-0 text-left">
                         <p className="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">{r.nome}</p>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
                           {fontes?.[r.config.fonte]?.label ?? r.config.fonte} · {PERIODOS.find(p => p.key === r.config.periodo)?.label}
                         </p>
                       </button>
@@ -320,13 +307,13 @@ export default function RelatoriosPage() {
       <div className="hidden print:block text-black">
         <header className="flex items-start justify-between border-b-2 border-black pb-3 mb-4">
           <div>
-            <p className="font-bold text-base">{nomeEmpresa || 'SISCR'}</p>
+            <p className="font-semibold text-base">{nomeEmpresa || 'SISCR'}</p>
             {empresa?.cnpj && <p className="text-xs">CNPJ {formatCPFCNPJ(empresa.cnpj)}</p>}
           </div>
           <p className="text-xs">Emitido em {dataHoraGerado}</p>
         </header>
 
-        <h1 className="text-xl font-bold mb-1">{tituloGerado}</h1>
+        <h1 className="titulo-pagina mb-1">{tituloGerado}</h1>
         <p className="text-xs mb-4">
           Fonte: {fonteInfo?.label ?? fonte} · Período: {PERIODOS.find(p => p.key === periodo)?.label}
           {colunas.length > 0 && !result?.agrupado && ` · Colunas: ${colunas.map(k => fonteInfo?.colunas[k]?.label ?? k).join(', ')}`}
@@ -336,7 +323,7 @@ export default function RelatoriosPage() {
 
         <ReportPreview result={result} visualizacao={visualizacao} fonteInfo={fonteInfo} colunas={colunas} />
 
-        <footer className="mt-8 pt-3 border-t border-black text-[10px] flex items-center justify-between">
+        <footer className="mt-8 pt-3 border-t border-black text-xs flex items-center justify-between">
           <span>{nomeEmpresa || 'SISCR'}</span>
           <span>{dataHoraGerado}</span>
         </footer>

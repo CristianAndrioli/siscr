@@ -62,6 +62,7 @@ export interface DreLinha {
   codigo: string
   descricao: string
   tipo: string
+  nivel: number
   saldo_liquido: number
 }
 

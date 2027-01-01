@@ -1,3 +1,4 @@
+import { plural } from '../../utils/format';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BaseListPage from '../../components/common/BaseListPage';
@@ -10,13 +11,14 @@ import {
   type Oportunidade, type Estagio,
 } from '../../services/oportunidades';
 
+/** Só o desfecho tem cor: as etapas em andamento usam a mesma marca. */
 const COLUNA_CLS: Record<Estagio, string> = {
-  novo: 'border-t-slate-400',
-  qualificado: 'border-t-sky-400',
-  proposta: 'border-t-amber-400',
-  negociacao: 'border-t-orange-500',
+  novo: 'border-t-slate-300 dark:border-t-slate-600',
+  qualificado: 'border-t-brand-400',
+  proposta: 'border-t-brand-400',
+  negociacao: 'border-t-brand-400',
   ganho: 'border-t-positive dark:border-t-positive-dark',
-  perdido: 'border-t-negative',
+  perdido: 'border-t-negative dark:border-t-negative-dark',
 };
 
 export default function FunilVendasPage() {
@@ -72,19 +74,20 @@ export default function FunilVendasPage() {
     }
   };
 
+  const abertas = oportunidades.filter(o => !['ganho', 'perdido'].includes(o.estagio));
   const totalPorEstagio = (estagio: Estagio) =>
     oportunidades.filter(o => o.estagio === estagio).reduce((s, o) => s + o.valor_estimado, 0);
 
   return (
     <BaseListPage
-      title="Funil de Vendas"
-      description="Oportunidades comerciais por estágio — arraste os cards entre as colunas"
+      title="Funil de vendas"
+      description="Arraste uma oportunidade para mudar de etapa"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          {oportunidades.length} oportunidade(s) · {fmtBRL(oportunidades.filter(o => !['ganho', 'perdido'].includes(o.estagio)).reduce((s, o) => s + o.valor_estimado, 0))} em aberto
+          {plural(abertas.length, 'oportunidade')} em aberto, somando {fmtBRL(abertas.reduce((s, o) => s + o.valor_estimado, 0))}
         </p>
-        <Button variant="primary" onClick={() => navigate('/vendas-crm/funil/novo')}>+ Nova oportunidade</Button>
+        <Button variant="primary" onClick={() => navigate('/vendas-crm/funil/novo')}>Nova oportunidade</Button>
       </div>
 
       {error && <Alert type="error" message={error} onClose={() => setError('')} />}
@@ -106,13 +109,13 @@ export default function FunilVendasPage() {
                   setDragOverEstagio(null);
                   if (dragIdRef.current) moverEstagio(dragIdRef.current, estagio);
                 }}
-                className={`rounded-xl border-t-4 ${COLUNA_CLS[estagio]} bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-2.5 min-h-[10rem] space-y-2 transition-colors ${dragOverEstagio === estagio ? 'ring-2 ring-brand-400' : ''}`}
+                className={`border-t-[3px] ${COLUNA_CLS[estagio]} bg-slate-50 dark:bg-slate-800/40 p-2.5 min-h-[10rem] space-y-2 transition-colors ${dragOverEstagio === estagio ? 'ring-2 ring-brand-400' : ''}`}
               >
                 <div className="flex items-center justify-between px-1">
-                  <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{ESTAGIO_LABEL[estagio]}</h3>
-                  <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500">{cards.length}</span>
+                  <h3 className="text-xs font-medium text-slate-500 dark:text-slate-400">{ESTAGIO_LABEL[estagio]}</h3>
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{cards.length}</span>
                 </div>
-                <p className="text-xs font-mono text-slate-400 dark:text-slate-500 px-1">{fmtBRL(totalPorEstagio(estagio))}</p>
+                <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400 px-1">{fmtBRL(totalPorEstagio(estagio))}</p>
 
                 <div className="space-y-2">
                   {cards.map(card => (
@@ -121,7 +124,7 @@ export default function FunilVendasPage() {
                       draggable
                       onDragStart={() => { dragIdRef.current = card.id; }}
                       onDragEnd={() => { dragIdRef.current = null; }}
-                      className="bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 p-2.5 shadow-card cursor-grab active:cursor-grabbing group"
+                      className="card p-2.5 cursor-grab active:cursor-grabbing group"
                     >
                       <div className="flex items-start justify-between gap-1">
                         <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-snug">{card.titulo}</p>
@@ -135,10 +138,10 @@ export default function FunilVendasPage() {
                       </div>
                       {card.pessoa_nome && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{card.pessoa_nome}</p>}
                       <div className="flex items-center justify-between mt-2">
-                        <span className="text-xs font-mono font-semibold text-brand-700 dark:text-brand-400">{fmtBRL(card.valor_estimado)}</span>
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500">{card.probabilidade}%</span>
+                        <span className="text-xs tabular-nums font-semibold text-brand-700 dark:text-brand-400">{fmtBRL(card.valor_estimado)}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">{card.probabilidade}%</span>
                       </div>
-                      {card.vendedor_nome && <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 truncate">{card.vendedor_nome}</p>}
+                      {card.vendedor_nome && <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{card.vendedor_nome}</p>}
                       {estagio !== 'perdido' && (
                         <div className="h-1 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden mt-2">
                           <div className="h-full bg-brand-500 rounded-full" style={{ width: `${card.probabilidade}%` }} />
@@ -147,7 +150,7 @@ export default function FunilVendasPage() {
                     </div>
                   ))}
                   {cards.length === 0 && (
-                    <div className="text-center py-6 text-[11px] text-slate-300 dark:text-slate-600 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
+                    <div className="text-center py-6 text-xs text-slate-300 dark:text-slate-600 border border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
                       Nenhuma
                     </div>
                   )}

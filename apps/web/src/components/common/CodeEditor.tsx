@@ -36,13 +36,13 @@ export default function CodeEditor({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         readOnly={readOnly}
-        className="w-full font-mono text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-3 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 resize-none transition-colors"
+        className="w-full tabular-nums text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-3 focus:outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 resize-none transition-colors"
         style={{ minHeight: height }}
         placeholder={`Digite o código ${language.toUpperCase()} aqui...`}
         spellCheck={false}
       />
       <div className="absolute top-2 right-2">
-        <span className="text-[10px] font-semibold tracking-wide text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
+        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded">
           {language.toUpperCase()}
         </span>
       </div>

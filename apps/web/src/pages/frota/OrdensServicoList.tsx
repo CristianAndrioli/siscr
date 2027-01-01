@@ -24,7 +24,7 @@ const COLUMNS: SmartColumn<OrdemServico>[] = [
   { key: 'horas_trabalhadas', label: 'Horas', width: 80, align: 'right', render: v => <span className="tabular-nums">{v != null ? `${Number(v).toFixed(1)} h` : '—'}</span> },
   { key: 'valor_total', label: 'Valor', width: 110, align: 'right', render: v => v != null ? <span className="font-semibold tabular-nums">{fmtBRL(Number(v))}</span> : <span className="text-slate-400">—</span> },
   { key: 'nota_fiscal_id', label: 'NF', width: 60, align: 'center', render: v => v ? <span title="Faturada" className="text-emerald-500"><svg className="w-3.5 h-3.5 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg></span> : <span className="text-slate-300 dark:text-slate-600">—</span> },
-  { key: 'status', label: 'Status', width: 110, render: v => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${STATUS_STYLE[String(v)] ?? ''}`}>{STATUS_LABEL[String(v)] ?? String(v)}</span> },
+  { key: 'status', label: 'Status', width: 110, render: v => <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_STYLE[String(v)] ?? ''}`}>{STATUS_LABEL[String(v)] ?? String(v)}</span> },
 ];
 
 export function OrdensServicoList() {
@@ -58,18 +58,18 @@ export function OrdensServicoList() {
 
   return (
     <BaseListPage
-      title="Ordens de Serviço"
+      title="Ordens de serviço"
       description="Registro de horas trabalhadas por máquina"
       onExport={() => exportRowsToCsv('ordens-servico', smartColumnsToCsv(COLUMNS), ordens)}
     >
       <div className="flex flex-wrap gap-3">
         <form onSubmit={e => { e.preventDefault(); setPage(0); setApplied(busca.trim()); }} className="flex gap-2 flex-1">
           <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por obra, máquina ou operador..."
-            className="flex-1 min-w-48 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          <button type="submit" className="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors">Buscar</button>
+            className="input flex-1 min-w-48" />
+          <button type="submit" className="btn-secondary">Buscar</button>
         </form>
         <select value={statusFiltro} onChange={e => { setStatusFiltro(e.target.value); setPage(0); }}
-          className="border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500">
+          className="input w-auto">
           <option value="">Todos os status</option>
           <option value="pendente">Pendente</option>
           <option value="execucao">Em execução</option>

@@ -1,7 +1,10 @@
+import { fmtDateISO } from '../../utils/format';
 import type { RelatorioQueryResult, RelatorioVisualizacao, FonteInfo } from '../../services/relatorios';
 
-/** Paleta de séries do preview — acento + cores fixas do handoff de redesign. */
-const PALETTE = ['rgb(var(--brand-500))', '#b7e549', '#e8a33d', '#4e8fe2', '#e25b4e', '#9b7ede'];
+/** Fatias do gráfico de pizza, em ordem fixa (validadas para daltonismo nos dois temas). */
+const CORES = [
+  'var(--serie-1)', 'var(--serie-2)', 'var(--serie-3)', 'var(--serie-4)', 'var(--serie-5)',
+];
 
 function fmtValue(v: unknown, type: 'text' | 'number' | 'date' | undefined): string {
   if (v === null || v === undefined || v === '') return '—';
@@ -9,7 +12,17 @@ function fmtValue(v: unknown, type: 'text' | 'number' | 'date' | undefined): str
     const n = Number(v);
     return Number.isFinite(n) ? n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v);
   }
-  return String(v);
+  const texto = String(v);
+  if (type === 'date' || /^\d{4}-\d{2}-\d{2}(T|$)/.test(texto)) return fmtDateISO(texto);
+  return rotular(texto);
+}
+
+const ROTULOS: Record<string, string> = { receber: 'A receber', pagar: 'A pagar', pendente_emissao: 'XML gerado', emitida: 'Faturada', execucao: 'Em execução' };
+
+/** Códigos internos ("parcialmente_pago") viram texto de tela; o resto passa como veio. */
+function rotular(texto: string): string {
+  if (!/^[a-z]+(_[a-z]+)*$/.test(texto)) return texto;
+  return ROTULOS[texto] ?? texto[0].toUpperCase() + texto.slice(1).replace(/_/g, ' ');
 }
 
 interface GroupRow { grupo: string; registros: number; total?: number }
@@ -23,11 +36,11 @@ export default function ReportPreview({
   colunas: string[];
 }) {
   if (!result) {
-    return <p className="text-sm text-slate-400 dark:text-slate-500 py-16 text-center">Configure a fonte de dados para gerar a prévia.</p>;
+    return <p className="text-sm text-slate-600 dark:text-slate-400 py-16 text-center">Escolha a fonte de dados e ao menos uma coluna.</p>;
   }
 
   if (result.linhas.length === 0) {
-    return <p className="text-sm text-slate-400 dark:text-slate-500 py-16 text-center">Nenhum registro encontrado para esse período.</p>;
+    return <p className="text-sm text-slate-600 dark:text-slate-400 py-16 text-center">Nenhum registro neste período.</p>;
   }
 
   if (result.agrupado) {
@@ -42,8 +55,8 @@ export default function ReportPreview({
 
   if (hasChartSupport(visualizacao)) {
     return (
-      <p className="text-sm text-slate-400 dark:text-slate-500 py-16 text-center">
-        Selecione uma opção em "Agrupar por" (passo 4) para ver esse relatório como gráfico.
+      <p className="text-sm text-slate-600 dark:text-slate-400 py-16 text-center">
+        Escolha uma opção em “Agrupar por” para ver este relatório como gráfico.
       </p>
     );
   }
@@ -62,25 +75,25 @@ function GroupTable({ rows, hasTotal }: { rows: GroupRow[]; hasTotal: boolean })
     <table className="min-w-full text-sm">
       <thead>
         <tr className="border-b border-slate-200 dark:border-slate-800">
-          <th className="text-left py-2 px-3 text-[10.5px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Grupo</th>
-          <th className="text-right py-2 px-3 text-[10.5px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Registros</th>
-          {hasTotal && <th className="text-right py-2 px-3 text-[10.5px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500">Total</th>}
+          <th className="text-left py-2 px-3 text-xs font-medium text-slate-600 dark:text-slate-400">Grupo</th>
+          <th className="text-right py-2 px-3 text-xs font-medium text-slate-600 dark:text-slate-400">Registros</th>
+          {hasTotal && <th className="text-right py-2 px-3 text-xs font-medium text-slate-600 dark:text-slate-400">Total</th>}
         </tr>
       </thead>
       <tbody>
         {rows.map((r, i) => (
           <tr key={i} className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/40">
-            <td className="py-2 px-3 text-slate-700 dark:text-slate-200">{r.grupo ?? '—'}</td>
-            <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300">{r.registros}</td>
-            {hasTotal && <td className="py-2 px-3 text-right font-mono text-slate-600 dark:text-slate-300">{fmtValue(r.total, 'number')}</td>}
+            <td className="py-2 px-3 text-slate-700 dark:text-slate-200">{fmtValue(r.grupo, 'text')}</td>
+            <td className="py-2 px-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{r.registros}</td>
+            {hasTotal && <td className="py-2 px-3 text-right tabular-nums text-slate-600 dark:text-slate-300">{fmtValue(r.total, 'number')}</td>}
           </tr>
         ))}
       </tbody>
       <tfoot>
-        <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-semibold">
+        <tr className="linha-total">
           <td className="py-2 px-3 text-slate-800 dark:text-slate-100">Total</td>
-          <td className="py-2 px-3 text-right font-mono text-brand-600 dark:text-brand-400">{totalRegistros}</td>
-          {hasTotal && <td className="py-2 px-3 text-right font-mono text-brand-600 dark:text-brand-400">{fmtValue(totalGeral, 'number')}</td>}
+          <td className="py-2 px-3 text-right tabular-nums">{totalRegistros}</td>
+          {hasTotal && <td className="py-2 px-3 text-right tabular-nums">{fmtValue(totalGeral, 'number')}</td>}
         </tr>
       </tfoot>
     </table>
@@ -97,7 +110,7 @@ function RowsTable({ rows, colunas, fonteInfo }: { rows: Record<string, unknown>
         <thead>
           <tr className="border-b border-slate-200 dark:border-slate-800">
             {colunas.map(k => (
-              <th key={k} className="text-left py-2 px-3 text-[10.5px] font-bold uppercase tracking-wide text-slate-400 dark:text-slate-500 whitespace-nowrap">
+              <th key={k} className={`${numericCols.includes(k) ? 'text-right' : 'text-left'} py-2 px-3 text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap`}>
                 {fonteInfo?.colunas[k]?.label ?? k}
               </th>
             ))}
@@ -107,7 +120,7 @@ function RowsTable({ rows, colunas, fonteInfo }: { rows: Record<string, unknown>
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50 dark:hover:bg-slate-800/40">
               {colunas.map(k => (
-                <td key={k} className={`py-2 px-3 whitespace-nowrap ${fonteInfo?.colunas[k]?.type === 'number' ? 'text-right font-mono text-slate-600 dark:text-slate-300' : 'text-slate-700 dark:text-slate-200'}`}>
+                <td key={k} className={`py-2 px-3 whitespace-nowrap ${fonteInfo?.colunas[k]?.type === 'number' ? 'text-right tabular-nums text-slate-600 dark:text-slate-300' : 'text-slate-700 dark:text-slate-200'}`}>
                   {fmtValue(r[k], fonteInfo?.colunas[k]?.type)}
                 </td>
               ))}
@@ -116,9 +129,9 @@ function RowsTable({ rows, colunas, fonteInfo }: { rows: Record<string, unknown>
         </tbody>
         {numericCols.length > 0 && (
           <tfoot>
-            <tr className="border-t-2 border-slate-200 dark:border-slate-700 font-semibold">
+            <tr className="linha-total">
               {colunas.map((k, i) => (
-                <td key={k} className={`py-2 px-3 ${numericCols.includes(k) ? 'text-right font-mono text-brand-600 dark:text-brand-400' : 'text-slate-800 dark:text-slate-100'}`}>
+                <td key={k} className={`py-2 px-3 ${numericCols.includes(k) ? 'text-right tabular-nums' : 'text-slate-800 dark:text-slate-100'}`}>
                   {i === 0 ? 'Total' : numericCols.includes(k) ? fmtValue(totals[k], 'number') : ''}
                 </td>
               ))}
@@ -138,13 +151,13 @@ function BarChart({ rows, hasTotal }: { rows: GroupRow[]; hasTotal: boolean }) {
       {rows.map((r, i) => (
         <div key={i}>
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-slate-700 dark:text-slate-200 truncate">{r.grupo ?? '—'}</span>
-            <span className="font-mono text-slate-500 dark:text-slate-400">{hasTotal ? fmtValue(r.total, 'number') : r.registros}</span>
+            <span className="text-slate-700 dark:text-slate-200 truncate">{fmtValue(r.grupo, 'text')}</span>
+            <span className="tabular-nums text-slate-500 dark:text-slate-400">{hasTotal ? fmtValue(r.total, 'number') : r.registros}</span>
           </div>
-          <div className="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+          <div className="h-3 bg-slate-100 dark:bg-slate-800">
             <div
-              className="h-full rounded-full transition-all"
-              style={{ width: `${Math.max(3, ((hasTotal ? (r.total ?? 0) : r.registros) / max) * 100)}%`, backgroundColor: PALETTE[i % PALETTE.length] }}
+              className="h-full rounded-r bg-brand-600 dark:bg-brand-400"
+              style={{ width: `${Math.max(3, ((hasTotal ? (r.total ?? 0) : r.registros) / max) * 100)}%` }}
             />
           </div>
         </div>
@@ -175,36 +188,43 @@ function LineChart({ rows, hasTotal }: { rows: GroupRow[]; hasTotal: boolean }) 
           <circle key={i} cx={x} cy={y} r={3} fill="rgb(var(--brand-600))" />
         ))}
       </svg>
-      <div className="flex justify-between text-[10px] text-slate-400 dark:text-slate-500 mt-1 px-1">
-        {rows.map((r, i) => <span key={i} className="truncate max-w-[80px]">{r.grupo ?? '—'}</span>)}
+      <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400 mt-1 px-1">
+        {rows.map((r, i) => <span key={i} className="truncate max-w-[80px]">{fmtValue(r.grupo, 'text')}</span>)}
       </div>
     </div>
   );
 }
 
 function PieChart({ rows, hasTotal }: { rows: GroupRow[]; hasTotal: boolean }) {
-  const values = rows.map(r => (hasTotal ? (r.total ?? 0) : r.registros));
-  const sum = values.reduce((s, v) => s + v, 0) || 1;
+  // Até 5 fatias: da quinta em diante tudo vira "Outros", senão as cores se repetem.
+  const ordenadas = rows
+    .map(r => ({ nome: fmtValue(r.grupo, 'text'), v: hasTotal ? (r.total ?? 0) : r.registros }))
+    .sort((a, b) => b.v - a.v);
+  const fatias = ordenadas.length <= 5 ? ordenadas : [
+    ...ordenadas.slice(0, 4),
+    { nome: 'Outros', v: ordenadas.slice(4).reduce((s, r) => s + r.v, 0) },
+  ];
+  const sum = fatias.reduce((s, f) => s + f.v, 0) || 1;
   let acc = 0;
-  const segments = values.map((v, i) => {
+  const segments = fatias.map((f, i) => {
     const start = (acc / sum) * 360;
-    acc += v;
-    const end = (acc / sum) * 360;
-    return `${PALETTE[i % PALETTE.length]} ${start}deg ${end}deg`;
+    acc += f.v;
+    return `${CORES[i]} ${start}deg ${(acc / sum) * 360}deg`;
   });
 
   return (
-    <div className="flex items-center gap-6">
+    <div className="flex flex-wrap items-center gap-8">
       <div
-        className="w-36 h-36 rounded-full flex-none"
+        aria-hidden
+        className="w-40 h-40 rounded-full flex-none"
         style={{ background: `conic-gradient(${segments.join(', ')})` }}
       />
-      <ul className="space-y-1.5 text-xs">
-        {rows.map((r, i) => (
-          <li key={i} className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full flex-none" style={{ backgroundColor: PALETTE[i % PALETTE.length] }} />
-            <span className="text-slate-700 dark:text-slate-200">{r.grupo ?? '—'}</span>
-            <span className="font-mono text-slate-400 dark:text-slate-500">{((values[i] / sum) * 100).toFixed(0)}%</span>
+      <ul className="space-y-1.5 text-sm">
+        {fatias.map((f, i) => (
+          <li key={f.nome} className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-sm flex-none" style={{ backgroundColor: CORES[i] }} />
+            <span className="text-slate-700 dark:text-slate-200">{f.nome}</span>
+            <span className="text-slate-500 dark:text-slate-400">{((f.v / sum) * 100).toFixed(0)}%</span>
           </li>
         ))}
       </ul>

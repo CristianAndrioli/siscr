@@ -63,7 +63,7 @@ describe('Notas recebidas', () => {
     expect(screen.getByText('Cancelada pelo emitente')).toBeInTheDocument()
     expect(within(screen.getByText('DISTRIBUIDORA SA').closest('tr')!).getByText('Ciência')).toBeInTheDocument()
 
-    expect(screen.getByText(/1 nota\(s\) sem manifestação/)).toBeInTheDocument()
+    expect(screen.getByText(/1 nota sem manifestação/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Dar ciência a todas' }))
     await waitFor(() => expect(dfeManifestar).toHaveBeenCalledWith(['n1'], 'ciencia', undefined))
     expect(await screen.findByText('Ciência da operação registrada.')).toBeInTheDocument()
@@ -100,7 +100,7 @@ describe('Notas recebidas', () => {
     // A cancelada não entra na seleção.
     expect(screen.getByRole('checkbox', { name: 'Selecionar CANCELADORA ME' })).toBeDisabled()
     await userEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todas' }))
-    expect(screen.getByText('2 selecionada(s)')).toBeInTheDocument()
+    expect(screen.getByText('2 selecionadas')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar operação' }))
     await waitFor(() => expect(dfeManifestar).toHaveBeenCalledWith(['n1', 'n2'], 'confirmacao', undefined))
   })

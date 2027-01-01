@@ -1,3 +1,4 @@
+import Voltar from '../../components/common/Voltar';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '../../services/api';
@@ -236,28 +237,16 @@ export default function CotacaoDetail() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6 pb-12">
+    <div className="max-w-5xl space-y-6 pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <button
-            type="button"
-            onClick={() => navigate(listPath)}
-            className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 mb-1 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            {tipo === 'compra' ? 'Cotações de Fornecedores' : 'Cotações'}
-          </button>
-          <h1 className="text-2xl font-bold font-display text-slate-800 dark:text-slate-100">
-            {isNew ? 'Nova Cotação' : `Cotação ${cotacao?.numero ?? ''}`}
+          <Voltar to={listPath}>{tipo === 'compra' ? 'Cotações de fornecedores' : 'Cotações'}</Voltar>
+                    <h1 className="titulo-pagina">
+            {isNew ? 'Nova cotação' : `Cotação ${cotacao?.numero ?? ''}`}
           </h1>
-          {!isNew && id && (
-            <p className="text-xs text-slate-400 font-mono mt-1 break-all">ID {id}</p>
-          )}
         </div>
         {cotacao && (
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300 self-start">
+          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300 self-start">
             {STATUS_LABEL[cotacao.status]}
           </span>
         )}
@@ -269,10 +258,10 @@ export default function CotacaoDetail() {
         </div>
       )}
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-5">
-        <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+      <div className="card p-5 space-y-5">
+        <h2 className="titulo-bloco">
           Dados gerais
-        </p>
+        </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
@@ -284,7 +273,7 @@ export default function CotacaoDetail() {
                 setEmpresaId(e.target.value);
                 setFilialId('');
               }}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+              className="input"
             >
               {empresas.map((e) => (
                 <option key={e.id} value={e.id}>
@@ -301,7 +290,7 @@ export default function CotacaoDetail() {
               value={filialId}
               onChange={(e) => setFilialId(e.target.value)}
               disabled={!empresaId}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 disabled:opacity-50"
+              className="input disabled:opacity-50"
             >
               <option value="">Matriz</option>
               {filiaisDaEmpresa.map((f) => (
@@ -335,7 +324,7 @@ export default function CotacaoDetail() {
               type="date"
               value={validade}
               onChange={(e) => setValidade(e.target.value)}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+              className="input"
             />
           </div>
           <div>
@@ -345,7 +334,7 @@ export default function CotacaoDetail() {
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as CotacaoStatus)}
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100"
+              className="input"
             >
               {Object.entries(STATUS_LABEL).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -357,27 +346,27 @@ export default function CotacaoDetail() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+      <div className="card p-5 space-y-4">
         <div className="flex items-center justify-between">
-          <p className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest">
+          <h2 className="titulo-bloco">
             Itens
-          </p>
+          </h2>
           <button
             type="button"
             onClick={() => setItens((prev) => [...prev, emptyItem()])}
             className="text-xs text-brand-600 dark:text-brand-400 font-medium hover:underline"
           >
-            + Adicionar item
+            Adicionar item
           </button>
         </div>
         <div className="space-y-2">
           {itens.map((item, idx) => (
             <div key={idx} className="bg-slate-50 dark:bg-slate-800 rounded-xl p-3 space-y-2">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <select
                   onChange={(e) => fillFromProduto(idx, e.target.value)}
                   value={item.produtoId ?? ''}
-                  className="border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-slate-700 dark:text-slate-100 min-w-[150px]"
+                  className="input h-8 px-2 w-full sm:w-auto text-xs min-w-[150px]"
                 >
                   <option value="">Selec. produto...</option>
                   {produtos.map((p) => (
@@ -390,7 +379,7 @@ export default function CotacaoDetail() {
                   value={item.descricao}
                   onChange={(e) => setItem(idx, 'descricao', e.target.value)}
                   placeholder="Descrição do item *"
-                  className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-slate-800 dark:text-slate-100"
+                  className="input h-8 px-2 w-auto flex-1 min-w-[150px] text-xs"
                 />
                 {itens.length > 1 && (
                   <button
@@ -413,7 +402,7 @@ export default function CotacaoDetail() {
                     step="0.001"
                     value={item.quantidade}
                     onChange={(e) => setItem(idx, 'quantidade', parseFloat(e.target.value) || 0)}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-slate-800 dark:text-slate-100"
+                    className="input h-8 px-2 text-xs"
                   />
                 </div>
                 <div>
@@ -421,7 +410,7 @@ export default function CotacaoDetail() {
                   <input
                     value={item.unidade}
                     onChange={(e) => setItem(idx, 'unidade', e.target.value.toUpperCase())}
-                    className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1.5 text-xs bg-white dark:bg-slate-800 dark:text-slate-100"
+                    className="input h-8 px-2 text-xs"
                   />
                 </div>
                 <div>
@@ -441,7 +430,7 @@ export default function CotacaoDetail() {
                   />
                 </div>
               </div>
-              <div className="text-right text-xs font-bold text-slate-600 dark:text-slate-300">
+              <div className="text-right text-xs font-semibold text-slate-600 dark:text-slate-300">
                 Subtotal item: {fmtBRL(calcItemTotal(item))}
               </div>
             </div>
@@ -449,7 +438,7 @@ export default function CotacaoDetail() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+      <div className="card p-5">
         <div className="grid sm:grid-cols-2 gap-4 items-start">
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
@@ -460,7 +449,7 @@ export default function CotacaoDetail() {
               onChange={(e) => setObservacoes(e.target.value)}
               rows={3}
               placeholder="Condições comerciais, prazo de entrega..."
-              className="w-full border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 resize-none"
+              className="input h-auto py-2 resize-none"
             />
           </div>
           <div className="flex flex-col gap-2 text-sm pt-1">
@@ -476,7 +465,7 @@ export default function CotacaoDetail() {
                 className="w-28 border border-slate-300 dark:border-slate-600 rounded-lg px-2 py-1 text-xs bg-white dark:bg-slate-800 dark:text-slate-100 text-right tabular-nums"
               />
             </div>
-            <div className="flex justify-between font-bold text-base border-t border-slate-200 dark:border-slate-700 pt-2 text-slate-800 dark:text-slate-100">
+            <div className="flex justify-between font-semibold text-base border-t border-slate-200 dark:border-slate-700 pt-2 text-slate-800 dark:text-slate-100">
               <span>Total:</span>
               <span className="text-brand-600 dark:text-brand-400">{fmtBRL(totalFinal)}</span>
             </div>
@@ -489,7 +478,7 @@ export default function CotacaoDetail() {
           <button
             type="button"
             onClick={handleFaturar}
-            className="px-4 py-2.5 text-sm bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
+            className="btn-primary"
           >
             Faturar NF-e
           </button>
@@ -498,7 +487,7 @@ export default function CotacaoDetail() {
         <button
           type="button"
           onClick={() => navigate(listPath)}
-          className="px-4 py-2.5 text-sm border border-slate-300 dark:border-slate-600 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="btn-secondary"
         >
           Voltar
         </button>
@@ -506,9 +495,9 @@ export default function CotacaoDetail() {
           type="button"
           onClick={handleSalvar}
           disabled={saving}
-          className="px-4 py-2.5 text-sm bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl disabled:opacity-50"
+          className="btn-primary"
         >
-          {saving ? 'Salvando…' : 'Salvar Cotação'}
+          {saving ? 'Salvando…' : 'Salvar cotação'}
         </button>
       </div>
     </div>

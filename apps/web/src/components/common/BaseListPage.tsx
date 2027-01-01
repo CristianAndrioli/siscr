@@ -7,7 +7,7 @@ interface BaseListPageProps {
   description?: string;
   /** Badge opcional ao lado do título (ex.: "DEV"). */
   badge?: string;
-  /** Mostra o banner âmbar "em desenvolvimento" abaixo do header. */
+  /** Mostra o aviso de tela em desenvolvimento acima do título. */
   dev?: boolean;
   /** Se informado, mostra o botão secundário "Exportar" no header. */
   onExport?: () => void;
@@ -22,25 +22,22 @@ interface BaseListPageProps {
  */
 export default function BaseListPage({ title, description, badge, dev, onExport, children }: BaseListPageProps) {
   return (
-    <PageContainer variant="list" className="space-y-5">
+    <PageContainer variant="list" className="space-y-4">
       {dev && (
-        <div
-          role="status"
-          className="px-4 py-3 rounded-card border border-amber-200 dark:border-amber-800 bg-warn-bg dark:bg-amber-950/40 text-warn-text dark:text-amber-200 text-sm font-medium"
-        >
-          Funcionalidade em desenvolvimento — os dados exibidos podem ser parciais ou de demonstração.
-        </div>
+        <p role="status" className="px-4 py-2.5 rounded-card bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-100 text-sm">
+          Esta tela ainda está em desenvolvimento e pode mostrar dados parciais.
+        </p>
       )}
 
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{title}</h1>
+            <h1 className="titulo-pagina">{title}</h1>
             {badge && (
               <span className="badge bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300">{badge}</span>
             )}
           </div>
-          {description && <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{description}</p>}
+          {description && <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">{description}</p>}
         </div>
 
         {onExport && (

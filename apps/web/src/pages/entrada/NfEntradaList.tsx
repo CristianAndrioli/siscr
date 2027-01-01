@@ -20,7 +20,7 @@ const ORIGEM_LABEL: Record<string, string> = {
 };
 
 const STATUS_CLS: Record<string, string> = {
-  importada: 'bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300',
+  importada: 'bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300',
   lancada: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300',
 };
 
@@ -64,12 +64,12 @@ export default function NfEntradaList() {
   const columns: SmartColumn<entradaService.NfEntradaListItem>[] = [
     {
       key: 'numero',
-      label: 'Nº / Série',
+      label: 'Nº / série',
       width: 100,
       align: 'center',
       required: true,
       render: (_v, row) => (
-        <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">
+        <span className="tabular-nums text-xs font-semibold text-slate-600 dark:text-slate-300">
           {row.numero ?? '—'}/{row.serie ?? '—'}
         </span>
       ),
@@ -85,7 +85,7 @@ export default function NfEntradaList() {
             {row.fornecedor_nome || row.emitente_nome || row.emitente_cnpj || '—'}
           </div>
           {row.fornecedor_nome && row.emitente_nome && row.fornecedor_nome !== row.emitente_nome ? (
-            <div className="text-[11px] text-slate-400 truncate">{row.emitente_nome}</div>
+            <div className="text-xs text-slate-400 truncate">{row.emitente_nome}</div>
           ) : null}
         </div>
       ),
@@ -106,7 +106,7 @@ export default function NfEntradaList() {
       width: 110,
       render: (v) => (
         <span
-          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+          className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${
             STATUS_CLS[String(v)] || 'bg-slate-100 dark:bg-slate-800 text-slate-500'
           }`}
         >
@@ -126,7 +126,7 @@ export default function NfEntradaList() {
       width: 130,
       align: 'right',
       render: (v) => (
-        <span className="font-mono text-slate-700 dark:text-slate-200">{fmtBRL(Number(v))}</span>
+        <span className="tabular-nums text-slate-700 dark:text-slate-200">{fmtBRL(Number(v))}</span>
       ),
     },
   ];
@@ -134,7 +134,7 @@ export default function NfEntradaList() {
   return (
     <BaseListPage
       title="Notas de entrada"
-      description="NF-e de compra — importação XML ou lançamento manual"
+      description="Notas de compra importadas por XML ou lançadas à mão"
       onExport={() => exportRowsToCsv('nf-entrada', smartColumnsToCsv(columns), entradas)}
     >
       <div className="flex flex-wrap gap-2 items-center">
@@ -173,7 +173,7 @@ export default function NfEntradaList() {
         emptyMessage="Nenhuma nota de entrada. Importe um XML ou lance manualmente."
         onRowClick={(n) => navigate(`/entrada/notas/${n.id}`)}
         onCreate={() => navigate('/entrada/notas/novo')}
-        createLabel="+ Lançamento manual"
+        createLabel="Lançamento manual"
       />
     </BaseListPage>
   );

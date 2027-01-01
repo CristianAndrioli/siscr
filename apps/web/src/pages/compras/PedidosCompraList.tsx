@@ -8,7 +8,7 @@ import { exportRowsToCsv, smartColumnsToCsv } from '../../utils/exportCsv';
 
 const STATUS_CLS: Record<PedidoCompraStatus, string> = {
   rascunho: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400',
-  confirmado: 'bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300',
+  confirmado: 'bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300',
   recebido_parcial: 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300',
   recebido: 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300',
   cancelado: 'bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300',
@@ -40,24 +40,24 @@ export default function PedidosCompraList() {
 
   const columns: SmartColumn<PedidoCompraListItem>[] = [
     { key: 'numero', label: 'Nº', width: 70, align: 'center', required: true,
-      render: v => <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">#{String(v)}</span> },
+      render: v => <span className="tabular-nums text-xs font-semibold text-slate-500 dark:text-slate-400">#{String(v)}</span> },
     { key: 'fornecedor', label: 'Fornecedor', width: 220, required: true },
     { key: 'status', label: 'Status', width: 160,
       render: v => (
-        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_CLS[v as PedidoCompraStatus]}`}>
+        <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_CLS[v as PedidoCompraStatus]}`}>
           {STATUS_LABEL[v as PedidoCompraStatus]}
         </span>
       ) },
     { key: 'total', label: 'Valor', width: 130, align: 'right',
-      render: v => <span className="font-mono text-slate-700 dark:text-slate-200">{fmtBRL(Number(v))}</span> },
+      render: v => <span className="tabular-nums text-slate-700 dark:text-slate-200">{fmtBRL(Number(v))}</span> },
     { key: 'created_at', label: 'Criado em', width: 110,
       render: v => new Date(String(v)).toLocaleDateString('pt-BR') },
   ];
 
   return (
     <BaseListPage
-      title="Pedidos de Compra"
-      description="Pedidos ao fornecedor — do rascunho ao recebimento"
+      title="Pedidos de compra"
+      description="Pedidos aos fornecedores, do rascunho ao recebimento"
       onExport={() => exportRowsToCsv('pedidos-compra', smartColumnsToCsv(columns), pedidos)}
     >
       <div className="flex flex-wrap gap-2">
@@ -80,7 +80,7 @@ export default function PedidosCompraList() {
         emptyMessage="Nenhum pedido de compra cadastrado."
         onRowClick={p => navigate(`/compras/pedidos/${p.id}`)}
         onCreate={() => navigate('/compras/pedidos/novo')}
-        createLabel="+ Novo pedido"
+        createLabel="Novo pedido"
       />
     </BaseListPage>
   );

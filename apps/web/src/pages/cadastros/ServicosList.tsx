@@ -16,14 +16,14 @@ const GRID_ID = 'servicos-list';
 
 const COLUMNS: SmartColumn<Servico>[] = [
   { key: 'codigo', label: 'Cód.', width: 75, required: true, align: 'center',
-    render: v => <span className="font-mono text-xs font-semibold text-slate-500 dark:text-slate-400">{v != null && v !== '' ? String(v) : '—'}</span> },
+    render: v => <span className="tabular-nums text-xs font-semibold text-slate-500 dark:text-slate-400">{v != null && v !== '' ? String(v) : '—'}</span> },
   { key: 'descricao', label: 'Descrição', width: 260, required: true,
     render: v => <span className="font-medium text-slate-800 dark:text-slate-100">{String(v ?? '—')}</span> },
   { key: 'unidade', label: 'Unid.', width: 80 },
   { key: 'preco', label: 'Preço', width: 120, align: 'right',
     render: v => <span className="tabular-nums">{v != null ? fmtBRL(Number(v)) : '—'}</span> },
   { key: 'ativo', label: 'Ativo', width: 70, align: 'center', filterable: false,
-    render: v => <span className={`inline-block w-2 h-2 rounded-full ${v ? 'bg-green-500' : 'bg-slate-300'}`} /> },
+    render: v => <span className={`inline-block w-2 h-2 rounded-full ${v ? 'bg-emerald-500' : 'bg-slate-300'}`} /> },
 ];
 
 export function ServicosList() {
@@ -92,9 +92,9 @@ export function ServicosList() {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Buscar por código ou descrição..."
-          className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500"
+          className="input flex-1"
         />
-        <button type="submit" className="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+        <button type="submit" className="btn-secondary">
           Buscar
         </button>
       </form>
@@ -112,7 +112,7 @@ export function ServicosList() {
         emptyMessage="Nenhum serviço cadastrado."
         onRowClick={s => navigate(`/cadastros/servicos/${s.id}`)}
         onCreate={() => navigate('/cadastros/servicos/novo')}
-        createLabel="Novo Serviço"
+        createLabel="Novo serviço"
         actions={s => (
           <GridDeleteBtn onClick={e => { e.stopPropagation(); handleDelete(String(s.id), String(s.descricao)); }} />
         )}

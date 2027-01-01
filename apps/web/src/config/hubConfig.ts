@@ -3,7 +3,10 @@ import type { IconKey } from '../components/icons';
 export interface HubItem {
   label: string;
   to: string;
-  badge?: 'DEV';
+  /** O que a tela resolve, em uma frase — aparece na página inicial do módulo. */
+  description: string;
+  /** Permissão da tela quando difere da do módulo (ex.: emissão de NF-e dentro de Configurações). */
+  permissionKey?: string;
 }
 
 export interface HubGroup {
@@ -22,58 +25,59 @@ export interface HubModule {
 }
 
 /**
- * Config declarativa dos hubs de módulo (navegação sidebar → hub → tela do
- * componente, ver handoff de redesign). Cada entrada vira uma rota
- * `/{key}` renderizada pelo componente genérico `ModuleHub`.
+ * Módulos do sistema e suas telas. Alimenta o menu lateral, a barra do módulo,
+ * a página inicial do módulo (`/{key}`) e a busca.
+ *
+ * Regra: cada tela aparece em um módulo só. O que o cliente compra de nós, do
+ * orçamento à nota, fica em Vendas; o que compramos, da cotação à nota do
+ * fornecedor, fica em Compras; fichas e tabelas ficam em Cadastros.
+ *
+ * As URLs das telas não acompanham o módulo (ex.: NF-e continua em
+ * `/faturamento/nf-venda`), porque há links salvos e eventos gravados com elas.
  */
 export const HUB_MODULES: Record<string, HubModule> = {
-  'vendas-crm': {
-    key: 'vendas-crm',
-    label: 'Vendas & CRM',
-    description: 'Funil comercial, pedidos e relacionamento com clientes',
-    icon: 'megaphone',
+  crm: {
+    key: 'crm',
+    label: 'CRM',
+    description: 'Oportunidades, contatos com clientes e metas da equipe',
+    icon: 'funnel',
     permissionKey: 'faturamento',
     groups: [
       {
-        title: 'Comercial',
+        title: 'Relacionamento',
         items: [
-          { label: 'Funil de vendas', to: '/vendas-crm/funil' },
-          { label: 'Pedidos de venda', to: '/vendas-crm/pedidos' },
-          { label: 'Cotações', to: '/faturamento/cotacoes' },
-          { label: 'Metas de vendas', to: '/vendas-crm/metas' },
+          { label: 'Funil de vendas', to: '/vendas-crm/funil', description: 'Oportunidades por etapa, do primeiro contato ao fechamento' },
+          { label: 'Interações', to: '/vendas-crm/interacoes', description: 'Ligações, visitas e mensagens por cliente' },
         ],
       },
       {
-        title: 'Relacionamento',
+        title: 'Equipe',
         items: [
-          { label: 'Clientes', to: '/cadastros/clientes' },
-          { label: 'Histórico de interações', to: '/vendas-crm/interacoes' },
+          { label: 'Metas de vendas', to: '/vendas-crm/metas', description: 'Meta e realizado por vendedor' },
         ],
       },
     ],
   },
 
-  faturamento: {
-    key: 'faturamento',
-    label: 'Faturamento',
-    description: 'Emissão de notas fiscais e cotações comerciais',
+  vendas: {
+    key: 'vendas',
+    label: 'Vendas',
+    description: 'Da cotação à nota fiscal emitida',
     icon: 'invoice',
     permissionKey: 'faturamento',
     groups: [
       {
-        title: 'Emissão',
+        title: 'Negociação',
         items: [
-          { label: 'Cotações', to: '/faturamento/cotacoes' },
-          { label: 'NF-e Venda', to: '/faturamento/nf-venda' },
-          { label: 'NFSe', to: '/faturamento/nfse' },
+          { label: 'Cotações', to: '/faturamento/cotacoes', description: 'Orçamentos enviados, validade e aprovação' },
+          { label: 'Pedidos de venda', to: '/vendas-crm/pedidos', description: 'Pedidos de clientes e o que falta faturar' },
         ],
       },
       {
-        title: 'Configuração',
+        title: 'Notas fiscais',
         items: [
-          { label: 'Tabela NCM', to: '/faturamento/ncm' },
-          { label: 'Configuração NF-e', to: '/configuracoes/faturamento' },
-          { label: 'Configuração NFS-e', to: '/configuracoes/nfse' },
+          { label: 'NF-e de venda', to: '/faturamento/nf-venda', description: 'Emitir, transmitir e cancelar NF-e de mercadorias' },
+          { label: 'NFS-e', to: '/faturamento/nfse', description: 'Emitir e substituir notas de serviço' },
         ],
       },
     ],
@@ -82,37 +86,23 @@ export const HUB_MODULES: Record<string, HubModule> = {
   compras: {
     key: 'compras',
     label: 'Compras',
-    description: 'Suprimentos, cotações de fornecedores e recebimento',
+    description: 'Da cotação com o fornecedor à nota de entrada',
     icon: 'cart',
     permissionKey: 'faturamento',
     groups: [
       {
-        title: 'Suprimentos',
+        title: 'Pedidos',
         items: [
-          { label: 'Pedidos de compra', to: '/compras/pedidos' },
-          { label: 'Cotações de fornecedores', to: '/compras/cotacoes' },
+          { label: 'Cotações de fornecedores', to: '/compras/cotacoes', description: 'Comparar preços antes de comprar' },
+          { label: 'Pedidos de compra', to: '/compras/pedidos', description: 'Pedidos a fornecedores e recebimento' },
         ],
       },
       {
-        title: 'Base',
-        items: [{ label: 'Fornecedores', to: '/cadastros/fornecedores' }],
-      },
-    ],
-  },
-
-  entrada: {
-    key: 'entrada',
-    label: 'Entrada',
-    description: 'Documentos fiscais de entrada e distribuição DFe',
-    icon: 'truck',
-    permissionKey: 'faturamento',
-    groups: [
-      {
-        title: 'Documentos fiscais',
+        title: 'Notas de fornecedores',
         items: [
-          { label: 'Notas de entrada', to: '/entrada/notas' },
-          { label: 'Importar XML', to: '/entrada/nf-e/nova' },
-          { label: 'Notas recebidas (Sefaz)', to: '/entrada/dfe' },
+          { label: 'Notas recebidas', to: '/entrada/dfe', description: 'Notas emitidas contra o seu CNPJ e manifestação' },
+          { label: 'Notas de entrada', to: '/entrada/notas', description: 'Notas de compra lançadas no sistema' },
+          { label: 'Importar XML', to: '/entrada/nf-e/nova', description: 'Lançar a compra a partir do XML do fornecedor' },
         ],
       },
     ],
@@ -128,16 +118,16 @@ export const HUB_MODULES: Record<string, HubModule> = {
       {
         title: 'Movimento',
         items: [
-          { label: 'Posição Atual', to: '/estoque/posicao' },
-          { label: 'Movimentações', to: '/estoque/movimentacoes' },
-          { label: 'Transferências', to: '/estoque/transferencias' },
+          { label: 'Posição atual', to: '/estoque/posicao', description: 'Saldo de cada produto por local' },
+          { label: 'Movimentações', to: '/estoque/movimentacoes', description: 'Entradas, saídas e ajustes' },
+          { label: 'Transferências', to: '/estoque/transferencias', description: 'Mover produtos entre locais' },
         ],
       },
       {
         title: 'Estrutura',
         items: [
-          { label: 'Locais de estoque', to: '/estoque/locais' },
-          { label: 'Inventário', to: '/estoque/inventario' },
+          { label: 'Inventário', to: '/estoque/inventario', description: 'Contagem física e acerto de saldo' },
+          { label: 'Locais de estoque', to: '/estoque/locais', description: 'Lojas, depósitos e prateleiras' },
         ],
       },
     ],
@@ -145,24 +135,24 @@ export const HUB_MODULES: Record<string, HubModule> = {
 
   frota: {
     key: 'frota',
-    label: 'Frota & OS',
-    description: 'Ordens de serviço, máquinas e custos de operação',
+    label: 'Frota e OS',
+    description: 'Ordens de serviço, obras, máquinas e custos de operação',
     icon: 'wrench',
     permissionKey: 'frota',
     groups: [
       {
         title: 'Operação',
         items: [
-          { label: 'Ordens de Serviço', to: '/frota/ordens-servico' },
-          { label: 'Máquinas', to: '/frota/maquinas' },
-          { label: 'Obras / Projetos', to: '/frota/obras' },
+          { label: 'Ordens de serviço', to: '/frota/ordens-servico', description: 'Turnos, horímetro e valor de cada serviço' },
+          { label: 'Obras e projetos', to: '/frota/obras', description: 'Obras em andamento e medições' },
         ],
       },
       {
-        title: 'Custos',
+        title: 'Frota',
         items: [
-          { label: 'Abastecimentos', to: '/frota/abastecimentos' },
-          { label: 'Manutenções programadas', to: '/frota/manutencoes' },
+          { label: 'Máquinas', to: '/frota/maquinas', description: 'Máquinas, veículos e horímetro atual' },
+          { label: 'Abastecimentos', to: '/frota/abastecimentos', description: 'Litros, custo e consumo por máquina' },
+          { label: 'Manutenções', to: '/frota/manutencoes', description: 'Revisões por data ou horímetro' },
         ],
       },
     ],
@@ -171,31 +161,29 @@ export const HUB_MODULES: Record<string, HubModule> = {
   financeiro: {
     key: 'financeiro',
     label: 'Financeiro',
-    description: 'Contas a receber/pagar, bancos e estrutura financeira',
+    description: 'Contas a receber e a pagar, caixa e bancos',
     icon: 'money',
     permissionKey: 'financeiro',
     groups: [
       {
         title: 'Movimentos',
         items: [
-          { label: 'Contas a Receber', to: '/financeiro/contas-receber' },
-          { label: 'Contas a Pagar', to: '/financeiro/contas-pagar' },
-          { label: 'Fluxo de caixa', to: '/financeiro/fluxo-caixa' },
+          { label: 'Contas a receber', to: '/financeiro/contas-receber', description: 'Títulos de clientes, baixas e atrasos' },
+          { label: 'Contas a pagar', to: '/financeiro/contas-pagar', description: 'Contas de fornecedores, impostos e despesas' },
+          { label: 'Fluxo de caixa', to: '/financeiro/fluxo-caixa', description: 'Saldo previsto dia a dia' },
         ],
       },
       {
         title: 'Bancos',
         items: [
-          { label: 'Contas Bancárias', to: '/financeiro/contas-bancarias' },
-          { label: 'Conciliação bancária', to: '/financeiro/conciliacao/nova' },
-          { label: 'Régua de cobrança', to: '/financeiro/regua-cobranca' },
+          { label: 'Contas bancárias', to: '/financeiro/contas-bancarias', description: 'Saldos e extrato de cada conta' },
+          { label: 'Conciliação bancária', to: '/financeiro/conciliacao/nova', description: 'Conferir o extrato OFX com os lançamentos' },
         ],
       },
       {
-        title: 'Estrutura',
+        title: 'Cobrança',
         items: [
-          { label: 'Categorias financeiras', to: '/cadastros/categorias-financeiras' },
-          { label: 'Centros de custo', to: '/cadastros/centros-custo' },
+          { label: 'Régua de cobrança', to: '/financeiro/regua-cobranca', description: 'Lembretes automáticos antes e depois do vencimento' },
         ],
       },
     ],
@@ -211,20 +199,20 @@ export const HUB_MODULES: Record<string, HubModule> = {
       {
         title: 'Escrituração',
         items: [
-          { label: 'Plano de Contas', to: '/contabilidade/plano-contas' },
-          { label: 'Lançamentos', to: '/contabilidade/lancamentos' },
+          { label: 'Plano de contas', to: '/contabilidade/plano-contas', description: 'Contas usadas nos lançamentos' },
+          { label: 'Lançamentos', to: '/contabilidade/lancamentos', description: 'Partidas dobradas do período' },
         ],
       },
       {
         title: 'Demonstrativos',
         items: [
-          { label: 'Balancete', to: '/contabilidade/balancete' },
-          { label: 'DRE', to: '/contabilidade/dre' },
+          { label: 'Balancete', to: '/contabilidade/balancete', description: 'Saldo das contas por período' },
+          { label: 'DRE', to: '/contabilidade/dre', description: 'Receitas, custos e resultado' },
         ],
       },
       {
         title: 'Integração',
-        items: [{ label: 'Exportações', to: '/contabilidade/exportacoes' }],
+        items: [{ label: 'Exportações', to: '/contabilidade/exportacoes', description: 'Arquivos para o sistema do contador' }],
       },
     ],
   },
@@ -232,44 +220,37 @@ export const HUB_MODULES: Record<string, HubModule> = {
   cadastros: {
     key: 'cadastros',
     label: 'Cadastros',
-    description: 'Base comercial, produtos, financeiro e operação',
+    description: 'Pessoas, produtos e as tabelas usadas pelos outros módulos',
     icon: 'users',
     permissionKey: 'cadastros',
     groups: [
       {
-        title: 'Comercial',
+        title: 'Pessoas',
         items: [
-          { label: 'Clientes', to: '/cadastros/clientes' },
-          { label: 'Fornecedores', to: '/cadastros/fornecedores' },
-          { label: 'Vendedores', to: '/cadastros/vendedores' },
-          { label: 'Transportadoras', to: '/cadastros/transportadoras' },
+          { label: 'Clientes', to: '/cadastros/clientes', description: 'Dados, endereço e situação fiscal dos clientes' },
+          { label: 'Fornecedores', to: '/cadastros/fornecedores', description: 'Dados e contatos dos fornecedores' },
+          { label: 'Vendedores', to: '/cadastros/vendedores', description: 'Equipe comercial e comissão' },
+          { label: 'Transportadoras', to: '/cadastros/transportadoras', description: 'Transportadoras usadas nas notas' },
+          { label: 'Funcionários', to: '/cadastros/funcionarios', description: 'Equipe, CNH e matrícula' },
         ],
       },
       {
-        title: 'Produtos & serviços',
+        title: 'Produtos e serviços',
         items: [
-          { label: 'Produtos', to: '/cadastros/produtos' },
-          { label: 'Serviços', to: '/cadastros/servicos' },
-          { label: 'Grupos de produtos', to: '/cadastros/grupos-produtos' },
-          { label: 'Unidades de medida', to: '/cadastros/unidades-medida' },
-          { label: 'Tabelas de preço', to: '/cadastros/tabelas-preco' },
+          { label: 'Produtos', to: '/cadastros/produtos', description: 'Preço, estoque mínimo e tributação' },
+          { label: 'Serviços', to: '/cadastros/servicos', description: 'Serviços prestados e código municipal' },
+          { label: 'Grupos de produtos', to: '/cadastros/grupos-produtos', description: 'Agrupar produtos para busca e relatório' },
+          { label: 'Unidades de medida', to: '/cadastros/unidades-medida', description: 'UN, KG, M² e conversões' },
+          { label: 'Tabelas de preço', to: '/cadastros/tabelas-preco', description: 'Preços por tipo de cliente' },
+          { label: 'Tabela NCM', to: '/faturamento/ncm', description: 'Classificação fiscal usada nos produtos', permissionKey: 'faturamento' },
         ],
       },
       {
         title: 'Financeiro',
         items: [
-          { label: 'Categorias financeiras', to: '/cadastros/categorias-financeiras' },
-          { label: 'Centros de custo', to: '/cadastros/centros-custo' },
-          { label: 'Condições de pagamento', to: '/cadastros/condicoes-pagamento' },
-        ],
-      },
-      {
-        title: 'Operação',
-        items: [
-          { label: 'Máquinas', to: '/frota/maquinas' },
-          { label: 'Obras / Projetos', to: '/frota/obras' },
-          { label: 'Locais de estoque', to: '/estoque/locais' },
-          { label: 'Funcionários / Operadores', to: '/cadastros/funcionarios' },
+          { label: 'Categorias financeiras', to: '/cadastros/categorias-financeiras', description: 'Classificação de receitas e despesas' },
+          { label: 'Centros de custo', to: '/cadastros/centros-custo', description: 'Separar resultado por área ou projeto' },
+          { label: 'Condições de pagamento', to: '/cadastros/condicoes-pagamento', description: 'Prazos e parcelas usados nas vendas' },
         ],
       },
     ],
@@ -278,45 +259,81 @@ export const HUB_MODULES: Record<string, HubModule> = {
   configuracoes: {
     key: 'configuracoes',
     label: 'Configurações',
-    description: 'Conta, empresa e ajustes do sistema',
+    description: 'Empresa, emissão de notas, acesso e ajustes do sistema',
     icon: 'gear',
     permissionKey: 'configuracoes',
     groups: [
       {
-        title: 'Conta',
+        title: 'Empresa',
         items: [
-          { label: 'Usuários', to: '/configuracoes/usuarios' },
-          { label: 'Permissões', to: '/configuracoes/permissoes' },
-          { label: 'Assinatura', to: '/subscription-management' },
+          { label: 'Empresas e filiais', to: '/configuracoes/filiais', description: 'CNPJ, regime tributário e certificado digital' },
+          { label: 'Assinatura', to: '/subscription-management', description: 'Plano, cobrança e limites' },
         ],
       },
       {
-        title: 'Empresa',
+        title: 'Notas fiscais',
         items: [
-          { label: 'Empresas e Filiais', to: '/configuracoes/filiais' },
-          { label: 'Faturamento (NF-e)', to: '/configuracoes/faturamento' },
-          { label: 'Faturamento (NFS-e)', to: '/configuracoes/nfse' },
-          { label: 'Personalização', to: '/configuracoes/personalizacao' },
+          { label: 'Emissão de NF-e', to: '/configuracoes/faturamento', description: 'Série, numeração e ambiente da NF-e', permissionKey: 'faturamento' },
+          { label: 'Emissão de NFS-e', to: '/configuracoes/nfse', description: 'Série, município e código de serviço padrão', permissionKey: 'faturamento' },
+        ],
+      },
+      {
+        title: 'Acesso',
+        items: [
+          { label: 'Usuários', to: '/configuracoes/usuarios', description: 'Quem acessa o sistema' },
+          { label: 'Permissões', to: '/configuracoes/permissoes', description: 'O que cada perfil pode ver e alterar' },
         ],
       },
       {
         title: 'Sistema',
         items: [
-          { label: 'Conexões', to: '/configuracoes/conexoes' },
-          { label: 'Log de erros', to: '/configuracoes/logs' },
+          { label: 'Personalização', to: '/configuracoes/personalizacao', description: 'Tema e blocos da tela de início' },
+          { label: 'Conexões', to: '/configuracoes/conexoes', description: 'Integrações com outros sistemas' },
+          { label: 'Log de erros', to: '/configuracoes/logs', description: 'Falhas registradas para o suporte' },
         ],
       },
     ],
   },
 };
 
+/** Grupos e telas do módulo que o usuário pode abrir. Vazio = o módulo não aparece para ele. */
+export function gruposVisiveis(mod: HubModule, temAcesso: (permissionKey: string) => boolean): HubGroup[] {
+  return mod.groups
+    .map(group => ({
+      ...group,
+      items: group.items.filter(item => {
+        const chave = item.permissionKey ?? mod.permissionKey;
+        return !chave || temAcesso(chave);
+      }),
+    }))
+    .filter(group => group.items.length > 0);
+}
+
+/** Primeiro segmento da URL quando ele não é a chave do módulo. */
+const MODULO_DO_SEGMENTO: Record<string, string> = {
+  'vendas-crm': 'vendas',
+  faturamento: 'vendas',
+  entrada: 'compras',
+  'subscription-management': 'configuracoes',
+};
+
+/** Módulo dono da rota: o que lista a tela ou, em telas fora do menu, o do primeiro segmento da URL. */
+export function moduleForPath(pathname: string): HubModule | null {
+  const dono = Object.values(HUB_MODULES).find(mod =>
+    mod.groups.some(group => group.items.some(item => pathname === item.to || pathname.startsWith(`${item.to}/`))),
+  );
+  if (dono) return dono;
+  const segmento = pathname.split('/')[1] ?? '';
+  return HUB_MODULES[MODULO_DO_SEGMENTO[segmento] ?? segmento] ?? null;
+}
+
 export interface SidebarNavItem {
   key: string;
   label: string;
   to: string;
   icon: IconKey;
-  badge?: 'DEV';
-  permissionKey?: string;
+  /** Ausente nas telas que não são módulo (Início, Relatórios). */
+  modulo?: HubModule;
 }
 
 export interface SidebarSection {
@@ -324,38 +341,67 @@ export interface SidebarSection {
   items: SidebarNavItem[];
 }
 
-/** Estrutura fixa da sidebar por seções (substitui os submenus expansíveis). */
+const modulo = (key: string): SidebarNavItem => {
+  const mod = HUB_MODULES[key];
+  return { key, label: mod.label, to: `/${key}`, icon: mod.icon, modulo: mod };
+};
+
+/**
+ * Estrutura da lateral, na ordem em que o trabalho acontece: vender, comprar,
+ * guardar, executar e depois o dinheiro. Os títulos servem a leitores de tela;
+ * visualmente, um filete separa os grupos. Configurações fica na barra superior.
+ */
 export const SIDEBAR_SECTIONS: SidebarSection[] = [
+  { title: 'Início', items: [{ key: 'app', label: 'Início', to: '/app', icon: 'home' }] },
+  { title: 'Dia a dia', items: [modulo('crm'), modulo('vendas'), modulo('compras'), modulo('estoque'), modulo('frota')] },
   {
-    title: 'Principal',
+    title: 'Resultado',
     items: [
-      { key: 'app', label: 'Início', to: '/app', icon: 'home' },
+      modulo('financeiro'),
+      modulo('contabilidade'),
       { key: 'relatorios', label: 'Relatórios', to: '/relatorios', icon: 'chart' },
     ],
   },
+  { title: 'Base', items: [modulo('cadastros')] },
+];
+
+export interface CreateAction {
+  label: string;
+  to: string;
+  permissionKey: string;
+}
+
+/** Menu "Novo" da barra superior: o que se lança no dia a dia, agrupado por módulo. */
+export const CREATE_ACTIONS: { title: string; items: CreateAction[] }[] = [
   {
-    title: 'Operação',
+    title: 'Vendas',
     items: [
-      { key: 'vendas-crm', label: 'Vendas & CRM', to: '/vendas-crm', icon: 'megaphone', permissionKey: 'faturamento' },
-      { key: 'faturamento', label: 'Faturamento', to: '/faturamento', icon: 'invoice', permissionKey: 'faturamento' },
-      { key: 'compras', label: 'Compras', to: '/compras', icon: 'cart', permissionKey: 'faturamento' },
-      { key: 'entrada', label: 'Entrada', to: '/entrada', icon: 'truck', permissionKey: 'faturamento' },
-      { key: 'estoque', label: 'Estoque', to: '/estoque', icon: 'box', permissionKey: 'estoque' },
-      { key: 'frota', label: 'Frota & OS', to: '/frota', icon: 'wrench', permissionKey: 'frota' },
+      { label: 'NF-e de venda', to: '/faturamento/nf-venda/nova', permissionKey: 'faturamento' },
+      { label: 'NFS-e de serviço', to: '/faturamento/nfse/nova', permissionKey: 'faturamento' },
+      { label: 'Cotação', to: '/faturamento/cotacoes/nova', permissionKey: 'faturamento' },
+      { label: 'Pedido de venda', to: '/vendas-crm/pedidos/novo', permissionKey: 'faturamento' },
     ],
   },
   {
-    title: 'Gestão',
+    title: 'Compras',
     items: [
-      { key: 'financeiro', label: 'Financeiro', to: '/financeiro', icon: 'money', permissionKey: 'financeiro' },
-      { key: 'contabilidade', label: 'Contabilidade', to: '/contabilidade', icon: 'book', permissionKey: 'financeiro' },
-      { key: 'cadastros', label: 'Cadastros', to: '/cadastros', icon: 'users', permissionKey: 'cadastros' },
+      { label: 'Nota de entrada por XML', to: '/entrada/nf-e/nova', permissionKey: 'faturamento' },
+      { label: 'Pedido de compra', to: '/compras/pedidos/novo', permissionKey: 'faturamento' },
     ],
   },
   {
-    title: 'Sistema',
+    title: 'Financeiro',
     items: [
-      { key: 'configuracoes', label: 'Configurações', to: '/configuracoes', icon: 'gear', permissionKey: 'configuracoes' },
+      { label: 'Conta a receber', to: '/financeiro/contas-receber/novo', permissionKey: 'financeiro' },
+      { label: 'Conta a pagar', to: '/financeiro/contas-pagar/novo', permissionKey: 'financeiro' },
+    ],
+  },
+  {
+    title: 'Cadastros',
+    items: [
+      { label: 'Cliente', to: '/cadastros/pessoas/novo?tipo=cliente', permissionKey: 'cadastros' },
+      { label: 'Produto', to: '/cadastros/produtos/novo', permissionKey: 'cadastros' },
+      { label: 'Serviço', to: '/cadastros/servicos/novo', permissionKey: 'cadastros' },
     ],
   },
 ];

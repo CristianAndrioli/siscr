@@ -113,6 +113,7 @@ import FunilVendasPage from './pages/vendas/FunilVendasPage';
 import OportunidadeFormPage from './pages/vendas/OportunidadeFormPage';
 import PedidosCompraList from './pages/compras/PedidosCompraList';
 import PedidoCompraDetail from './pages/compras/PedidoCompraDetail';
+import { Espera } from './components/entrada/TelaEntrada';
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -127,17 +128,7 @@ function ProtectedRoute({ children, skipStatusCheck = false }: ProtectedRoutePro
   }, []);
 
   if (isAuthenticated === null) {
-    return (
-      <div className="flex items-center justify-center min-h-screen bg-surface">
-        <div className="flex flex-col items-center gap-3">
-          <svg className="animate-spin w-8 h-8 text-brand-400" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
-          <p className="text-slate-400 text-sm">Carregando...</p>
-        </div>
-      </div>
-    );
+    return <Espera texto="Carregando…" />;
   }
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
@@ -160,17 +151,7 @@ function RootRoute() {
   }, []);
 
   if (isAuthenticated === null) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="flex flex-col items-center gap-3">
-          <svg className="animate-spin w-8 h-8 text-brand-400" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
-          <p className="text-slate-400 text-sm">Carregando...</p>
-        </div>
-      </div>
-    );
+    return <Espera texto="Carregando…" />;
   }
 
   return isAuthenticated ? <Navigate to="/app" replace /> : <Home />;
@@ -199,7 +180,7 @@ function App() {
         <Route path="/subscription-expired" element={<ProtectedRoute skipStatusCheck><SubscriptionExpired /></ProtectedRoute>} />
 
         {/* Financeiro */}
-        <Route path="/financeiro" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="financeiro" requiredAction="view"><ModuleHub moduleKey="financeiro" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        <Route path="/financeiro" element={<ProtectedRoute><Layout><ModuleHub moduleKey="financeiro" /></Layout></ProtectedRoute>} />
         <Route path="/financeiro/dashboard" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="financeiro" requiredAction="view"><FinanceiroDashboard /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
         <Route path="/financeiro/regua-cobranca" element={<ProtectedRoute><Layout><ReguaCobrancaList /></Layout></ProtectedRoute>} />
         <Route path="/financeiro/regua-cobranca/:id" element={<ProtectedRoute><Layout><ReguaCobrancaDetail /></Layout></ProtectedRoute>} />
@@ -212,8 +193,10 @@ function App() {
         <Route path="/financeiro/conciliacao/nova" element={<ProtectedRoute><ConciliacaoWizard /></ProtectedRoute>} />
         <Route path="/financeiro/fluxo-caixa" element={<ProtectedRoute><FluxoCaixaPage /></ProtectedRoute>} />
 
-        {/* Vendas & CRM */}
-        <Route path="/vendas-crm" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="view"><ModuleHub moduleKey="vendas-crm" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        {/* CRM e Vendas. As telas mantêm as URLs antigas; o módulo de cada uma está em config/hubConfig.ts */}
+        <Route path="/crm" element={<ProtectedRoute><Layout><ModuleHub moduleKey="crm" /></Layout></ProtectedRoute>} />
+        <Route path="/vendas" element={<ProtectedRoute><Layout><ModuleHub moduleKey="vendas" /></Layout></ProtectedRoute>} />
+        <Route path="/vendas-crm" element={<Navigate to="/vendas" replace />} />
         <Route path="/vendas-crm/funil" element={<ProtectedRoute><Layout><FunilVendasPage /></Layout></ProtectedRoute>} />
         <Route path="/vendas-crm/funil/novo" element={<ProtectedRoute><Layout><OportunidadeFormPage /></Layout></ProtectedRoute>} />
         <Route path="/vendas-crm/pedidos" element={<ProtectedRoute><Layout><PedidosVendaList /></Layout></ProtectedRoute>} />
@@ -223,14 +206,14 @@ function App() {
         <Route path="/vendas-crm/interacoes/novo" element={<ProtectedRoute><Layout><InteracaoFormPage /></Layout></ProtectedRoute>} />
 
         {/* Compras */}
-        <Route path="/compras" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="view"><ModuleHub moduleKey="compras" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        <Route path="/compras" element={<ProtectedRoute><Layout><ModuleHub moduleKey="compras" /></Layout></ProtectedRoute>} />
         <Route path="/compras/cotacoes" element={<ProtectedRoute><Layout><CotacoesFornecedorPage /></Layout></ProtectedRoute>} />
         <Route path="/compras/cotacoes/:id" element={<ProtectedRoute><Layout><CotacaoDetail /></Layout></ProtectedRoute>} />
         <Route path="/compras/pedidos" element={<ProtectedRoute><Layout><PedidosCompraList /></Layout></ProtectedRoute>} />
         <Route path="/compras/pedidos/:id" element={<ProtectedRoute><Layout><PedidoCompraDetail /></Layout></ProtectedRoute>} />
 
-        {/* Faturamento */}
-        <Route path="/faturamento" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="view"><ModuleHub moduleKey="faturamento" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        {/* Vendas: cotações e notas fiscais */}
+        <Route path="/faturamento" element={<Navigate to="/vendas" replace />} />
         <Route path="/faturamento/cotacoes" element={<ProtectedRoute><Layout><CotacoesPage /></Layout></ProtectedRoute>} />
         <Route path="/faturamento/cotacoes/:id" element={<ProtectedRoute><Layout><CotacaoDetail /></Layout></ProtectedRoute>} />
         <Route path="/faturamento/nf-venda" element={<ProtectedRoute><Layout><NFVendaPage /></Layout></ProtectedRoute>} />
@@ -241,8 +224,8 @@ function App() {
         <Route path="/faturamento/nfse/nova" element={<ProtectedRoute><Layout><NfseNovaPage /></Layout></ProtectedRoute>} />
         <Route path="/faturamento/nfse/:id" element={<ProtectedRoute><Layout><NfseDetail /></Layout></ProtectedRoute>} />
 
-        {/* Entrada (NF-e compra) */}
-        <Route path="/entrada" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="view"><ModuleHub moduleKey="entrada" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        {/* Compras: notas de fornecedores */}
+        <Route path="/entrada" element={<Navigate to="/compras" replace />} />
         <Route path="/entrada/nf-e/nova" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="change"><NfEntradaWizardPage /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
         <Route path="/entrada/notas" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="view"><NfEntradaList /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
         <Route path="/entrada/notas/novo" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="faturamento" requiredAction="change"><NfEntradaDetail /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
@@ -257,7 +240,7 @@ function App() {
         <Route path="/perfil" element={<ProtectedRoute><Layout><Perfil /></Layout></ProtectedRoute>} />
 
         {/* Cadastros */}
-        <Route path="/cadastros" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="cadastros" requiredAction="view"><ModuleHub moduleKey="cadastros" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        <Route path="/cadastros" element={<ProtectedRoute><Layout><ModuleHub moduleKey="cadastros" /></Layout></ProtectedRoute>} />
         <Route path="/cadastros/geral" element={<ProtectedRoute><Layout><CadastroGeral /></Layout></ProtectedRoute>} />
         <Route path="/cadastros/clientes" element={<ProtectedRoute><Layout><ClientesList /></Layout></ProtectedRoute>} />
         <Route path="/cadastros/fornecedores" element={<ProtectedRoute><Layout><FornecedoresList /></Layout></ProtectedRoute>} />
@@ -285,7 +268,7 @@ function App() {
         <Route path="/cadastros/condicoes-pagamento/:id" element={<ProtectedRoute><Layout><CondicoesPagamentoDetail /></Layout></ProtectedRoute>} />
 
         {/* Estoque */}
-        <Route path="/estoque" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="estoque" requiredAction="view"><ModuleHub moduleKey="estoque" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        <Route path="/estoque" element={<ProtectedRoute><Layout><ModuleHub moduleKey="estoque" /></Layout></ProtectedRoute>} />
         <Route path="/estoque/posicao" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="estoque" requiredAction="view"><EstoqueAtualList /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
         <Route path="/estoque/movimentacoes" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="estoque" requiredAction="view"><MovimentacoesList /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
         <Route path="/estoque/transferencias" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="estoque" requiredAction="view"><Transferencias /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
@@ -296,7 +279,7 @@ function App() {
         <Route path="/estoque/inventario/:id" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="estoque" requiredAction="view"><InventarioDetail /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
 
         {/* ─── Frota ──────────────────────────────────────────────────── */}
-        <Route path="/frota" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="frota" requiredAction="view"><ModuleHub moduleKey="frota" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        <Route path="/frota" element={<ProtectedRoute><Layout><ModuleHub moduleKey="frota" /></Layout></ProtectedRoute>} />
         <Route path="/frota/maquinas" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="frota" requiredAction="view"><MaquinasList /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
         <Route path="/frota/maquinas/:id" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="frota" requiredAction="view"><MaquinasDetail /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
         <Route path="/frota/obras" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="frota" requiredAction="view"><ObrasList /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
@@ -316,7 +299,7 @@ function App() {
         <Route path="/contabilidade/balancete" element={<ProtectedRoute><Layout><BalancetePage /></Layout></ProtectedRoute>} />
         <Route path="/contabilidade/dre" element={<ProtectedRoute><Layout><DrePage /></Layout></ProtectedRoute>} />
         <Route path="/contabilidade/exportacoes" element={<ProtectedRoute><Layout><ExportacoesPage /></Layout></ProtectedRoute>} />
-        <Route path="/contabilidade" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="financeiro" requiredAction="view"><ModuleHub moduleKey="contabilidade" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        <Route path="/contabilidade" element={<ProtectedRoute><Layout><ModuleHub moduleKey="contabilidade" /></Layout></ProtectedRoute>} />
 
         {/* Configurações */}
         <Route path="/configuracoes/usuarios" element={<ProtectedRoute><Layout><UsuariosPage /></Layout></ProtectedRoute>} />
@@ -336,7 +319,7 @@ function App() {
         <Route path="/configuracoes/conexoes/:id" element={<ProtectedRoute><Layout><ConexaoFormPage /></Layout></ProtectedRoute>} />
         <Route path="/configuracoes/logs/:id" element={<ProtectedRoute><Layout><ErrorLogsPage /></Layout></ProtectedRoute>} />
         <Route path="/configuracoes/logs" element={<ProtectedRoute><Layout><ErrorLogsPage /></Layout></ProtectedRoute>} />
-        <Route path="/configuracoes" element={<ProtectedRoute><Layout><ProtectedRouteWithPermission requiredModule="configuracoes" requiredAction="view"><ModuleHub moduleKey="configuracoes" /></ProtectedRouteWithPermission></Layout></ProtectedRoute>} />
+        <Route path="/configuracoes" element={<ProtectedRoute><Layout><ModuleHub moduleKey="configuracoes" /></Layout></ProtectedRoute>} />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

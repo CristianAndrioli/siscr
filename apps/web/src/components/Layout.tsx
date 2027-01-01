@@ -1,116 +1,44 @@
 import { useState, useEffect, ReactNode } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '../services/auth';
+import { sessionStore } from '../services/sessionStore';
 import { usePermissions } from '../hooks/usePermissions';
 import { useTheme } from '../hooks/useTheme';
 import { useUserPreferences } from '../hooks/useUserPreferences';
 import OnboardingEmpresaGate from './OnboardingEmpresaGate';
 import SupportChatWidget from './SupportChatWidget';
 import CommandPalette from './commandPalette/CommandPalette';
+import Marca from './Marca';
+import ModuleBar from './ModuleBar';
+import Menu, { MENU_ITEM } from './common/Menu';
 import { icons, Icon } from './icons';
-import { SIDEBAR_SECTIONS, type SidebarNavItem } from '../config/hubConfig';
+import { CREATE_ACTIONS, HUB_MODULES, SIDEBAR_SECTIONS, gruposVisiveis, moduleForPath } from '../config/hubConfig';
 
 interface LayoutProps { children: ReactNode }
 
-// ─── Mapa de rotas → labels legíveis (breadcrumb) ─────────────────
-const ROUTE_LABELS: Record<string, string> = {
-  app: 'Início',
-  relatorios: 'Relatórios',
-  'vendas-crm': 'Vendas & CRM',
-  pedidos: 'Pedidos',
-  novo: 'Novo',
-  funil: 'Funil de Vendas',
-  metas: 'Metas de Vendas',
-  interacoes: 'Histórico de Interações',
-  compras: 'Compras',
-  cadastros: 'Cadastros',
-  clientes: 'Clientes',
-  fornecedores: 'Fornecedores',
-  vendedores: 'Vendedores',
-  transportadoras: 'Transportadoras',
-  funcionarios: 'Funcionários / Operadores',
-  pessoas: 'Pessoas',
-  produtos: 'Produtos',
-  servicos: 'Serviços',
-  'grupos-produtos': 'Grupos de Produtos',
-  'unidades-medida': 'Unidades de Medida',
-  'tabelas-preco': 'Tabelas de Preço',
-  'categorias-financeiras': 'Categorias Financeiras',
-  'centros-custo': 'Centros de Custo',
-  'condicoes-pagamento': 'Condições de Pagamento',
-  financeiro: 'Financeiro',
-  'contas-receber': 'Contas a Receber',
-  'contas-pagar': 'Contas a Pagar',
-  'contas-bancarias': 'Contas Bancárias',
-  conciliacao: 'Conciliação Bancária',
-  'fluxo-caixa': 'Fluxo de Caixa',
-  'regua-cobranca': 'Régua de Cobrança',
-  dashboard: 'Dashboard',
-  faturamento: 'Faturamento',
-  cotacoes: 'Cotações',
-  'nf-venda': 'NF-e Venda',
-  ncm: 'Tabela NCM',
-  nfse: 'NFSe',
-  entrada: 'Entrada',
-  notas: 'Notas de Entrada',
-  dfe: 'Notas recebidas',
-  nova: 'Nova',
-  'nf-e': 'NF-e',
-  estoque: 'Estoque',
-  posicao: 'Posição Atual',
-  movimentacoes: 'Movimentações',
-  transferencias: 'Transferências',
-  locais: 'Locais',
-  instrucoes: 'Instruções',
-  inventario: 'Inventário',
-  frota: 'Frota & OS',
-  'ordens-servico': 'Ordens de Serviço',
-  maquinas: 'Máquinas',
-  obras: 'Obras / Projetos',
-  abastecimentos: 'Abastecimentos',
-  manutencoes: 'Manutenções',
-  contabilidade: 'Contabilidade',
-  'plano-contas': 'Plano de Contas',
-  lancamentos: 'Lançamentos',
-  balancete: 'Balancete',
-  dre: 'DRE',
-  exportacoes: 'Exportações',
-  configuracoes: 'Configurações',
-  usuarios: 'Usuários',
-  permissoes: 'Permissões',
-  filiais: 'Empresas e Filiais',
-  conexoes: 'Conexões',
-  logs: 'Log de Erros',
-  'subscription-management': 'Assinatura',
-  perfil: 'Perfil',
-  personalizacao: 'Personalização',
-};
+const SHELL_BUTTON =
+  'inline-flex items-center justify-center gap-1.5 h-8 rounded-control text-sm text-white/85 hover:text-white hover:bg-white/10 focus-visible:outline-amber-400 transition-colors';
 
-function buildBreadcrumb(pathname: string): string {
-  const segments = pathname.replace(/^\//, '').split('/').filter(Boolean);
-  if (segments.length === 0) return 'Início';
-  return segments.map(s => ROUTE_LABELS[s] ?? s).join(' › ');
-}
-
-const BADGE_CLS: Record<'DEV', string> = {
-  DEV: 'bg-[#3a3323] text-[#e8a33d]',
-};
-
+/**
+ * Moldura do sistema: barra superior (busca, lançamento rápido, ajuda e
+ * configurações), lateral com os módulos e a conta de quem está logado no
+ * rodapé e, abaixo da barra, as telas do módulo atual.
+ */
 export default function Layout({ children }: LayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [permAlert, setPermAlert] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const { hasModuleAccess } = usePermissions();
+  const { permissions, hasModuleAccess, hasModuleAction } = usePermissions();
   const { isDark, toggleTheme } = useTheme();
   const { updatePrefs } = useUserPreferences();
 
   const handleToggleTheme = () => {
-    const next = isDark ? 'light' : 'dark';
+    updatePrefs({ theme: isDark ? 'light' : 'dark' });
     toggleTheme();
-    updatePrefs({ theme: next });
   };
-  const [permAlert, setPermAlert] = useState<string | null>(null);
-  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -123,10 +51,6 @@ export default function Layout({ children }: LayoutProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const modKey = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || '')
-    ? '⌘'
-    : 'Ctrl';
-
   useEffect(() => {
     const fn = (e: Event) => {
       const d = (e as CustomEvent<{ message?: string }>).detail;
@@ -137,17 +61,10 @@ export default function Layout({ children }: LayoutProps) {
     return () => window.removeEventListener('siscr:forbidden', fn);
   }, []);
 
-  const userName = localStorage.getItem('user_nome') || 'Usuário';
-  const tenantSlug = localStorage.getItem('tenant_slug') || '';
-  const userInitials = userName.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase() || 'U';
-
   useEffect(() => {
-    const status = localStorage.getItem('tenant_status');
-    if (status && status !== 'active') {
-      const exempt = ['/subscription-expired'];
-      if (!exempt.some(p => location.pathname.startsWith(p))) {
-        navigate('/subscription-expired');
-      }
+    const status = sessionStore.getTenantStatus();
+    if (status && status !== 'active' && !location.pathname.startsWith('/subscription-expired')) {
+      navigate('/subscription-expired');
     }
   }, [location.pathname, navigate]);
 
@@ -156,176 +73,186 @@ export default function Layout({ children }: LayoutProps) {
     navigate('/login');
   };
 
-  const isActive = (path: string) =>
-    location.pathname === path || location.pathname.startsWith(path + '/');
+  const userName = sessionStore.getUserNome() || 'Usuário';
+  const userInitials = userName.split(' ').slice(0, 2).map(n => n[0]).join('').toUpperCase() || 'U';
+  const tenantSlug = sessionStore.getTenantSlug() || '';
+  const tenantNome = sessionStore.getTenantNome() || tenantSlug;
+  const modKey = /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘' : 'Ctrl ';
+
+  const activeModule = moduleForPath(location.pathname)?.key;
+  const isActive = (key: string, to: string) => key === activeModule || location.pathname === to;
+  const podeConfigurar = gruposVisiveis(HUB_MODULES.configuracoes, hasModuleAccess).length > 0;
+  const configurando = activeModule === 'configuracoes';
 
   const visibleSections = SIDEBAR_SECTIONS
     .map(section => ({
       ...section,
-      items: section.items.filter(item => !item.permissionKey || hasModuleAccess(item.permissionKey)),
+      items: section.items.filter(item => !item.modulo || gruposVisiveis(item.modulo, hasModuleAccess).length > 0),
     }))
     .filter(section => section.items.length > 0);
 
-  const NavLink = ({ item }: { item: SidebarNavItem }) => {
-    const active = isActive(item.to);
-    return (
-      <Link
-        to={item.to}
-        onClick={() => setSidebarOpen(false)}
-        className={`flex items-center gap-3 px-2.5 py-[7px] rounded-lg text-[13.5px] font-medium transition-colors ${
-          active
-            ? 'bg-[rgb(var(--tint-rgb)/0.12)] dark:bg-[rgb(var(--tint-rgb)/0.16)] text-brand-700 dark:text-[var(--acc-light)]'
-            : 'text-slate-600 dark:text-sidebar-text hover:bg-slate-100 dark:hover:bg-sidebar-hover hover:text-slate-900 dark:hover:text-white'
-        }`}
-      >
-        <span className="flex-none"><Icon d={icons[item.icon]} className="w-4 h-4" /></span>
-        <span className="flex-1 truncate">{item.label}</span>
-        {item.badge && (
-          <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full flex-none ${BADGE_CLS[item.badge]}`}>
-            {item.badge}
-          </span>
-        )}
-      </Link>
-    );
-  };
+  const createGroups = CREATE_ACTIONS
+    .map(group => ({ ...group, items: group.items.filter(item => hasModuleAction(item.permissionKey, 'change')) }))
+    .filter(group => group.items.length > 0);
 
-  const sidebarContent = (
-    <aside className="flex flex-col h-full bg-white dark:bg-sidebar border-r border-slate-200 dark:border-sidebar-border transition-colors duration-200">
-      {/* Logo */}
-      <div className="flex items-center gap-3 h-[60px] px-5 border-b border-slate-100 dark:border-sidebar-divider flex-none">
-        <div className="w-[30px] h-[30px] rounded-lg bg-gradient-brand flex items-center justify-center text-white font-display font-extrabold text-xs flex-none">S</div>
-        <div className="min-w-0">
-          <div className="font-display font-bold text-slate-900 dark:text-white text-sm leading-none">SISCR</div>
-          {tenantSlug && <div className="text-[11px] font-mono text-slate-400 dark:text-sidebar-text mt-1 truncate">@{tenantSlug}</div>}
-        </div>
-      </div>
-
-      {/* Nav por seções */}
-      <nav className="flex-1 overflow-y-auto py-4 space-y-5 px-3">
-        {visibleSections.map(section => (
-          <div key={section.title} className="space-y-0.5">
-            <p className="px-2.5 mb-1 text-[10px] font-bold text-slate-400 dark:text-sidebar-section uppercase tracking-[0.14em]">
-              {section.title}
-            </p>
-            {section.items.map(item => <NavLink key={item.key} item={item} />)}
-          </div>
-        ))}
-      </nav>
-
-      {/* Footer — tema + usuário + logout */}
-      <div className="border-t border-slate-100 dark:border-sidebar-divider py-3 px-3 flex-none space-y-1">
-        <button
-          onClick={handleToggleTheme}
-          title={isDark ? 'Modo claro' : 'Modo escuro'}
-          className="flex items-center w-full justify-between px-2.5 py-2 text-xs font-medium rounded-lg text-slate-500 dark:text-sidebar-text hover:bg-slate-100 dark:hover:bg-sidebar-hover hover:text-slate-900 dark:hover:text-white transition-colors"
+  const moduleNav = (
+    <nav aria-label="Módulos" className="flex-1 overflow-y-auto px-2 py-3">
+      {visibleSections.map((section, i) => (
+        <ul
+          key={section.title}
+          aria-label={section.title}
+          className={i > 0 ? 'mt-2.5 pt-2.5 border-t border-slate-200 dark:border-slate-800' : ''}
         >
-          <span>{isDark ? 'Modo Escuro' : 'Modo Claro'}</span>
-          <Icon d={isDark ? icons.sun : icons.moon} className="w-4 h-4" />
-        </button>
+          {section.items.map(item => {
+            const active = isActive(item.key, item.to);
+            return (
+              <li key={item.key}>
+                <Link
+                  to={item.to}
+                  onClick={() => setSidebarOpen(false)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-2.5 h-9 px-2.5 rounded-control text-sm transition-colors ${
+                    active
+                      ? 'bg-brand-100 dark:bg-brand-900/70 text-brand-800 dark:text-brand-100 font-semibold'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  <Icon d={icons[item.icon]} className="w-[18px] h-[18px] flex-none" />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ))}
+    </nav>
+  );
 
-        <div className="flex items-center gap-2.5 px-1 py-1">
-          <Link
-            to="/perfil"
-            onClick={() => setSidebarOpen(false)}
-            title={userName}
-            className="flex items-center gap-2.5 flex-1 min-w-0 px-1 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-sidebar-hover transition-colors"
-          >
-            <div className="w-7 h-7 rounded-full bg-gradient-brand flex items-center justify-center text-white text-xs font-bold flex-none">
-              {userInitials}
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-slate-800 dark:text-white truncate">{userName}</div>
-              <div className="text-[11px] text-slate-400 dark:text-sidebar-text truncate">Administrador</div>
-            </div>
-          </Link>
-          <button
-            onClick={handleLogout}
-            title="Sair"
-            className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 dark:text-sidebar-text hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-all flex-none"
-          >
-            <Icon d={icons.logout} className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-    </aside>
+  const conta = (
+    <div className="flex-none p-2 border-t border-slate-200 dark:border-slate-800">
+      <Menu
+        side="top"
+        ariaLabel={`Conta de ${userName}`}
+        buttonClassName="flex w-full items-center gap-2.5 px-2 py-1.5 rounded-control text-left hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
+        panelClassName="w-full"
+        label={
+          <>
+            <span className="inline-flex items-center justify-center w-8 h-8 flex-none rounded-full bg-carbono text-white text-xs font-semibold">{userInitials}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-50">{userName}</span>
+              <span className="block truncate text-xs text-slate-500 dark:text-slate-400" title={tenantNome}>{tenantNome}</span>
+            </span>
+          </>
+        }
+      >
+        <p className="px-3.5 pt-0.5 pb-2 mb-1.5 border-b border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">{permissions.role_display}</p>
+        <Link to="/perfil" onClick={() => setSidebarOpen(false)} className={MENU_ITEM}><Icon d={icons.person} className="w-4 h-4" />Meu perfil</Link>
+        <button type="button" onClick={handleToggleTheme} className={MENU_ITEM}>
+          <Icon d={isDark ? icons.sun : icons.moon} className="w-4 h-4" />
+          {isDark ? 'Usar tema claro' : 'Usar tema escuro'}
+        </button>
+        <button type="button" onClick={handleLogout} className={MENU_ITEM}><Icon d={icons.logout} className="w-4 h-4" />Sair</button>
+      </Menu>
+    </div>
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950 font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-white dark:bg-slate-900">
       <OnboardingEmpresaGate />
 
-      {/* Sidebar desktop */}
-      <div className="hidden lg:flex lg:flex-col lg:w-[236px] flex-none h-screen sticky top-0 overflow-hidden print:hidden">
-        {sidebarContent}
-      </div>
+      <header className="sticky top-0 z-40 h-12 flex items-center gap-2 px-2.5 lg:px-3.5 bg-carbono text-white print:hidden">
+        <button type="button" aria-label="Abrir menu" onClick={() => setSidebarOpen(true)} className={`${SHELL_BUTTON} lg:hidden w-9`}>
+          <Icon d={icons.menu} className="w-5 h-5" />
+        </button>
 
-      {/* Sidebar mobile */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex print:hidden">
-          <div className="w-[236px] flex flex-col shadow-2xl">{sidebarContent}</div>
-          <div className="flex-1 bg-black/50 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
-        </div>
-      )}
+        <Link to="/app" className="flex items-center gap-2 flex-none rounded-control focus-visible:outline-amber-400" aria-label="SISCR, ir para o início">
+          <Marca className="w-7 h-7" sobreEscuro />
+          <span className="hidden sm:inline text-[15px] font-bold tracking-tight">SISCR</span>
+        </Link>
 
-      {/* Main */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Topbar */}
-        <header className="sticky top-0 z-30 h-[60px] bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3 px-4 lg:px-6 transition-colors duration-200 print:hidden">
-          <button
-            className="lg:hidden w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Icon d={icons.menu} className="w-5 h-5" />
-          </button>
-
-          <div className="flex-1 text-[13.5px] text-slate-400 dark:text-slate-500 truncate min-w-0">
-            {buildBreadcrumb(location.pathname)}
-          </div>
-
+        <div className="flex-1 flex justify-end lg:justify-center min-w-0">
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
-            className="hidden sm:flex items-center gap-2 px-3 h-8 rounded-control border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-sm text-slate-500 dark:text-slate-400 hover:border-brand-300 hover:text-brand-700 dark:hover:text-brand-300 transition-colors flex-none"
-            title="Busca universal"
+            className="inline-flex items-center gap-2 h-8 px-2.5 lg:w-full lg:max-w-md rounded-control bg-carbono-claro border border-carbono-linha text-sm text-white/75 hover:text-white hover:border-white/40 focus-visible:outline-amber-400 transition-colors"
           >
-            <Icon d={icons.search} className="w-4 h-4 opacity-70" />
-            <span className="hidden md:inline">Buscar em tudo</span>
-            <kbd className="hidden md:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-600">
-              {modKey}K
-            </kbd>
+            <Icon d={icons.search} className="w-4 h-4 flex-none" />
+            <span className="hidden md:inline truncate">Buscar telas e ações</span>
+            <kbd className="hidden lg:inline ml-auto font-sans text-xs text-white/60">{modKey}K</kbd>
           </button>
+        </div>
 
-          <button
-            onClick={handleToggleTheme}
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex-none"
-            title={isDark ? 'Mudar para modo claro' : 'Mudar para modo escuro'}
+        {createGroups.length > 0 && (
+          <Menu
+            align="right"
+            ariaLabel="Novo lançamento"
+            buttonClassName="inline-flex items-center gap-1.5 h-8 px-2.5 sm:pr-3 rounded-control bg-white text-carbono text-sm font-semibold hover:bg-slate-100 focus-visible:outline-amber-400 transition-colors"
+            label={<><Icon d={icons.plus} className="w-4 h-4" /><span className="hidden sm:inline">Novo</span></>}
+            panelClassName="w-64 max-h-[calc(100vh-5rem)] overflow-y-auto"
           >
-            <Icon d={isDark ? icons.sun : icons.moon} className="w-4 h-4" />
-          </button>
+            {createGroups.map((group, i) => (
+              <div key={group.title} className={i > 0 ? 'mt-1.5 pt-1.5 border-t border-slate-200 dark:border-slate-700' : ''}>
+                <p className="px-3.5 py-1 text-xs text-slate-500 dark:text-slate-400">{group.title}</p>
+                {group.items.map(item => <Link key={item.to} to={item.to} className={MENU_ITEM}>{item.label}</Link>)}
+              </div>
+            ))}
+          </Menu>
+        )}
 
-          {tenantSlug && (
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[rgb(var(--tint-rgb)/0.12)] dark:bg-[rgb(var(--tint-rgb)/0.16)] text-brand-700 dark:text-brand-300 text-xs font-bold flex-none">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-none" />
-              @{tenantSlug}
+        <button type="button" onClick={() => setSupportOpen(v => !v)} aria-expanded={supportOpen} className={`${SHELL_BUTTON} px-2`}>
+          <Icon d={icons.help} className="w-5 h-5" />
+          <span className="hidden xl:inline">Ajuda</span>
+        </button>
+
+        {podeConfigurar && (
+          <Link
+            to="/configuracoes"
+            aria-label="Configurações"
+            title="Configurações"
+            aria-current={configurando ? 'page' : undefined}
+            className={`${SHELL_BUTTON} w-9 flex-none ${configurando ? 'bg-white/15 text-white' : ''}`}
+          >
+            <Icon d={icons.gear} className="w-5 h-5" />
+          </Link>
+        )}
+      </header>
+
+      <div className="flex">
+        <aside className="hidden lg:flex flex-col w-52 flex-none sticky top-12 h-[calc(100vh-3rem)] bg-slate-50 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 print:hidden">
+          {moduleNav}
+          {conta}
+        </aside>
+
+        {sidebarOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex print:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+            <div className="w-64 flex flex-col bg-slate-50 dark:bg-slate-950 shadow-pop">
+              <div className="h-12 flex-none flex items-center justify-between pl-3.5 pr-1.5 bg-carbono text-white">
+                <span className="text-sm font-semibold">Menu</span>
+                <button type="button" aria-label="Fechar menu" onClick={() => setSidebarOpen(false)} className={`${SHELL_BUTTON} w-9`}>
+                  <Icon d={icons.close} className="w-5 h-5" />
+                </button>
+              </div>
+              {moduleNav}
+              {conta}
             </div>
-          )}
-        </header>
-
-        {permAlert && (
-          <div
-            role="alert"
-            className="mx-4 mt-3 lg:mx-6 lg:mt-4 px-4 py-3 rounded-card border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-sm font-medium shadow-sm"
-          >
-            {permAlert}
+            <button type="button" aria-label="Fechar menu" tabIndex={-1} className="flex-1 bg-slate-950/50" onClick={() => setSidebarOpen(false)} />
           </div>
         )}
 
-        <main className="flex-1 p-4 lg:p-6 bg-white dark:bg-slate-900 min-h-0">
-          {children}
-        </main>
+        <div className="flex-1 min-w-0">
+          <ModuleBar />
+
+          {permAlert && (
+            <div role="alert" className="mx-4 mt-4 lg:mx-6 px-4 py-3 rounded-card border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 text-amber-900 dark:text-amber-200 text-sm font-medium">
+              {permAlert}
+            </div>
+          )}
+
+          <main className="p-4 lg:px-6 lg:py-5">{children}</main>
+        </div>
       </div>
 
-      <SupportChatWidget />
+      <SupportChatWidget open={supportOpen} onClose={() => setSupportOpen(false)} />
       <CommandPalette open={commandPaletteOpen} onClose={() => setCommandPaletteOpen(false)} />
     </div>
   );

@@ -103,7 +103,7 @@ export function ConsultaGtin(props: {
           {res.ncm && (
             <div className="flex items-center justify-between gap-2">
               <span>
-                <strong>NCM:</strong> <span className="font-mono">{formatarNcm(res.ncm)}</span>
+                <strong>NCM:</strong> <span className="tabular-nums">{formatarNcm(res.ncm)}</span>
               </span>
               <button type="button" className={APLICAR} onClick={() => props.onAplicar({ ncm: res.ncm! })}>
                 Usar
@@ -113,7 +113,7 @@ export function ConsultaGtin(props: {
           {res.cest.map((c) => (
             <div key={c} className="flex items-center justify-between gap-2">
               <span>
-                <strong>CEST:</strong> <span className="font-mono">{formatarCest(c)}</span>
+                <strong>CEST:</strong> <span className="tabular-nums">{formatarCest(c)}</span>
               </span>
               <button type="button" className={APLICAR} onClick={() => props.onAplicar({ cest: c })}>
                 Usar
@@ -179,7 +179,7 @@ export function SugestaoNcmPorDescricao(props: { descricao: string; onAplicar: (
                 <div key={s.ncm} className="flex items-start justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-2 first:border-0 first:pt-0">
                   <div>
                     <div>
-                      <span className="font-mono font-semibold">{formatarNcm(s.ncm)}</span>{' '}
+                      <span className="tabular-nums font-semibold">{formatarNcm(s.ncm)}</span>{' '}
                       <span className="text-xs text-slate-500">({ROTULO_CONFIANCA[s.confianca]})</span>
                     </div>
                     <div className="text-xs text-slate-600 dark:text-slate-300">{s.caminho}</div>
@@ -220,7 +220,7 @@ export function SugestoesCest(props: { ncm: string; atual: string; onAplicar: (c
       {dados.cest.map((c) => (
         <div key={c.cest} className="flex items-start justify-between gap-3">
           <div>
-            <span className="font-mono font-semibold">{formatarCest(c.cest)}</span>{' '}
+            <span className="tabular-nums font-semibold">{formatarCest(c.cest)}</span>{' '}
             <span className="text-xs text-slate-500">{c.segmento}</span>
             <div className="text-xs text-slate-600 dark:text-slate-300">{c.descricao}</div>
           </div>
@@ -277,7 +277,7 @@ export function CamposIbsCbs(props: {
             onChange={(e) => props.onChange({ cst: e.target.value, cClassTrib: '' })}
             className={props.inputCls}
           >
-            <option value="">— não informado —</option>
+            <option value="">Não informado</option>
             {csts.map((c) => (
               <option key={c.cst} value={c.cst}>
                 {c.cst} — {c.descricao}
@@ -287,7 +287,7 @@ export function CamposIbsCbs(props: {
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">cClassTrib</label>
-          <input type="text" value={selecionado} readOnly placeholder="Escolha abaixo" className={`${props.inputCls} font-mono`} />
+          <input type="text" value={selecionado} readOnly placeholder="Escolha abaixo" className={`${props.inputCls} tabular-nums`} />
         </div>
       </div>
 
@@ -301,7 +301,7 @@ export function CamposIbsCbs(props: {
             <div key={s.cClassTrib} className="flex items-start justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-2 first:border-0 first:pt-0">
               <div>
                 <div>
-                  <span className="font-mono font-semibold">{s.cClassTrib}</span>{' '}
+                  <span className="tabular-nums font-semibold">{s.cClassTrib}</span>{' '}
                   <span className="text-xs text-slate-500">CST {s.cst}</span>{' '}
                   {s.pRedIBS > 0 && (
                     <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
@@ -341,7 +341,7 @@ export function CamposIbsCbs(props: {
             {busca.map((c) => (
               <div key={c.cClassTrib} className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="font-mono font-semibold">{c.cClassTrib}</span>{' '}
+                  <span className="tabular-nums font-semibold">{c.cClassTrib}</span>{' '}
                   <span className="text-xs text-slate-500">CST {c.cst}</span>
                   <div className="text-sm">{c.nome}</div>
                 </div>

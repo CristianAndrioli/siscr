@@ -16,11 +16,11 @@ const STATUS_STYLE: Record<string, string> = {
 const STATUS_LABEL: Record<string, string> = { em_andamento: 'Em andamento', concluida: 'Concluída', cancelada: 'Cancelada' };
 
 const COLUMNS: SmartColumn<Obra>[] = [
-  { key: 'nome', label: 'Obra / Projeto', width: 220, required: true, render: v => <span className="font-medium text-slate-800 dark:text-slate-100">{String(v)}</span> },
+  { key: 'nome', label: 'Obra / projeto', width: 220, required: true, render: v => <span className="font-medium text-slate-800 dark:text-slate-100">{String(v)}</span> },
   { key: 'cliente_nome', label: 'Cliente', width: 180, render: v => <span className="text-slate-600 dark:text-slate-300">{String(v ?? '—')}</span> },
   { key: 'municipio', label: 'Município', width: 130 },
   { key: 'data_inicio', label: 'Início', width: 110, render: v => fmtDateISO(String(v ?? '')) },
-  { key: 'status', label: 'Status', width: 130, render: v => <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${STATUS_STYLE[String(v)] ?? ''}`}>{STATUS_LABEL[String(v)] ?? String(v)}</span> },
+  { key: 'status', label: 'Status', width: 130, render: v => <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium ${STATUS_STYLE[String(v)] ?? ''}`}>{STATUS_LABEL[String(v)] ?? String(v)}</span> },
 ];
 
 export function ObrasList() {
@@ -51,21 +51,21 @@ export function ObrasList() {
 
   return (
     <BaseListPage
-      title="Obras / Projetos"
+      title="Obras / projetos"
       description="Projetos e contratos da frota"
       onExport={() => exportRowsToCsv('obras', smartColumnsToCsv(COLUMNS), obras)}
     >
       <form onSubmit={e => { e.preventDefault(); setPage(0); setApplied(busca.trim()); }} className="flex gap-2">
         <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome ou município..."
-          className="flex-1 border border-slate-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-        <button type="submit" className="bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-lg text-sm font-medium transition-colors">Buscar</button>
+          className="input flex-1" />
+        <button type="submit" className="btn-secondary">Buscar</button>
       </form>
       {error && <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">{error}</div>}
       <SmartGrid<Obra>
         gridId="obras-list" data={obras} columns={COLUMNS} defaultSort={{ key: 'nome', dir: 'asc' }}
         loading={loading} emptyMessage="Nenhuma obra cadastrada."
         onRowClick={o => navigate(`/frota/obras/${o.id}`)}
-        onCreate={() => navigate('/frota/obras/nova')} createLabel="Nova Obra"
+        onCreate={() => navigate('/frota/obras/nova')} createLabel="Nova obra"
         actions={o => <GridDeleteBtn onClick={e => { e.stopPropagation(); handleDelete(String(o.id), String(o.nome)); }} />}
         serverPagination={{ total, page, pageSize: 20, onPageChange: setPage, onPageSizeChange: () => {} }}
       />

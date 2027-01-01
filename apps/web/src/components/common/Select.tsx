@@ -46,13 +46,13 @@ export default function Select({
           onChange={onChange}
           required={required}
           className={`
-            block w-full h-9 pl-3 pr-9 rounded-lg border text-sm appearance-none
+            block w-full h-9 pl-3 pr-9 rounded-control border text-sm appearance-none
             bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100
             transition-colors duration-150
             focus:outline-none focus:ring-2
             ${error
-              ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20'
-              : 'border-slate-300 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500/20'}
+              ? 'border-red-500 focus:border-red-500 focus:ring-red-500/25'
+              : 'border-slate-300 dark:border-slate-600 focus:border-brand-500 focus:ring-brand-500/25'}
           `}
           {...props}
         >
@@ -63,7 +63,7 @@ export default function Select({
           ))}
         </select>
         <svg
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500"
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-400"
           fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
         >
           <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
