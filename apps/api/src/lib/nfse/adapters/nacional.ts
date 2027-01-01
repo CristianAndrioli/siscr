@@ -1,4 +1,5 @@
 import type { Env } from '../../../index'
+import { situacaoDaNfse } from '../situacaoNfse'
 import { getViaSefazBridge, postViaSefazBridge } from '../nfseBridgeTransport'
 import { buildPedRegEventoCancelamento, TP_EVENTO_CANCELAMENTO } from '../buildPedRegEvento'
 import { signXmlEnvelopedWithA1 } from '../signNfseXml'
@@ -175,12 +176,14 @@ export const nacionalAdapter: NfseMunicipalAdapter = {
     if (res.ok && chave) {
       const nfseB64 = json?.nfseXmlGZipB64 != null ? String(json.nfseXmlGZipB64) : ''
       const xmlNfse = nfseB64 ? await gunzipBase64(nfseB64) : null
+      // A situação vem no XML da NFS-e (100 gerada, 101 substituição…).
+      const sit = situacaoDaNfse(xmlNfse)
       return {
         autorizada: true,
         protocolo: chave,
         chaveAcesso: chave,
-        cStat: '100',
-        xMotivo: 'NFS-e gerada pelo Sistema Nacional.',
+        cStat: sit.cStat,
+        xMotivo: sit.xMotivo,
         xmlRetorno: xmlNfse ?? text,
         dhRecbto: json?.dataHoraProcessamento != null ? String(json.dataHoraProcessamento) : new Date().toISOString(),
       }

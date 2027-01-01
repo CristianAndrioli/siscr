@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { buildDpsId, buildDpsXml, type BuildDpsInput } from '../../../src/lib/nfse/buildDpsXml'
 import { signXmlEnvelopedWithA1 } from '../../../src/lib/nfse/signNfseXml'
 import { camposTravados, errosMotivoSubstituicao, lerNfseOriginal } from '../../../src/lib/nfse/substituicao'
+import { situacaoDaNfse } from '../../../src/lib/nfse/situacaoNfse'
 import { pdfDoXml } from '../../../src/lib/pdf/documentoAuxiliar'
 import { makeTestPfx, type TestPfx } from '../../helpers/pfx'
 import { textoDoPdf } from '../../helpers/pdfTexto'
@@ -69,5 +70,16 @@ describe('NFS-e original e DANFSe', () => {
     const [texto] = await textoDoPdf((r as { pdf: Uint8Array }).pdf)
     expect(texto).toContain('SUBSTITUÍDA')
     expect(texto).not.toContain('CANCELADA')
+  })
+})
+
+describe('situação da NFS-e pelo XML devolvido', () => {
+  it('lê o cStat do infNFSe (101 na substituta), ignora o da DPS e cai no padrão sem XML', () => {
+    const xml = (c: string) => `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${CHAVE}"><nNFSe>5</nNFSe><cStat>${c}</cStat><DPS><infDPS><cStat>999</cStat></infDPS></DPS></infNFSe></NFSe>`
+    expect(situacaoDaNfse(xml('101'))).toEqual({ cStat: '101', xMotivo: 'NFS-e de substituição gerada pelo Sistema Nacional.' })
+    expect(situacaoDaNfse(xml('100')).cStat).toBe('100')
+    expect(situacaoDaNfse(xml('107')).xMotivo).toMatch(/MEI/)
+    expect(situacaoDaNfse(null)).toEqual({ cStat: '100', xMotivo: 'NFS-e gerada pelo Sistema Nacional.' })
+    expect(situacaoDaNfse('<NFSe><infNFSe/></NFSe>').cStat).toBe('100')
   })
 })

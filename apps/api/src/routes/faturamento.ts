@@ -18,6 +18,7 @@ import {
 } from '../lib/fiscalDocQuota'
 import { prepareNfseEnvio } from '../lib/nfse/prepareNfseEnvio'
 import { getNfseAdapter } from '../lib/nfse'
+import { situacaoDaNfse } from '../lib/nfse/situacaoNfse'
 import { decryptA1Bundle } from '../lib/certBlob'
 import { onlyDigits } from '../lib/nfe/xmlEscape'
 import { appendNotaEventoLog } from '../lib/notaEventoLog'
@@ -113,7 +114,7 @@ async function recuperarNfsePorDps(
       autorizada: true,
       protocolo: porDps.chaveAcesso,
       chaveAcesso: porDps.chaveAcesso,
-      cStat: '100',
+      cStat: situacaoDaNfse(q?.xmlNfse).cStat,
       xMotivo: 'NFS-e já processada pelo Sistema Nacional (recuperada pela consulta da DPS).',
       xmlRetorno: q?.xmlNfse ?? null,
       dhRecbto: q?.dhProcessamento || porDps.dhProcessamento || new Date().toISOString(),
@@ -1060,7 +1061,7 @@ app.post('/notas/:id/consultar-situacao', async (c) => {
           .catch(() => null)
         situacao = canc?.cancelada ? 'cancelada' : q.encontrada ? 'autorizada' : 'nao_consta'
         mensagem = canc?.cancelada ? 'NFS-e cancelada no Sistema Nacional.' : q.mensagem
-        cStat = canc?.cancelada ? '101101' : q.encontrada ? '100' : String(q.httpStatus)
+        cStat = canc?.cancelada ? '101101' : q.encontrada ? situacaoDaNfse(q.xmlNfse).cStat : String(q.httpStatus)
 
         if (situacao !== 'nao_consta' && !nota.protocolo_autorizacao) {
           await registrarAutorizacaoNota(c.env, {
@@ -1070,7 +1071,7 @@ app.post('/notas/:id/consultar-situacao', async (c) => {
             chaveAcesso: chave,
             dhAutorizacao: q.dhProcessamento || now,
             xmlAutorizado: q.xmlNfse,
-            cStat: '100',
+            cStat: situacaoDaNfse(q.xmlNfse).cStat,
             xMotivo: 'NFS-e localizada no Sistema Nacional (recuperada pela consulta).',
           })
           alteracoes.push('autorização recuperada')

@@ -25,7 +25,9 @@ function sefinAutoriza() {
     const dps = (await gunzipB64(JSON.parse(call.body).dpsXmlGZipB64)).replace(/^<\?xml[^?]*\?>/, '')
     seq++
     const ch = chave(1000 + seq)
-    const nfse = `<NFSe versao="1.02" xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${ch}"><nNFSe>${seq}</nNFSe><cStat>100</cStat>${dps}</infNFSe></NFSe>`
+    // Como a Sefin: substituta (DPS com subst) sai com cStat 101.
+    const cStat = dps.includes('<subst>') ? '101' : '100'
+    const nfse = `<NFSe versao="1.02" xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${ch}"><nNFSe>${seq}</nNFSe><cStat>${cStat}</cStat>${dps}</infNFSe></NFSe>`
     return { status: 201, body: { chaveAcesso: ch, nfseXmlGZipB64: await gzipB64(nfse), dataHoraProcessamento: '2027-01-05T10:00:00-03:00' } }
   }, 'POST')
 }
@@ -82,8 +84,12 @@ describe('substituição de NFS-e', () => {
     expect(String(original!.motivo_cancelamento)).toMatch(/Substituída pela NFS-e/)
     expect(await titulos(o.id)).toEqual([])
     expect(await titulos(s.body.id)).toEqual([750, 750])
-    const sub = await t.env.DB_SHARED.prepare('SELECT status FROM notas_fiscais WHERE id = ?').bind(s.body.id).first<{ status: string }>()
-    expect(sub!.status).toBe('emitida')
+    const sub = await t.env.DB_SHARED.prepare('SELECT status, cstat_ultimo, xmotivo_ultimo FROM notas_fiscais WHERE id = ?').bind(s.body.id).first<{ status: string; cstat_ultimo: string; xmotivo_ultimo: string }>()
+    expect(sub).toMatchObject({ status: 'emitida', cstat_ultimo: '101' })
+    expect(sub!.xmotivo_ultimo).toMatch(/substituição/)
+    expect(tx.body.cStat).toBe('101')
+    const orig = await t.env.DB_SHARED.prepare('SELECT cstat_ultimo FROM notas_fiscais WHERE id = ?').bind(o.id).first<{ cstat_ultimo: string }>()
+    expect(orig!.cstat_ultimo).toBe('100')
     expect((await t.api('GET', `${FAT}/notas/${o.id}/substituicao`)).body.error).toMatch(/já foi substituída/)
     expect((await t.api('GET', `${FAT}/notas/${o.id}/pdf`)).status).toBe(200)
   })

@@ -616,7 +616,11 @@ export default function NfseDetail() {
                 abrir a original
               </Link>
             </p>
-            <p>Quando esta for autorizada, a Sefin cancela a original por substituição e os títulos dela passam para esta nota.</p>
+            <p>
+              {nota.protocolo_autorizacao
+                ? 'A NFS-e original foi cancelada por substituição e os títulos dela passaram para esta nota.'
+                : 'Quando esta for autorizada, a Sefin cancela a original por substituição e os títulos dela passam para esta nota.'}
+            </p>
           </div>
         )}
         {nota.substituida_por_id && (
